@@ -87,6 +87,13 @@ $adminInitials = 'AP';
                 <a href="/admin/transactions" class="admin-sidebar-link">
                     <span><i class="bi bi-currency-dollar me-2"></i>Monitor Transaksi</span>
                 </a>
+                <a href="/admin/payouts" class="admin-sidebar-link">
+                    <span><i class="bi bi-person-check me-2"></i>Verifikasi Payout</span>
+                    <span class="admin-sidebar-badge" id="sidebarPayoutBadge">0</span>
+                </a>
+                <a href="/admin/service-fees" class="admin-sidebar-link">
+                    <span><i class="bi bi-bank me-2"></i>Biaya Layanan</span>
+                </a>
             </nav>
         </aside>
 
@@ -559,7 +566,7 @@ $adminInitials = 'AP';
             const totalPublishedCount = publishedAssetIds.size;
             document.getElementById('statPublishedAssets').innerText = totalPublishedCount.toLocaleString('id-ID');
 
-            // TOTAL OMSET PLATFORM DINAMIS
+            // TOTAL OMSET PLATFORM DINAMIS (DIKURANGI PENCAIRAN PAYOUT YANG BERHASIL DIBAYARKAN KE PENJUAL)
             let totalGrossRevenue = 0;
             let successTrxCount = 0;
 
@@ -593,12 +600,33 @@ $adminInitials = 'AP';
                 }
             });
 
-            if (totalGrossRevenue >= 1000000) {
-                document.getElementById('statTotalRevenue').innerText = `Rp ${(totalGrossRevenue / 1000000).toFixed(2)}jt`;
+            // Hitung total payout yang sudah berhasil dibayarkan & badge antrean payout menunggu
+            let totalPaidOutToSellers = 0;
+            let pendingPayoutCount = 0;
+            try {
+                const payoutList = JSON.parse(localStorage.getItem('indofx_payout_requests')) || [];
+                payoutList.forEach(p => {
+                    if (p.status === 'Berhasil') {
+                        totalPaidOutToSellers += (Number(p.nominal) || 0);
+                    } else if (p.status === 'Menunggu') {
+                        pendingPayoutCount++;
+                    }
+                });
+            } catch (e) {}
+
+            const netPlatformRevenue = Math.max(0, totalGrossRevenue - totalPaidOutToSellers);
+
+            if (netPlatformRevenue >= 1000000) {
+                document.getElementById('statTotalRevenue').innerText = `Rp ${(netPlatformRevenue / 1000000).toFixed(2)}jt`;
             } else {
-                document.getElementById('statTotalRevenue').innerText = `Rp ${totalGrossRevenue.toLocaleString('id-ID')}`;
+                document.getElementById('statTotalRevenue').innerText = `Rp ${netPlatformRevenue.toLocaleString('id-ID')}`;
             }
             document.getElementById('statRevenueSub').innerText = `${successTrxCount} Transaksi Berhasil`;
+
+            const sidebarPayoutBadge = document.getElementById('sidebarPayoutBadge');
+            if (sidebarPayoutBadge) {
+                sidebarPayoutBadge.innerText = pendingPayoutCount;
+            }
 
             // BADGE PENGAJUAN PENJUAL
             let sellerReqs = [];
@@ -820,6 +848,12 @@ $adminInitials = 'AP';
         document.addEventListener('DOMContentLoaded', function() {
             modalReviewInstance = new bootstrap.Modal(document.getElementById('modalReviewAsset'));
             syncAdminDashboardData();
+
+            window.addEventListener('storage', function(e) {
+                if (e.key === 'indofx_payout_requests' || (e.key && e.key.startsWith('indofx_'))) {
+                    syncAdminDashboardData();
+                }
+            });
 
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');
