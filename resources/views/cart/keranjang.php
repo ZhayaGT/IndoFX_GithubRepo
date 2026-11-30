@@ -70,6 +70,39 @@ $isCartEmpty = empty($cartData);
             z-index: 1030;
         }
 
+        /* Badge Angka Keranjang ala Shopee */
+        .cart-icon-wrapper {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cart-badge-count {
+            position: absolute;
+            top: -5px;
+            right: -9px;
+            background-color: #ffffff;
+            color: #ED6B1D;
+            border: 1.5px solid #1A1A1A;
+            font-size: 0.68rem;
+            font-weight: 800;
+            line-height: 1;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+            pointer-events: none;
+        }
+
+        .cart-badge-count.show {
+            display: inline-flex;
+        }
+
         .avatar-circle-header {
             width: 36px;
             height: 36px;
@@ -162,7 +195,11 @@ $isCartEmpty = empty($cartData);
             gap: 16px;
             box-shadow: 0 4px 12px rgba(60, 42, 33, 0.04);
             margin-bottom: 12px;
-            transition: transform 0.15s ease;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .cart-item-card:hover {
+            box-shadow: 0 6px 16px rgba(60, 42, 33, 0.09);
         }
 
         .cart-item-thumb {
@@ -172,10 +209,27 @@ $isCartEmpty = empty($cartData);
             border-radius: 6px;
             overflow: hidden;
             background-color: #241E24;
+            display: block;
+            text-decoration: none;
+        }
+
+        .cart-item-thumb svg,
+        .cart-item-thumb img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+            transition: transform 0.2s ease;
+        }
+
+        .cart-item-thumb:hover img,
+        .cart-item-thumb:hover svg {
+            transform: scale(1.03);
         }
 
         .cart-item-content {
             flex-grow: 1;
+            min-width: 0;
         }
 
         .cart-status-line {
@@ -194,6 +248,14 @@ $isCartEmpty = empty($cartData);
             font-size: 1.15rem;
             font-weight: 800;
             color: var(--indofx-text-main);
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+
+        .cart-asset-title:hover {
+            color: var(--indofx-orange);
+            text-decoration: underline;
+            text-underline-offset: 3px;
         }
 
         .cart-asset-creator {
@@ -270,6 +332,61 @@ $isCartEmpty = empty($cartData);
             justify-content: center;
             text-align: center;
             padding: 40px 20px;
+        }
+
+        /* ========================================================
+           RESPONSIF LAYAR HP (< 768px) TANPA MENGUBAH DESKTOP
+           ======================================================== */
+        @media (max-width: 767.98px) {
+            .navbar-figma-cart .brand-text {
+                display: inline-block !important;
+                font-size: 1rem;
+            }
+
+            .navbar-figma-cart .btn-profile-trigger span.fw-bold {
+                max-width: 105px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: 0.85rem !important;
+            }
+
+            .cart-page-title {
+                font-size: 1.5rem;
+            }
+
+            .cart-item-card {
+                flex-direction: column;
+                align-items: stretch;
+                padding: 14px;
+                gap: 12px;
+            }
+
+            .cart-item-thumb {
+                width: 100%;
+                height: 150px;
+            }
+
+            .cart-item-content {
+                width: 100%;
+                min-width: 0;
+            }
+
+            .cart-item-actions {
+                width: 100%;
+                justify-content: space-between;
+                padding-top: 10px;
+                border-top: 1px solid #f0e6df;
+            }
+
+            #cartFooterArea {
+                justify-content: stretch !important;
+            }
+
+            .btn-cart-checkout {
+                width: 100%;
+                text-align: center;
+            }
         }
 
         /* ========================================================
@@ -365,8 +482,9 @@ $isCartEmpty = empty($cartData);
             </a>
 
             <div class="d-flex align-items-center gap-3">
-                <a href="/cart" class="text-white text-decoration-none d-flex align-items-center" title="Keranjang">
+                <a href="/cart" class="text-white text-decoration-none cart-icon-wrapper" title="Keranjang">
                     <i class="bi bi-cart3 fs-4"></i>
+                    <span id="headerCartBadge" class="cart-badge-count">0</span>
                 </a>
 
                 <div class="profile-dropdown-wrapper">
@@ -520,7 +638,6 @@ $isCartEmpty = empty($cartData);
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
                     <span style="margin: 0 16px;">08123456xxxx</span>
@@ -533,6 +650,7 @@ $isCartEmpty = empty($cartData);
             </div>
         </div>
     </footer>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Membuka modal konfirmasi hapus dan menyisipkan ID aset ke input form tersembunyi

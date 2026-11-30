@@ -74,7 +74,7 @@ $isLoggedIn = isset($_SESSION['user_id']);
             border-radius: 8px;
             overflow: hidden;
             border: 1.5px solid var(--indofx-border);
-            background-color: #2b2129;
+            background-color: #181418;
             height: 420px;
             width: 100%;
         }
@@ -83,11 +83,13 @@ $isLoggedIn = isset($_SESSION['user_id']);
             display: flex;
             gap: 12px;
             margin-bottom: 28px;
+            flex-wrap: wrap;
         }
 
         .thumb-card-item {
-            width: 76px;
-            height: 52px;
+            position: relative;
+            width: 84px;
+            height: 54px;
             border-radius: 6px;
             overflow: hidden;
             border: 1.5px solid var(--indofx-border);
@@ -98,11 +100,36 @@ $isLoggedIn = isset($_SESSION['user_id']);
         }
 
         .thumb-card-item.active {
-            border: 2px solid var(--indofx-orange);
+            border: 2.5px solid var(--indofx-orange);
+            box-shadow: 0 0 0 2px rgba(237, 107, 29, 0.25);
         }
 
         .thumb-card-item:hover {
-            opacity: 0.9;
+            opacity: 0.92;
+        }
+
+        /* Ikon Play di atas Thumbnail Video YouTube */
+        .thumb-video-play-badge {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.35);
+            pointer-events: none;
+        }
+
+        .thumb-video-play-badge i {
+            font-size: 1.35rem;
+            color: #FF0000;
+            background: #ffffff;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
         }
 
         .detail-nav-tabs {
@@ -138,7 +165,6 @@ $isLoggedIn = isset($_SESSION['user_id']);
             padding: 24px;
         }
 
-        /* Seksi Judul & Konten Dinamis */
         .section-content-title {
             font-size: 1rem;
             font-weight: 800;
@@ -159,7 +185,18 @@ $isLoggedIn = isset($_SESSION['user_id']);
             margin: 24px 0;
         }
 
-        /* Kartu Sisi Kanan */
+        .changelog-entry-block {
+            padding-bottom: 16px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid #efe0d5;
+        }
+
+        .changelog-entry-block:last-child {
+            padding-bottom: 0;
+            margin-bottom: 0;
+            border-bottom: none;
+        }
+
         .asset-purchase-card {
             background-color: #ffffff;
             border: 1.5px solid var(--indofx-border);
@@ -452,14 +489,6 @@ $isLoggedIn = isset($_SESSION['user_id']);
         .review-item-block:last-child {
             border-bottom: none;
         }
-
-        .footer-figma-white {
-            background-color: #ffffff !important;
-            width: 100%;
-            padding: 42px 0 24px 0;
-            margin-top: auto;
-            border-top: 1px solid #efe0d5;
-        }
     </style>
 </head>
 
@@ -695,6 +724,10 @@ $isLoggedIn = isset($_SESSION['user_id']);
                                 <span class="val-col"><?= htmlspecialchars($pipelineText) ?></span>
                             </div>
                             <div class="spec-item-row">
+                                <span class="label-col">Lisensi</span>
+                                <span class="val-col" id="displayLicense"><?= htmlspecialchars($assetLicense) ?></span>
+                            </div>
+                            <div class="spec-item-row">
                                 <span class="label-col">Format File</span>
                                 <span class="val-col"><?= htmlspecialchars($detail['file_format'] ?? '.unitypackage') ?></span>
                             </div>
@@ -765,7 +798,6 @@ $isLoggedIn = isset($_SESSION['user_id']);
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
                     <span style="margin: 0 16px;">08123456xxxx</span>

@@ -32,6 +32,24 @@ $router->add('POST', '/seller/register', 'AuthController', 'processSellerRegiste
 // ==========================================
 // 3. PROFIL & KELOLA PROFIL
 // ==========================================
+$router->add('GET', '/dashboard', function () {
+    require __DIR__ . '/../resources/views/dashboard/main.php';
+});
+$router->add('GET', '/dashboard/assets', function () {
+    require __DIR__ . '/../resources/views/dashboard/dashboard.php';
+});
+$router->add('GET', '/dashboard/transactions', function () {
+    require __DIR__ . '/../resources/views/dashboard/transactions.php';
+});
+$router->add('GET', '/dashboard/add-asset', function () {
+    require __DIR__ . '/../resources/views/dashboard/add_asset.php';
+});
+$router->add('GET', '/dashboard/profile', function () {
+    require __DIR__ . '/../resources/views/dashboard/profile.php';
+});
+$router->add('GET', '/dashboard/withdrawals', function () {
+    require __DIR__ . '/../resources/views/dashboard/withdrawals.php';
+});
 
 // 1. Profil Publik (Tanpa Sidebar - Untuk dilihat orang lain)
 $router->add('GET', '/creator/profile', 'ProfileController', 'publicProfile');
@@ -165,3 +183,18 @@ $router->add('GET', '/admin/transactions', function () use ($checkAdminAccess) {
     require __DIR__ . '/../resources/views/admin/transactions.php';
 });
 
+$router->add('GET', '/admin/assets/review', function () use ($checkAdminAccess) {
+    $checkAdminAccess();
+    require __DIR__ . '/../resources/views/admin/asset_review.php';
+});
+
+$router->add('GET', '/admin/payouts', function () use ($checkAdminAccess) {
+    $checkAdminAccess();
+    require __DIR__ . '/../resources/views/admin/payouts.php';
+});
+
+// Pengaturan Biaya Layanan & Komisi Penjualan
+$router->add('GET', '/admin/service-fees', function () use ($checkAdminAccess) {
+    $checkAdminAccess();
+    require __DIR__ . '/../resources/views/admin/service_fees.php';
+});

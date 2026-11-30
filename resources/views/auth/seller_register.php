@@ -14,209 +14,50 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Bootstrap 5 CSS & Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- Stylesheet Eksternal Murni -->
     <link rel="stylesheet" href="/assets/css/style.css">
-
-    <style>
-        body {
-            background-color: var(--indofx-cream-bg, #FAF0E6);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 40px 15px;
-            font-family: 'Inter', sans-serif;
-        }
-
-        .seller-register-card {
-            background-color: #ffffff;
-            border: 1.5px solid #4A3B32;
-            border-radius: 16px;
-            width: 100%;
-            max-width: 580px;
-            padding: 36px 34px;
-            box-shadow: 0 10px 30px rgba(60, 42, 33, 0.08);
-        }
-
-        .seller-register-title {
-            font-size: 1.65rem;
-            font-weight: 800;
-            color: #1A1A1A;
-            margin-bottom: 4px;
-        }
-
-        .seller-register-sub {
-            font-size: 0.88rem;
-            color: #736B66;
-            margin-bottom: 24px;
-        }
-
-        .form-label-custom {
-            font-size: 0.85rem;
-            font-weight: 700;
-            color: #1A1A1A;
-            margin-bottom: 6px;
-        }
-
-        .form-control-custom {
-            border: 1.5px solid #4A3B32;
-            border-radius: 6px;
-            padding: 9px 12px;
-            font-size: 0.88rem;
-            color: #1A1A1A;
-            background-color: #ffffff;
-            transition: border-color 0.15s ease;
-        }
-
-        .form-control-custom:focus {
-            border-color: #ED6B1D;
-            box-shadow: none;
-            outline: none;
-        }
-
-        .form-control-custom::placeholder {
-            color: #9C8F87;
-            font-size: 0.85rem;
-        }
-
-        /* Checkbox Syarat & Ketentuan */
-        .form-check-terms {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.84rem;
-            color: #2B211B;
-        }
-
-        .form-check-terms .form-check-input {
-            border: 1.5px solid #4A3B32;
-            border-radius: 4px;
-            width: 16px;
-            height: 16px;
-            cursor: pointer;
-            flex-shrink: 0;
-            margin-top: 0;
-        }
-
-        .form-check-terms .form-check-input:checked {
-            background-color: #ED6B1D;
-            border-color: #ED6B1D;
-        }
-
-        .link-terms {
-            color: #0d6efd;
-            text-decoration: underline;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .link-terms:hover {
-            color: #0a58ca;
-        }
-
-        /* Tombol Daftar Oranye */
-        .btn-register-submit {
-            background-color: #ED6B1D;
-            color: #ffffff !important;
-            font-weight: 700;
-            font-size: 0.95rem;
-            border: none;
-            border-radius: 6px;
-            padding: 12px;
-            width: 100%;
-            cursor: pointer;
-            transition: background-color 0.15s ease;
-            box-shadow: 0 4px 12px rgba(237, 107, 29, 0.2);
-        }
-
-        .btn-register-submit:hover {
-            background-color: #D85A0E;
-        }
-
-        /* Modal Syarat & Ketentuan Sesuai Gambar */
-        .modal-terms-content {
-            border: 1.5px solid #4A3B32;
-            border-radius: 14px;
-            padding: 24px;
-            background-color: #ffffff;
-        }
-
-        .terms-icon-badge {
-            width: 34px;
-            height: 34px;
-            background-color: #FDF2E9;
-            border-radius: 8px;
-            color: #ED6B1D;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.15rem;
-        }
-
-        .btn-close-modal-terms {
-            background: #ffffff;
-            border: 1.5px solid #D8C8BD;
-            border-radius: 8px;
-            width: 32px;
-            height: 32px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: #4A3B32;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .btn-close-modal-terms:hover {
-            border-color: #4A3B32;
-            background-color: #FAF0E6;
-        }
-
-        .terms-text-box {
-            border: 1px solid #D8C8BD;
-            border-radius: 8px;
-            padding: 16px;
-            font-size: 0.82rem;
-            line-height: 1.6;
-            color: #554A43;
-            max-height: 420px;
-            overflow-y: auto;
-            background-color: #ffffff;
-        }
-    </style>
 </head>
 
-<body>
+<body class="seller-register-body d-flex flex-column min-vh-100">
 
-    <div class="seller-register-card">
-        <h2 class="seller-register-title">Daftar Jadi Penjual</h2>
-        <p class="seller-register-sub">Upload hasil karyamu agar dikenal semua orang.</p>
+    <!-- 1. NAVBAR ORANYE INDOFX -->
+    <nav class="navbar navbar-seller-auth sticky-top">
+        <div class="container-figma d-flex align-items-center justify-content-between">
+            <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
+                    <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
+                    <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
+                    <path d="M12 12L20.66 7" stroke="#1A1A1A" stroke-width="1.5" />
+                    <path d="M12 12L3.34 7" stroke="#1A1A1A" stroke-width="1.5" />
+                    <path d="M12 4.5L16.5 7L12 9.5L7.5 7L12 4.5Z" fill="#FED7AA" stroke="#1A1A1A" stroke-width="1" stroke-linejoin="round" />
+                </svg>
+                <span class="brand-text text-white fw-bold">IndoFX</span>
+            </a>
+        </div>
+    </nav>
 
-<!-- Alert Error / Sukses dari Backend -->
-        <?php if (!empty($_SESSION['error_msg'])): ?>
-            <div class="alert alert-danger py-2 small mb-3">
-                <?= htmlspecialchars($_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
-            </div>
-            <?php unset($_SESSION['error_msg']); ?>
-        <?php endif; ?>
+    <!-- 2. KONTEN UTAMA FORM DAFTAR JADI PENJUAL -->
+    <main class="seller-register-wrapper flex-grow-1 d-flex align-items-center justify-content-center">
+        <div class="seller-register-card">
+            <h2 class="seller-register-title">Daftar Jadi Penjual</h2>
+            <p class="seller-register-sub">Upload hasil karyamu agar dikenal semua orang.</p>
 
-        <?php if (!empty($_SESSION['success_msg'])): ?>
-            <div class="alert alert-success py-2 small mb-3">
-                <?= htmlspecialchars($_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
-            </div>
-            <?php unset($_SESSION['success_msg']); ?>
-        <?php endif; ?>
+            <!-- Info Status Pengajuan Jika Sudah Pernah Mengajukan -->
+            <div id="existingRequestNotice"></div>
 
-        <form id="formRegisterSeller" action="/seller/register" method="POST" enctype="multipart/form-data">
-            <!-- 1. Nama Lengkap / Nama Toko -->
+        <form id="formRegisterSeller">
+            <!-- 1. Nama Lengkap -->
             <div class="mb-3">
-                <label class="form-label-custom">Nama Lengkap / Nama Studio</label>
-                <input type="text" name="store_name" id="regName" class="form-control form-control-custom"
+                <label class="form-label-custom">Nama Lengkap</label>
+                <input type="text" id="regName" class="form-control form-control-custom"
                     value="<?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>"
                     placeholder="Arga Studio" required>
             </div>
@@ -277,16 +118,16 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
                 </div>
             <?php endif; ?>
 
-            <!-- 9. Checkbox Syarat & Ketentuan -->
-            <div class="mb-4 form-check-terms">
-                <input class="form-check-input" type="checkbox" name="agree_terms" id="checkTerms" value="1" required>
-                <label class="form-check-label" for="checkTerms">
-                    Saya telah menyetujui <span class="link-terms" onclick="openTermsModal()">Syarat dan Ketentuan</span>
-                </label>
-            </div>
+                <!-- 7. Checkbox Syarat & Ketentuan -->
+                <div class="mb-3 form-check-terms">
+                    <input class="form-check-input" type="checkbox" name="agree_terms" id="checkTerms" value="1" required>
+                    <label class="form-check-label" for="checkTerms">
+                        Saya telah menyetujui <span class="link-terms" onclick="openTermsModal()">Syarat dan Ketentuan</span>
+                    </label>
+                </div>
 
-            <!-- 10. Tombol Daftar Oranye -->
-            <button type="submit" class="btn-register-submit mb-3">Daftar</button>
+                <!-- 8. Tombol Daftar Oranye -->
+                <button type="submit" id="btnRegisterSellerSubmit" class="btn-register-submit mb-2">Daftar</button>
 
             <?php if (!$isLoggedIn): ?>
                 <div>
@@ -296,17 +137,16 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
         </form>
     </div>
 
-    <!-- MODAL POPUP: SYARAT DAN KETENTUAN (SESUAI GAMBAR) -->
+    <!-- MODAL POPUP: SYARAT DAN KETENTUAN -->
     <div class="modal fade" id="modalTerms" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-dialog modal-dialog-centered modal-terms-dialog">
             <div class="modal-content modal-terms-content shadow">
-                <!-- Header Modal -->
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div class="d-flex align-items-center gap-2">
                         <span class="terms-icon-badge">
                             <i class="bi bi-file-earmark-text"></i>
                         </span>
-                        <span class="fw-bold fs-6" style="color: #2B211B;">Syarat dan Ketentuan</span>
+                        <span class="fw-bold fs-6 text-dark">Syarat dan Ketentuan</span>
                     </div>
                     <button type="button" class="btn-close-modal-terms" data-bs-dismiss="modal" aria-label="Close">
                         <i class="bi bi-x-lg"></i>
@@ -314,11 +154,10 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
                 </div>
 
                 <div class="modal-body p-0">
-                    <h5 class="fw-bold mb-3" style="color: #2B211B; font-size: 1.15rem; line-height: 1.4;">
+                    <h5 class="fw-bold mb-3 terms-heading">
                         Mohon perhatikan Syarat dan Ketentuan berikut sebelum memutuskan menjadi Penjual di IndoFX.
                     </h5>
 
-                    <!-- Box Teks Ketentuan Scrollable -->
                     <div class="terms-text-box">
                         <p class="mb-3">
                             Lorem ipsum dolor sit amet consectetur. Tempus pretium quisque tellus rhoncus. Elementum rutrum augue gravida arcu. Porttitor convallis gravida feugiat proin. Vitae a non pulvinar sagittis proin. Feugiat turpis metus sed amet tellus accumsan. Diam tellus id phasellus volutpat augue sit et adipiscing sagittis. Dictum tellus vel eget faucibus mi. Vestibulum ultrices nunc phasellus pellentesque nisl eget. Mauris tincidunt habitant vulputate at donec id adipiscing volutpat diam. Tempor ut blandit nunc elementum nunc in quam congue. Orci mattis massa sed ultrices et. Aliquam adipiscing risus egestas adipiscing urna ac. Quam augue dictum dictumst elit elementum. A sed interdum duis sed ornare arcu tincidunt maecenas.
@@ -345,7 +184,26 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
+        const currentUserKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
+        const currentUserName = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
+        const currentUserEmail = <?= json_encode($userEmail, JSON_UNESCAPED_UNICODE) ?>;
         let modalTermsInstance = null;
+
+        function resolveAccountEmail() {
+            if (currentUserEmail && currentUserEmail.trim() !== '') {
+                return currentUserEmail.trim();
+            }
+            try {
+                const adminUsers = JSON.parse(localStorage.getItem('indofx_admin_users')) || [];
+                const matched = adminUsers.find(u =>
+                    (currentUserKey && String(u.id) === String(currentUserKey)) ||
+                    (currentUserName && u.name && u.name.toLowerCase() === currentUserName.toLowerCase())
+                );
+                if (matched && matched.email) return matched.email;
+            } catch (e) {}
+            const slug = (currentUserName || 'kreator').toLowerCase().replace(/[^a-z0-9]/g, '') || 'kreator';
+            return `${slug}@gmail.com`;
+        }
 
         function openTermsModal() {
             if (!modalTermsInstance) {
@@ -354,8 +212,51 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
             modalTermsInstance.show();
         }
 
+        function checkExistingSellerRequest() {
+            const noticeEl = document.getElementById('existingRequestNotice');
+            const submitBtn = document.getElementById('btnRegisterSellerSubmit');
+            if (!noticeEl) return;
+
+            const resolvedEmail = resolveAccountEmail();
+            let requests = [];
+            try {
+                requests = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
+            } catch (e) {}
+
+            const existing = requests.find(r =>
+                (currentUserKey && String(r.user_key) === String(currentUserKey)) ||
+                (resolvedEmail && r.email && r.email.toLowerCase() === resolvedEmail.toLowerCase())
+            );
+
+            if (!existing) return;
+
+            if (existing.status === 'Menunggu') {
+                noticeEl.innerHTML = `
+                    <div class="pending-status-banner">
+                        <div class="fw-bold mb-1"><i class="bi bi-hourglass-split me-1"></i> Pengajuan Anda Sedang Ditinjau Admin</div>
+                        <div>Data pendaftaran untuk <strong>${existing.name || existing.full_name}</strong> sudah masuk ke antrean verifikasi. Anda akan mendapatkan akses ke Dashboard Penjual setelah disetujui oleh Administrator.</div>
+                    </div>
+                `;
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerText = 'Menunggu Verifikasi Admin';
+                }
+            } else if (existing.status === 'Ditolak') {
+                noticeEl.innerHTML = `
+                    <div class="rejected-status-banner">
+                        <div class="fw-bold mb-1"><i class="bi bi-x-circle-fill me-1"></i> Pengajuan Sebelumnya Ditolak</div>
+                        <div class="mb-1"><strong>Catatan Admin:</strong> ${existing.reject_reason || 'Silakan perbaiki data portofolio Anda.'}</div>
+                        <div class="small">Anda dapat mengisi ulang formulir di bawah ini untuk mengajukan kembali.</div>
+                    </div>
+                `;
+            } else if (existing.status === 'Diterima' || existing.status === 'Aktif') {
+                window.location.href = '/dashboard';
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             modalTermsInstance = new bootstrap.Modal(document.getElementById('modalTerms'));
+            checkExistingSellerRequest();
 
             document.getElementById('formRegisterSeller').addEventListener('submit', function(e) {
                 const pass = document.getElementById('regPassword');

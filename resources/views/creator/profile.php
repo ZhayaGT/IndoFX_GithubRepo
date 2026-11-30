@@ -205,6 +205,14 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
             overflow: hidden;
         }
 
+        .card-asset-thumb svg,
+        .card-asset-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
         .card-asset-body {
             padding: 12px 14px 14px 14px;
             display: flex;
@@ -232,6 +240,12 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
 
         .card-asset-title:hover {
             color: var(--ifx-orange, #ED6B1D);
+        }
+
+        .card-asset-price {
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: #2B1D16;
         }
 
         .pipe-badge {
@@ -262,7 +276,7 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
 </head>
 
 <body>
-    <!-- SVG Helper Opsional -->
+    <!-- SVG Helper Cadangan -->
     <svg class="d-none">
         <defs>
             <g id="castle-asset-thumb">
@@ -314,7 +328,7 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
     <main class="py-5 flex-grow-1">
         <div class="container-figma">
 
-            <!-- 1. KARTU BANNER & IDENTITAS KREATOR SESUAI FIGMA -->
+            <!-- 1. KARTU BANNER & IDENTITAS KREATOR -->
             <div class="seller-figma-card">
                 <!-- Tema warna disesuaikan oleh PHP (Merah untuk pembeli, Cokelat untuk Penjual) -->
                 <div class="seller-figma-banner" style="background: <?= $bannerColor ?>;"></div>
@@ -467,7 +481,6 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
                     <span style="margin: 0 16px;">08123456xxxx</span>

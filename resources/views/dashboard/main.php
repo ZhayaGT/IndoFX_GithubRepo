@@ -4,7 +4,7 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$sellerUsername = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'naufalhaidarazmi');
+$sellerUsername = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'Pengguna');
 $sellerUserId   = (string) ($_SESSION['user_id'] ?? '');
 $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
 ?>
@@ -18,7 +18,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Bootstrap 5 CSS & Bootstrap Icons -->
@@ -35,8 +35,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
     <!-- 1. Header Navbar Oranye Dashboard -->
     <nav class="navbar navbar-orange sticky-top">
         <div class="container-fluid px-4 d-flex justify-content-between align-items-center">
-
-            <!-- Logo IndoFX Kiri -->
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
@@ -54,7 +52,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 <span class="avatar-circle" id="navDashAvatar"><?= htmlspecialchars($sellerInitials) ?></span>
                 <span class="fw-bold fs-7 tracking-wide text-uppercase" id="navDashStoreName"><?= htmlspecialchars($sellerUsername) ?></span>
             </a>
-
         </div>
     </nav>
 
@@ -83,6 +80,12 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a href="/dashboard/withdrawals" class="sidebar-link">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Penarikan Saldo</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a href="/dashboard/profile" class="sidebar-link">
                         <i class="bi bi-person"></i>
                         <span>Profil Penjual</span>
@@ -101,7 +104,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 </h2>
             </div>
 
-            <!-- 4 Summary Stat Cards 100% Dinamis -->
+            <!-- 4 Summary Stat Cards 100% Dinamis Per User -->
             <div class="row g-3 mb-4">
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="stat-card p-3 h-100">
@@ -131,14 +134,17 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                     <div class="stat-card p-3 h-100">
                         <span class="stat-card-title d-block mb-2">Total Pendapatan</span>
                         <div class="stat-card-value mb-1" id="statRevenue">Rp0</div>
-                        <span class="stat-card-sub text-muted">Developer &amp; Penjual</span>
+                        <span class="stat-card-sub text-muted">Saldo Aktif Penjual</span>
                     </div>
                 </div>
             </div>
 
             <!-- Bagian 1: Tabel Aset Baru Dinamis -->
             <section class="mb-5">
-                <h5 class="fw-bold text-dark mb-3 fs-6">Aset Baru</h5>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold text-dark mb-0 fs-6">Aset Baru</h5>
+                    <a href="/dashboard/add-asset" class="btn btn-add-new-asset btn-sm">+ Aset Baru</a>
+                </div>
 
                 <div class="table-card-wrapper">
                     <div class="table-responsive">
@@ -153,9 +159,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                                     <th scope="col" class="text-end pe-4">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody id="tableAssetsBody">
-                                <!-- Diisi otomatis dari gabungan antrean & storage -->
-                            </tbody>
+                            <tbody id="tableAssetsBody"></tbody>
                         </table>
                     </div>
                 </div>
@@ -179,9 +183,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                                     <th scope="col" class="text-end pe-4">Pendapatan</th>
                                 </tr>
                             </thead>
-                            <tbody id="tableTransactionsBody">
-                                <!-- Diisi otomatis dari riwayat transaksi -->
-                            </tbody>
+                            <tbody id="tableTransactionsBody"></tbody>
                         </table>
                     </div>
                 </div>
@@ -190,7 +192,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
         </main>
     </div>
 
-    <!-- 3. Footer Minimal Baru -->
+    <!-- 3. Footer -->
     <footer class="footer-main" id="tentang">
         <div class="container-figma">
             <div class="footer-center-content">
@@ -206,7 +208,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
         </div>
     </footer>
 
-    <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>

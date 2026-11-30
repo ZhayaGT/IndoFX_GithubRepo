@@ -144,7 +144,7 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
         <div class="container-figma">
             <div class="row g-4 align-items-start">
 
-                <!-- SISI KIRI: Card Filter Pencarian (Digeser sedikit ke kiri & ramping) -->
+                <!-- SISI KIRI: Card Filter Pencarian -->
                 <div class="col-12 col-lg-3 filter-col-left">
                     <div class="filter-search-card p-3">
                         <!-- Tambahkan ID form agar mudah dikontrol -->
@@ -377,7 +377,6 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
                     <span style="margin: 0 16px;">08123456xxxx</span>

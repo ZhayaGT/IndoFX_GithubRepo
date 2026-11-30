@@ -28,12 +28,71 @@ if ($initials === '') {$initials = 'U';
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- CSS terpusat -->
     <link rel="stylesheet" href="/assets/css/style.css">
+
+    <style>
+        .library-item-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .library-item-content {
+            min-width: 0;
+        }
+
+        /* Responsif layar HP & tablet kecil (< 768px) tanpa mengubah tampilan desktop */
+        @media (max-width: 767.98px) {
+            .library-title {
+                font-size: 1.5rem;
+            }
+
+            .filter-nav-tabs {
+                width: 100%;
+                border-bottom: 1px solid #e6d5c9;
+                padding-bottom: 6px;
+            }
+
+            .library-item-card {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                padding: 14px !important;
+                gap: 12px !important;
+            }
+
+            .library-item-thumb {
+                width: 100% !important;
+                height: 165px !important;
+            }
+
+            .library-item-content {
+                width: 100% !important;
+            }
+
+            .library-actions-wrap {
+                width: 100% !important;
+                display: flex !important;
+                justify-content: flex-end !important;
+                gap: 8px !important;
+                padding-top: 10px;
+                border-top: 1px solid #f0e6df;
+            }
+
+            .library-actions-wrap button {
+                flex: 1 1 auto;
+                text-align: center;
+                justify-content: center;
+            }
+        }
+    </style>
 </head>
 
 <body class="d-flex flex-column min-vh-100">
 
-    <!-- SVG Thumbnails Fallback -->
+    <!-- SVG Thumbnails Cadangan -->
     <svg class="d-none">
         <defs>
             <g id="lib-art-castle">
@@ -129,7 +188,6 @@ if ($initials === '') {$initials = 'U';
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
-                <!-- Tampilan 1: Form Ulasan -->
                 <div id="reviewFormView">
                     <div class="modal-body">
                         <input type="hidden" id="reviewAssetId">
@@ -162,7 +220,6 @@ if ($initials === '') {$initials = 'U';
                     </div>
                 </div>
 
-                <!-- Tampilan 2: Notifikasi Sukses -->
                 <div id="reviewSuccessView" class="d-none">
                     <div class="modal-body">
                         <h4 class="review-success-message">Terima kasih atas ulasan Anda!</h4>
@@ -183,6 +240,16 @@ if ($initials === '') {$initials = 'U';
 
         let currentFilter = 'semua';
         let currentSelectedRating = 5;
+        let assetMetaLookup = new Map();
+
+        function escapeHtml(text) {
+            return String(text === null || text === undefined ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
         function getLibraryData() {
             return libraryItemsFromDB;
@@ -218,11 +285,16 @@ if ($initials === '') {$initials = 'U';
             container.innerHTML = filtered.map(item => {
                 const pipelines = Array.isArray(item.pipelines) && item.pipelines.length > 0 ? item.pipelines : ['URP'];
 
+                const thumbMediaHtml = hasRealImage ?
+                    `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="lazy">` :
+                    `<svg viewBox="0 0 175 98"><use href="#${artId}" /></svg>`;
+
+                const pipelines = Array.isArray(item.pipelines) ? item.pipelines : ['HDRP'];
                 const badgesHtml = pipelines.map(p => {
                     let cls = 'badge-urp';
-                    if (p.toLowerCase().includes('hdrp')) cls = 'badge-hdrp';
-                    if (p.toLowerCase().includes('built')) cls = 'badge-builtin';
-                    return `<span class="badge-tag-custom ${cls}">${p}</span>`;
+                    if (String(p).toLowerCase().includes('hdrp')) cls = 'badge-hdrp';
+                    if (String(p).toLowerCase().includes('built')) cls = 'badge-builtin';
+                    return `<span class="badge-tag-custom ${cls}">${escapeHtml(p)}</span>`;
                 }).join(' ');
 
                 const thumbHtml = item.thumbnail
@@ -253,8 +325,8 @@ if ($initials === '') {$initials = 'U';
                                 <span class="text-muted small">Perolehan: ${item.date || '-'}</span>
                             </div>
                             <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                                <h5 class="library-asset-heading">${item.title}</h5>
-                                <div>${badgesHtml}</div>
+                                <h5 class="library-asset-heading">${escapeHtml(item.title)}</h5>
+                                <div class="d-flex flex-wrap gap-1">${badgesHtml}</div>
                             </div>
                             <p class="text-muted small m-0">Oleh ${item.creator || 'Kreator IndoFX'}</p>
                         </div>
@@ -360,7 +432,10 @@ if ($initials === '') {$initials = 'U';
             });
         }
 
-        document.addEventListener('DOMContentLoaded', renderLibrary);
+        document.addEventListener('DOMContentLoaded', function() {
+            renderLibrary();
+            initAssetLookup(renderLibrary);
+        });
     </script>
 </body>
 
