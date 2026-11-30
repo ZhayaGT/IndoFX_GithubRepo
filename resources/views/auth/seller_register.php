@@ -20,233 +20,12 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
     <!-- Bootstrap 5 CSS & Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- Stylesheet Eksternal Murni -->
     <link rel="stylesheet" href="/assets/css/style.css">
-
-    <style>
-        html,
-        body {
-            background-color: var(--indofx-cream-bg, #FAF0E6);
-            min-height: 100vh;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            flex-direction: column;
-            font-family: 'Inter', sans-serif;
-            overflow-x: hidden;
-        }
-
-        /* Navbar Oranye Seragam dengan Halaman Utama */
-        .navbar-seller-auth {
-            background-color: #ED6B1D !important;
-            padding: 10px 0;
-            width: 100%;
-            z-index: 1030;
-        }
-
-        /* Wrapper Tengah Form Register */
-        .seller-register-wrapper {
-            flex-grow: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 48px 15px;
-        }
-
-        .seller-register-card {
-            background-color: #ffffff;
-            border: 1.5px solid #4A3B32;
-            border-radius: 16px;
-            width: 100%;
-            max-width: 580px;
-            padding: 36px 34px;
-            box-shadow: 0 10px 30px rgba(60, 42, 33, 0.08);
-        }
-
-        .seller-register-title {
-            font-size: 1.65rem;
-            font-weight: 800;
-            color: #1A1A1A;
-            margin-bottom: 4px;
-        }
-
-        .seller-register-sub {
-            font-size: 0.88rem;
-            color: #736B66;
-            margin-bottom: 24px;
-        }
-
-        .form-label-custom {
-            font-size: 0.85rem;
-            font-weight: 700;
-            color: #1A1A1A;
-            margin-bottom: 6px;
-        }
-
-        .form-control-custom {
-            border: 1.5px solid #4A3B32;
-            border-radius: 6px;
-            padding: 9px 12px;
-            font-size: 0.88rem;
-            color: #1A1A1A;
-            background-color: #ffffff;
-            transition: border-color 0.15s ease;
-        }
-
-        .form-control-custom:focus {
-            border-color: #ED6B1D;
-            box-shadow: none;
-            outline: none;
-        }
-
-        .form-control-custom::placeholder {
-            color: #9C8F87;
-            font-size: 0.85rem;
-        }
-
-        /* Checkbox Syarat & Ketentuan */
-        .form-check-terms {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.84rem;
-            color: #2B211B;
-        }
-
-        .form-check-terms .form-check-input {
-            border: 1.5px solid #4A3B32;
-            border-radius: 4px;
-            width: 16px;
-            height: 16px;
-            cursor: pointer;
-            flex-shrink: 0;
-            margin-top: 0;
-        }
-
-        .form-check-terms .form-check-input:checked {
-            background-color: #ED6B1D;
-            border-color: #ED6B1D;
-        }
-
-        .link-terms {
-            color: #0d6efd;
-            text-decoration: underline;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .link-terms:hover {
-            color: #0a58ca;
-        }
-
-        /* Tombol Daftar Oranye */
-        .btn-register-submit {
-            background-color: #ED6B1D;
-            color: #ffffff !important;
-            font-weight: 700;
-            font-size: 0.95rem;
-            border: none;
-            border-radius: 6px;
-            padding: 12px;
-            width: 100%;
-            cursor: pointer;
-            transition: background-color 0.15s ease;
-            box-shadow: 0 4px 12px rgba(237, 107, 29, 0.2);
-        }
-
-        .btn-register-submit:hover {
-            background-color: #D85A0E;
-        }
-
-        /* Banner Status Pengajuan Menunggu / Ditolak */
-        .pending-status-banner {
-            background-color: #FFF8EB;
-            border: 1.5px solid #F59E0B;
-            border-radius: 10px;
-            padding: 14px 16px;
-            margin-bottom: 20px;
-            color: #78350F;
-            font-size: 0.86rem;
-        }
-
-        .rejected-status-banner {
-            background-color: #FEF2F2;
-            border: 1.5px solid #DC2626;
-            border-radius: 10px;
-            padding: 14px 16px;
-            margin-bottom: 20px;
-            color: #7F1D1D;
-            font-size: 0.86rem;
-        }
-
-        /* Modal Syarat & Ketentuan */
-        .modal-terms-content {
-            border: 1.5px solid #4A3B32;
-            border-radius: 14px;
-            padding: 24px;
-            background-color: #ffffff;
-        }
-
-        .terms-icon-badge {
-            width: 34px;
-            height: 34px;
-            background-color: #FDF2E9;
-            border-radius: 8px;
-            color: #ED6B1D;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.15rem;
-        }
-
-        .btn-close-modal-terms {
-            background: #ffffff;
-            border: 1.5px solid #D8C8BD;
-            border-radius: 8px;
-            width: 32px;
-            height: 32px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: #4A3B32;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .btn-close-modal-terms:hover {
-            border-color: #4A3B32;
-            background-color: #FAF0E6;
-        }
-
-        .terms-text-box {
-            border: 1px solid #D8C8BD;
-            border-radius: 8px;
-            padding: 16px;
-            font-size: 0.82rem;
-            line-height: 1.6;
-            color: #554A43;
-            max-height: 420px;
-            overflow-y: auto;
-            background-color: #ffffff;
-        }
-
-        .footer-main {
-            margin-top: auto;
-            width: 100%;
-        }
-
-        @media (max-width: 576px) {
-            .seller-register-wrapper {
-                padding: 28px 14px;
-            }
-
-            .seller-register-card {
-                padding: 26px 20px;
-            }
-        }
-    </style>
 </head>
 
-<body>
+<body class="seller-register-body d-flex flex-column min-vh-100">
 
     <!-- 1. NAVBAR ORANYE INDOFX -->
     <nav class="navbar navbar-seller-auth sticky-top">
@@ -260,13 +39,13 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
                     <path d="M12 12L3.34 7" stroke="#1A1A1A" stroke-width="1.5" />
                     <path d="M12 4.5L16.5 7L12 9.5L7.5 7L12 4.5Z" fill="#FED7AA" stroke="#1A1A1A" stroke-width="1" stroke-linejoin="round" />
                 </svg>
-                <span class="brand-text" style="font-size: 1.35rem; font-weight: 800; color: #ffffff; letter-spacing: -0.4px;">IndoFX</span>
+                <span class="brand-text text-white fw-bold">IndoFX</span>
             </a>
         </div>
     </nav>
 
     <!-- 2. KONTEN UTAMA FORM DAFTAR JADI PENJUAL -->
-    <main class="seller-register-wrapper">
+    <main class="seller-register-wrapper flex-grow-1 d-flex align-items-center justify-content-center">
         <div class="seller-register-card">
             <h2 class="seller-register-title">Daftar Jadi Penjual</h2>
             <p class="seller-register-sub">Upload hasil karyamu agar dikenal semua orang.</p>
@@ -277,96 +56,76 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
             <form id="formRegisterSeller">
                 <!-- 1. Nama Lengkap -->
                 <div class="mb-3">
-                    <label class="form-label-custom">Nama Lengkap</label>
+                    <label for="regName" class="form-label-custom">Nama Lengkap</label>
                     <input type="text" id="regName" class="form-control form-control-custom"
                         value="<?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>"
-                        placeholder="" required>
+                        placeholder="Arga Studio" required>
                 </div>
 
-                <!-- 2. Alamat Email -->
+                <!-- 2. Alamat Domisili -->
                 <div class="mb-3">
-                    <label class="form-label-custom">Alamat Email</label>
-                    <input type="email" id="regEmail" class="form-control form-control-custom"
-                        value="<?= htmlspecialchars($userEmail, ENT_QUOTES, 'UTF-8') ?>"
-                        placeholder="" required <?= $isLoggedIn && !empty($userEmail) ? 'readonly style="background-color: #faf5f0;"' : '' ?>>
-                </div>
-
-                <!-- 3. Alamat Domisili -->
-                <div class="mb-3">
-                    <label class="form-label-custom">Alamat Domisili</label>
+                    <label for="regAddress" class="form-label-custom">Alamat Domisili</label>
                     <textarea id="regAddress" class="form-control form-control-custom" rows="3"
-                        placeholder="" required></textarea>
+                        placeholder="Masukkan alamat lengkap domisili Anda..." required></textarea>
                 </div>
 
-                <!-- 4. Alasan -->
+                <!-- 3. Alasan -->
                 <div class="mb-3">
-                    <label class="form-label-custom">Alasan</label>
-                    <textarea id="regReason" class="form-control form-control-custom" rows="2"
-                        placeholder="" required></textarea>
+                    <label for="regReason" class="form-label-custom">Alasan</label>
+                    <textarea id="regReason" class="form-control form-control-custom" rows="3"
+                        placeholder="Alasan kamu menjadi penjual..." required></textarea>
                 </div>
 
-                <!-- 5. Contoh Aset -->
+                <!-- 4. Contoh Aset -->
                 <div class="mb-3">
-                    <label class="form-label-custom">Contoh Aset</label>
+                    <label for="regAssetFile" class="form-label-custom">Contoh Aset</label>
                     <input type="file" id="regAssetFile" class="form-control form-control-custom" accept=".unitypackage,.zip,.rar,.fbx" required>
                 </div>
 
-                <!-- 6. Deskripsi Aset -->
+                <!-- 5. Deskripsi Aset -->
                 <div class="mb-3">
-                    <label class="form-label-custom">Deskripsi Aset</label>
+                    <label for="regAssetDesc" class="form-label-custom">Deskripsi Aset</label>
                     <textarea id="regAssetDesc" class="form-control form-control-custom" rows="3"
-                        placeholder="" required></textarea>
+                        placeholder="Deskripsi Aset..." required></textarea>
                 </div>
 
-                <!-- 7. URL Portofolio (Opsional) -->
+                <!-- 6. URL Portofolio (Opsional) -->
                 <div class="mb-3">
-                    <label class="form-label-custom">URL Portofolio (Opsional)</label>
+                    <label for="regPortfolio" class="form-label-custom">URL Portofolio (Opsional)</label>
                     <input type="url" id="regPortfolio" class="form-control form-control-custom"
-                        placeholder="">
+                        placeholder="http://www.argastudio.com/">
                 </div>
 
-                <!-- 8. Password: Buat Kata Sandi & Ulangi Kata Sandi -->
-                <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label-custom">Buat Kata Sandi</label>
-                        <input type="password" id="regPassword" class="form-control form-control-custom" placeholder="" <?= !$isLoggedIn ? 'required' : '' ?>>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label-custom">Ulangi Kata Sandi</label>
-                        <input type="password" id="regPasswordConfirm" class="form-control form-control-custom" placeholder="" <?= !$isLoggedIn ? 'required' : '' ?>>
-                    </div>
-                </div>
-
-                <!-- 9. Checkbox Syarat & Ketentuan -->
-                <div class="mb-4 form-check-terms">
+                <!-- 7. Checkbox Syarat & Ketentuan -->
+                <div class="mb-3 form-check-terms">
                     <input class="form-check-input" type="checkbox" id="checkTerms" required>
                     <label class="form-check-label" for="checkTerms">
                         Saya telah menyetujui <span class="link-terms" onclick="openTermsModal()">Syarat dan Ketentuan</span>
                     </label>
                 </div>
 
-                <!-- 10. Tombol Daftar Oranye -->
-                <button type="submit" id="btnRegisterSellerSubmit" class="btn-register-submit mb-3">Daftar</button>
+                <!-- 8. Tombol Daftar Oranye -->
+                <button type="submit" id="btnRegisterSellerSubmit" class="btn-register-submit mb-2">Daftar</button>
 
-                <!-- 11. Tautan Login -->
+                <!-- 9. Tautan Login -->
                 <div>
-                    <small class="text-muted">Sudah punya akun? <a href="/login" class="text-primary text-decoration-none fw-bold">Login</a></small>
+                    <small class="text-muted">Sudah punya akun? <a href="/login" class="text-primary text-decoration-underline fw-semibold">Login</a></small>
                 </div>
             </form>
         </div>
     </main>
 
     <!-- 3. FOOTER INDOFX -->
-    <footer class="footer-main">
+    <footer class="footer-main mt-auto">
         <div class="container-figma">
             <div class="footer-center-content">
                 <h5 class="footer-brand-title-center">IndoFX</h5>
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span class="mx-3">08123456xxxx</span>
                     <span>helpdesk@indofx.com</span>
                 </div>
             </div>
@@ -379,14 +138,14 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
 
     <!-- MODAL POPUP: SYARAT DAN KETENTUAN -->
     <div class="modal fade" id="modalTerms" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+        <div class="modal-dialog modal-dialog-centered modal-terms-dialog">
             <div class="modal-content modal-terms-content shadow">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div class="d-flex align-items-center gap-2">
                         <span class="terms-icon-badge">
                             <i class="bi bi-file-earmark-text"></i>
                         </span>
-                        <span class="fw-bold fs-6" style="color: #2B211B;">Syarat dan Ketentuan</span>
+                        <span class="fw-bold fs-6 text-dark">Syarat dan Ketentuan</span>
                     </div>
                     <button type="button" class="btn-close-modal-terms" data-bs-dismiss="modal" aria-label="Close">
                         <i class="bi bi-x-lg"></i>
@@ -394,7 +153,7 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
                 </div>
 
                 <div class="modal-body p-0">
-                    <h5 class="fw-bold mb-3" style="color: #2B211B; font-size: 1.15rem; line-height: 1.4;">
+                    <h5 class="fw-bold mb-3 terms-heading">
                         Mohon perhatikan Syarat dan Ketentuan berikut sebelum memutuskan menjadi Penjual di IndoFX.
                     </h5>
 
@@ -425,8 +184,25 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
 
     <script>
         const currentUserKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
+        const currentUserName = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
         const currentUserEmail = <?= json_encode($userEmail, JSON_UNESCAPED_UNICODE) ?>;
         let modalTermsInstance = null;
+
+        function resolveAccountEmail() {
+            if (currentUserEmail && currentUserEmail.trim() !== '') {
+                return currentUserEmail.trim();
+            }
+            try {
+                const adminUsers = JSON.parse(localStorage.getItem('indofx_admin_users')) || [];
+                const matched = adminUsers.find(u =>
+                    (currentUserKey && String(u.id) === String(currentUserKey)) ||
+                    (currentUserName && u.name && u.name.toLowerCase() === currentUserName.toLowerCase())
+                );
+                if (matched && matched.email) return matched.email;
+            } catch (e) {}
+            const slug = (currentUserName || 'kreator').toLowerCase().replace(/[^a-z0-9]/g, '') || 'kreator';
+            return `${slug}@gmail.com`;
+        }
 
         function openTermsModal() {
             if (!modalTermsInstance) {
@@ -440,6 +216,7 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
             const submitBtn = document.getElementById('btnRegisterSellerSubmit');
             if (!noticeEl) return;
 
+            const resolvedEmail = resolveAccountEmail();
             let requests = [];
             try {
                 requests = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
@@ -447,7 +224,7 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
 
             const existing = requests.find(r =>
                 (currentUserKey && String(r.user_key) === String(currentUserKey)) ||
-                (currentUserEmail && r.email && r.email.toLowerCase() === currentUserEmail.toLowerCase())
+                (resolvedEmail && r.email && r.email.toLowerCase() === resolvedEmail.toLowerCase())
             );
 
             if (!existing) return;
@@ -462,7 +239,6 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
                 if (submitBtn) {
                     submitBtn.disabled = true;
                     submitBtn.innerText = 'Menunggu Verifikasi Admin';
-                    submitBtn.style.opacity = '0.7';
                 }
             } else if (existing.status === 'Ditolak') {
                 noticeEl.innerHTML = `
@@ -490,15 +266,8 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
                     return;
                 }
 
-                const pass = document.getElementById('regPassword') ? document.getElementById('regPassword').value : '';
-                const passConfirm = document.getElementById('regPasswordConfirm') ? document.getElementById('regPasswordConfirm').value : '';
-                if (pass && passConfirm && pass !== passConfirm) {
-                    alert('Konfirmasi Kata Sandi tidak cocok!');
-                    return;
-                }
-
-                const sellerName = document.getElementById('regName').value.trim() || 'Kreator IndoFX';
-                const sellerEmail = document.getElementById('regEmail').value.trim();
+                const sellerName = document.getElementById('regName').value.trim() || currentUserName || 'Kreator IndoFX';
+                const sellerEmail = resolveAccountEmail();
                 const sellerAddress = document.getElementById('regAddress').value.trim();
                 const sellerReason = document.getElementById('regReason').value.trim();
                 const portfolioUrl = document.getElementById('regPortfolio') ? document.getElementById('regPortfolio').value.trim() : '';
@@ -507,7 +276,6 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
 
                 const targetKey = currentUserKey || ('user_' + Date.now());
 
-                // 1. Kunci status akun sebagai PENDING (BELUM aktif sebagai penjual sebelum Admin menyetujui)
                 const pendingProfile = {
                     user_id: targetKey,
                     store_name: sellerName,
@@ -523,7 +291,6 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
                 localStorage.setItem('indofx_seller_profile_' + targetKey, JSON.stringify(pendingProfile));
                 localStorage.setItem('indofx_is_seller_' + targetKey, 'false');
 
-                // 2. Hitung inisial & format ukuran berkas lampiran agar tampil persis di modal Admin
                 const nameParts = sellerName.split(/\s+/);
                 let inits = '';
                 nameParts.slice(0, 2).forEach(p => inits += p.charAt(0).toUpperCase());
@@ -544,7 +311,6 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
                     year: 'numeric'
                 });
 
-                // 3. Masukkan ke antrean verifikasi Admin (indofx_seller_requests)
                 let sellerRequests = [];
                 try {
                     sellerRequests = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
@@ -552,9 +318,8 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
                     sellerRequests = [];
                 }
 
-                // Hapus pengajuan lama dari user yang sama jika mengajukan ulang setelah ditolak
                 sellerRequests = sellerRequests.filter(r =>
-                    !(String(r.user_key) === String(targetKey) || (r.email && r.email.toLowerCase() === sellerEmail.toLowerCase()))
+                    !(String(r.user_key) === String(targetKey) || (r.email && sellerEmail && r.email.toLowerCase() === sellerEmail.toLowerCase()))
                 );
 
                 sellerRequests.unshift({
