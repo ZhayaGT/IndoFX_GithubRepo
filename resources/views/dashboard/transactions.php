@@ -1,7 +1,13 @@
 <?php
+if (!isset($_SESSION['user_id'])) {
+    header('Location: /login');
+    exit;
+}
+
 $isLoggedIn = isset($_SESSION['user_id']);
 $userKey    = (string) ($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
-$userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
+$userName   = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'Pengguna');
+$sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -13,7 +19,7 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Bootstrap 5 CSS & Bootstrap Icons -->
@@ -23,6 +29,76 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
     <!-- Stylesheets -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/dashboard.css">
+
+    <style>
+        .seller-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background-color: #faf6f3;
+            border-top: 1px solid #e5d9d0;
+            font-size: 0.82rem;
+            color: #7a685d;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .seller-pagination-btns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-page-seller {
+            min-width: 32px;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #d8c8bd;
+            background-color: #ffffff;
+            color: #3c2a21;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-page-seller:hover:not(:disabled):not(.active) {
+            background-color: #f5ebe4;
+            border-color: #bfa89a;
+        }
+
+        .btn-page-seller.active {
+            background-color: #ed6b1d;
+            border-color: #ed6b1d;
+            color: #ffffff;
+        }
+
+        .btn-page-seller:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .btn-print-single {
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            padding: 4px 8px;
+            color: #1a1a1a;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-print-single:hover {
+            background-color: #fdf3ec;
+            border-color: #f3c6a8;
+            color: #ed6b1d;
+        }
+    </style>
 </head>
 
 <body class="dashboard-body">
@@ -45,9 +121,9 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
             </a>
 
             <!-- Profil Kreator Kanan Dinamis -->
-            <a href="/" class="d-flex align-items-center gap-2 text-white text-decoration-none" title="Kembali ke Beranda">
-                <span class="avatar-circle" id="navDashAvatar">AS</span>
-                <span class="fw-bold fs-7 tracking-wide" id="navDashStoreName">ARGA STUDIO</span>
+            <a href="/dashboard" class="d-flex align-items-center gap-2 text-white text-decoration-none" title="Dashboard Utama">
+                <span class="avatar-circle" id="navDashAvatar"><?= htmlspecialchars($sellerInitials) ?></span>
+                <span class="fw-bold fs-7 tracking-wide text-uppercase" id="navDashStoreName"><?= htmlspecialchars($userName) ?></span>
             </a>
 
         </div>
@@ -75,6 +151,12 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
                     <a href="/dashboard/transactions" class="sidebar-link active">
                         <i class="bi bi-receipt"></i>
                         <span>Riwayat Transaksi</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/dashboard/withdrawals" class="sidebar-link">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Penarikan Saldo</span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -128,18 +210,15 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
             <!-- Bar Filter Transaksi Responsif -->
             <div class="filter-bar-container mb-4">
                 <div class="row g-2 align-items-center">
-                    <!-- Search Input -->
                     <div class="col-12 col-md-5">
                         <div class="search-input-box">
                             <i class="bi bi-search"></i>
                             <input type="text" id="filterKeyword" class="form-control filter-input" placeholder="Cari No.Invoice atau Judul Aset.....">
                         </div>
                     </div>
-                    <!-- Date Picker -->
                     <div class="col-12 col-sm-6 col-md-3">
                         <input type="date" id="filterDate" class="form-control filter-input">
                     </div>
-                    <!-- Dropdown Metode Pembayaran -->
                     <div class="col-10 col-sm-5 col-md-3">
                         <select class="form-select filter-select" id="filterPayment">
                             <option value="all" selected>Semua Metode Pembayaran</option>
@@ -148,7 +227,6 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
                             <option value="bank">Virtual Account / Bank</option>
                         </select>
                     </div>
-                    <!-- Tombol Cari -->
                     <div class="col-2 col-sm-1 col-md-1 text-end">
                         <button class="btn btn-filter-submit w-100" type="button" id="btnApplyFilter">
                             <i class="bi bi-search"></i>
@@ -157,7 +235,7 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
                 </div>
             </div>
 
-            <!-- Tabel Riwayat Transaksi -->
+            <!-- Tabel Riwayat Transaksi Berpaginasi (6 Baris per Halaman) -->
             <div class="table-card-wrapper">
                 <div class="table-responsive">
                     <table class="table table-custom align-middle mb-0">
@@ -177,6 +255,12 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
                         </tbody>
                     </table>
                 </div>
+
+                <!-- Footer Navigasi Paginasi -->
+                <div class="seller-pagination-bar" id="sellerTrxPaginationBar">
+                    <span id="sellerTrxPaginationInfo">Menampilkan 0 dari 0 transaksi</span>
+                    <div class="seller-pagination-btns" id="sellerTrxPaginationBtns"></div>
+                </div>
             </div>
 
         </main>
@@ -190,6 +274,11 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
+                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
+                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">08123456xxxx</span>
+                    <span>helpdesk@indofx.com</span>
+                </div>
             </div>
             <div class="footer-bottom-bar">
                 <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>
@@ -202,17 +291,76 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
-        const userKey = '<?= $userKey ?>';
-        let storeName = 'Arga Studio';
+        const userKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
+        const defaultUserName = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
+        let storeName = defaultUserName || 'Arga Studio';
         let allTransactions = [];
 
+        // Konfigurasi Paginasi: 6 transaksi per halaman
+        const itemsPerPage = 6;
+        let currentPage = 1;
+
+        function escapeHtml(text) {
+            return String(text === null || text === undefined ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Konversi tanggal transaksi ("24 Nov 2026, 12:33" atau "2026-11-24") ke format YYYY-MM-DD untuk filter tanggal
+        function normalizeDateToIso(item) {
+            if (item.date_raw && /^\d{4}-\d{2}-\d{2}/.test(String(item.date_raw))) {
+                return String(item.date_raw).slice(0, 10);
+            }
+            const raw = String(item.date || '').trim().toLowerCase();
+            const monthMap = {
+                jan: '01',
+                januari: '01',
+                feb: '02',
+                februari: '02',
+                mar: '03',
+                maret: '03',
+                apr: '04',
+                april: '04',
+                mei: '05',
+                may: '05',
+                jun: '06',
+                juni: '06',
+                jul: '07',
+                juli: '07',
+                agu: '08',
+                agt: '08',
+                agustus: '08',
+                aug: '08',
+                sep: '09',
+                sept: '09',
+                september: '09',
+                okt: '10',
+                oktober: '10',
+                oct: '10',
+                nov: '11',
+                november: '11',
+                des: '12',
+                desember: '12',
+                dec: '12'
+            };
+            const m = raw.match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})/);
+            if (m && monthMap[m[2]]) {
+                const dd = m[1].padStart(2, '0');
+                return `${m[3]}-${monthMap[m[2]]}-${dd}`;
+            }
+            return '';
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
-            // 1. Identifikasi Profil Penjual
-            const profileRaw = localStorage.getItem('indofx_seller_profile_' + userKey);
+            const profileRaw = localStorage.getItem('indofx_seller_profile_' + userKey) ||
+                localStorage.getItem('indofx_seller_profile_' + defaultUserName);
             if (profileRaw) {
                 try {
                     const prof = JSON.parse(profileRaw);
-                    if (prof.store_name) storeName = prof.store_name;
+                    if (prof && prof.store_name) storeName = prof.store_name;
                 } catch (e) {}
             }
 
@@ -222,31 +370,42 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
             words.slice(0, 2).forEach(w => inits += w.charAt(0).toUpperCase());
             document.getElementById('navDashAvatar').innerText = inits || 'AS';
 
-            // 2. Ambil Transaksi Penjual
             loadTransactions();
 
-            // 3. Listener Filter
-            document.getElementById('filterKeyword').addEventListener('input', renderTransactions);
-            document.getElementById('filterDate').addEventListener('change', renderTransactions);
-            document.getElementById('filterPayment').addEventListener('change', renderTransactions);
-            document.getElementById('btnApplyFilter').addEventListener('click', renderTransactions);
+            document.getElementById('filterKeyword').addEventListener('input', function() {
+                currentPage = 1;
+                renderTransactions();
+            });
+            document.getElementById('filterDate').addEventListener('change', function() {
+                currentPage = 1;
+                renderTransactions();
+            });
+            document.getElementById('filterPayment').addEventListener('change', function() {
+                currentPage = 1;
+                renderTransactions();
+            });
+            document.getElementById('btnApplyFilter').addEventListener('click', function() {
+                currentPage = 1;
+                renderTransactions();
+            });
         });
 
         function loadTransactions() {
-            // Kunci spesifik penjual: indofx_seller_sales_[userKey] atau nama toko yang dinormalisasi
             const cleanKey = storeName.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const cleanUserName = defaultUserName.toLowerCase().replace(/[^a-z0-9]/g, '');
             const rawSales = localStorage.getItem('indofx_seller_sales_' + userKey) ||
                 localStorage.getItem('indofx_seller_sales_' + cleanKey) ||
-                localStorage.getItem('indofx_seller_sales_' + storeName);
+                localStorage.getItem('indofx_seller_sales_' + storeName) ||
+                localStorage.getItem('indofx_seller_sales_' + cleanUserName) ||
+                localStorage.getItem('indofx_seller_sales_' + defaultUserName);
 
             if (rawSales) {
                 try {
-                    allTransactions = JSON.parse(rawSales);
+                    allTransactions = JSON.parse(rawSales) || [];
                 } catch (e) {
                     allTransactions = [];
                 }
             } else {
-                // Jika penjual belum memiliki transaksi penjualan dari pembeli
                 allTransactions = [];
             }
 
@@ -272,8 +431,12 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
 
         function renderTransactions() {
             const tbody = document.getElementById('transactionsTableBody');
+            const paginationBar = document.getElementById('sellerTrxPaginationBar');
+            const paginationInfo = document.getElementById('sellerTrxPaginationInfo');
+            const paginationBtns = document.getElementById('sellerTrxPaginationBtns');
+
             const keyword = document.getElementById('filterKeyword').value.toLowerCase().trim();
-            const selectedDate = document.getElementById('filterDate').value; // Format YYYY-MM-DD
+            const selectedDate = document.getElementById('filterDate').value; // YYYY-MM-DD
             const paymentFilter = document.getElementById('filterPayment').value;
 
             const filtered = allTransactions.filter(item => {
@@ -282,8 +445,9 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
                     (item.asset_title && item.asset_title.toLowerCase().includes(keyword));
 
                 let matchDate = true;
-                if (selectedDate && item.date_raw) {
-                    matchDate = item.date_raw.startsWith(selectedDate);
+                if (selectedDate) {
+                    const isoItemDate = normalizeDateToIso(item);
+                    matchDate = isoItemDate === selectedDate;
                 }
 
                 let matchPayment = true;
@@ -297,7 +461,13 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
                 return matchKeyword && matchDate && matchPayment;
             });
 
-            if (filtered.length === 0) {
+            const totalItems = filtered.length;
+            const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            if (totalItems === 0) {
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="7" class="text-center py-5 text-muted">
@@ -307,31 +477,287 @@ $userName   = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna
                         </td>
                     </tr>
                 `;
+                if (paginationBar) paginationBar.style.display = 'none';
                 return;
             }
 
-            tbody.innerHTML = filtered.map(item => {
+            if (paginationBar) paginationBar.style.display = 'flex';
+
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+            const pageData = filtered.slice(startIndex, endIndex);
+
+            tbody.innerHTML = pageData.map((item, idx) => {
                 const price = parseFloat(item.price) || 0;
+                const safeInv = String(item.invoice_no || ('INV-' + (startIndex + idx + 1))).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
                 return `
                     <tr>
                         <td>
-                            <a href="javascript:void(0)" class="action-link fw-semibold">${item.invoice_no}</a>
+                            <a href="javascript:void(0)" onclick="printSingleTransaction('${safeInv}', ${startIndex + idx})" class="action-link fw-semibold">${escapeHtml(item.invoice_no)}</a>
                         </td>
-                        <td class="fw-bold text-dark item-asset-title">${item.asset_title}</td>
-                        <td class="text-secondary small">${item.payment_method || 'QRIS/GoPay'}</td>
-                        <td class="text-muted small">${item.date || 'Hari ini'}</td>
+                        <td class="fw-bold text-dark item-asset-title">${escapeHtml(item.asset_title)}</td>
+                        <td class="text-secondary small">${escapeHtml(item.payment_method || 'QRIS/GoPay')}</td>
+                        <td class="text-muted small">${escapeHtml(item.date || 'Hari ini')}</td>
                         <td>
                             <span class="badge-status-approved">Settlement</span>
                         </td>
                         <td class="fw-bold text-success-income">Rp${price.toLocaleString('id-ID')}</td>
                         <td class="text-center">
-                            <a href="javascript:window.print()" class="text-dark print-btn-icon" title="Cetak Bukti Transaksi">
+                            <button type="button" class="btn-print-single" onclick="printSingleTransaction('${safeInv}', ${startIndex + idx})" title="Cetak Bukti 1 Transaksi Ini">
                                 <i class="bi bi-printer fs-5"></i>
-                            </a>
+                            </button>
                         </td>
                     </tr>
                 `;
             }).join('');
+
+            if (paginationInfo) {
+                paginationInfo.innerText = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} transaksi`;
+            }
+            renderTrxPaginationControls(totalPages, paginationBtns);
+        }
+
+        function renderTrxPaginationControls(totalPages, container) {
+            if (!container) return;
+            let html = `
+                <button type="button" class="btn-page-seller" ${currentPage === 1 ? 'disabled' : ''} onclick="goToSellerTrxPage(${currentPage - 1})">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            `;
+
+            for (let i = 1; i <= totalPages; i++) {
+                html += `
+                    <button type="button" class="btn-page-seller ${i === currentPage ? 'active' : ''}" onclick="goToSellerTrxPage(${i})">
+                        ${i}
+                    </button>
+                `;
+            }
+
+            html += `
+                <button type="button" class="btn-page-seller" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToSellerTrxPage(${currentPage + 1})">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function goToSellerTrxPage(page) {
+            currentPage = page;
+            renderTransactions();
+        }
+
+        // CETAK BUKTI KHUSUS 1 TRANSAKSI SAJA (BERSIH & TERSTRUKTUR)
+        function printSingleTransaction(invoiceNo, fallbackIndex) {
+            const trx = allTransactions.find(t => String(t.invoice_no) === String(invoiceNo)) ||
+                allTransactions[fallbackIndex];
+            if (!trx) return;
+
+            const grossAmount = parseFloat(trx.price) || 0;
+            const platformFee = Math.round(grossAmount * 0.1);
+            const nettIncome = grossAmount - platformFee;
+            const buyerName = trx.buyer_name || trx.buyer || 'Pembeli Terdaftar IndoFX';
+
+            const printWin = window.open('', '_blank', 'width=760,height=640');
+            if (!printWin) {
+                alert('Pop-up diblokir browser. Izinkan pop-up untuk mencetak bukti transaksi.');
+                return;
+            }
+
+            printWin.document.write(`
+                <!DOCTYPE html>
+                <html lang="id">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Bukti Transaksi Penjualan - ${escapeHtml(trx.invoice_no)}</title>
+                    <style>
+                        * { box-sizing: border-box; }
+                        body {
+                            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+                            color: #2b2623;
+                            margin: 0;
+                            padding: 36px;
+                            background: #ffffff;
+                        }
+                        .invoice-box {
+                            max-width: 680px;
+                            margin: 0 auto;
+                            border: 1.5px solid #e5d9d0;
+                            border-radius: 10px;
+                            padding: 28px 32px;
+                        }
+                        .top-header {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: flex-start;
+                            border-bottom: 2px solid #ED6B1D;
+                            padding-bottom: 16px;
+                            margin-bottom: 22px;
+                        }
+                        .brand-title {
+                            font-size: 22px;
+                            font-weight: 800;
+                            color: #ED6B1D;
+                            margin: 0 0 4px 0;
+                        }
+                        .brand-sub {
+                            font-size: 12px;
+                            color: #7a685d;
+                            margin: 0;
+                        }
+                        .inv-meta {
+                            text-align: right;
+                            font-size: 13px;
+                        }
+                        .inv-no {
+                            font-weight: 800;
+                            font-size: 15px;
+                            color: #1a1a1a;
+                        }
+                        .status-pill {
+                            display: inline-block;
+                            margin-top: 6px;
+                            padding: 3px 10px;
+                            border-radius: 999px;
+                            background: #dcfce7;
+                            color: #15803d;
+                            font-weight: 700;
+                            font-size: 11px;
+                        }
+                        .info-grid {
+                            display: flex;
+                            justify-content: space-between;
+                            gap: 20px;
+                            margin-bottom: 22px;
+                            font-size: 13px;
+                        }
+                        .info-col p {
+                            margin: 4px 0;
+                        }
+                        .info-label {
+                            color: #7a685d;
+                        }
+                        table {
+                            width: 100%;
+                            border-collapse: collapse;
+                            margin-bottom: 18px;
+                            font-size: 13px;
+                        }
+                        th {
+                            background: #faf0e6;
+                            color: #3c2a21;
+                            font-weight: 700;
+                            text-align: left;
+                            padding: 10px 12px;
+                            border: 1px solid #e5d9d0;
+                        }
+                        td {
+                            padding: 12px;
+                            border: 1px solid #e5d9d0;
+                        }
+                        .text-right {
+                            text-align: right;
+                        }
+                        .summary-table {
+                            width: 300px;
+                            margin-left: auto;
+                            font-size: 13px;
+                        }
+                        .summary-table td {
+                            border: none;
+                            padding: 5px 4px;
+                        }
+                        .summary-total td {
+                            border-top: 1.5px solid #3c2a21;
+                            padding-top: 8px;
+                            font-weight: 800;
+                            font-size: 15px;
+                            color: #15803d;
+                        }
+                        .footer-note {
+                            margin-top: 28px;
+                            padding-top: 12px;
+                            border-top: 1px dashed #d8c8bd;
+                            font-size: 11px;
+                            color: #7a685d;
+                            text-align: center;
+                        }
+                        @media print {
+                            body { padding: 0; }
+                            .invoice-box { border: none; padding: 0; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="invoice-box">
+                        <div class="top-header">
+                            <div>
+                                <h1 class="brand-title">IndoFX Marketplace</h1>
+                                <p class="brand-sub">Bukti Transaksi Penjualan Aset Digital</p>
+                            </div>
+                            <div class="inv-meta">
+                                <div class="inv-no">${escapeHtml(trx.invoice_no)}</div>
+                                <div style="color:#7a685d; margin-top:2px;">${escapeHtml(trx.date || 'Hari ini')}</div>
+                                <span class="status-pill">Midtrans Settlement</span>
+                            </div>
+                        </div>
+
+                        <div class="info-grid">
+                            <div class="info-col">
+                                <p><span class="info-label">Penjual / Studio:</span> <strong>${escapeHtml(storeName)}</strong></p>
+                                <p><span class="info-label">Pembeli:</span> <strong>${escapeHtml(buyerName)}</strong></p>
+                            </div>
+                            <div class="info-col" style="text-align: right;">
+                                <p><span class="info-label">Metode Pembayaran:</span> <strong>${escapeHtml(trx.payment_method || 'QRIS')}</strong></p>
+                                <p><span class="info-label">Mata Uang:</span> <strong>IDR (Rupiah)</strong></p>
+                            </div>
+                        </div>
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nama Aset Terjual</th>
+                                    <th class="text-right" style="width: 170px;">Nominal Transaksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>${escapeHtml(trx.asset_title)}</strong></td>
+                                    <td class="text-right">Rp ${grossAmount.toLocaleString('id-ID')}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <table class="summary-table">
+                            <tr>
+                                <td class="info-label">Harga Terjual (Gross)</td>
+                                <td class="text-right">Rp ${grossAmount.toLocaleString('id-ID')}</td>
+                            </tr>
+                            <tr>
+                                <td class="info-label">Fee Platform IndoFX (10%)</td>
+                                <td class="text-right" style="color:#dc2626;">- Rp ${platformFee.toLocaleString('id-ID')}</td>
+                            </tr>
+                            <tr class="summary-total">
+                                <td>Pendapatan Bersih Penjual</td>
+                                <td class="text-right">Rp ${nettIncome.toLocaleString('id-ID')}</td>
+                            </tr>
+                        </table>
+
+                        <div class="footer-note">
+                            Dokumen ini dicetak secara otomatis dari Dashboard Penjual IndoFX &bull; helpdesk@indofx.com
+                        </div>
+                    </div>
+                    <script>
+                        window.onload = function() {
+                            window.focus();
+                            window.print();
+                        };
+                    <\/script>
+                </body>
+                </html>
+            `);
+            printWin.document.close();
         }
     </script>
 </body>

@@ -79,6 +79,12 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a href="/dashboard/withdrawals" class="sidebar-link">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Penarikan Saldo</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a href="/dashboard/profile" class="sidebar-link active">
                         <i class="bi bi-person"></i>
                         <span>Profil Penjual</span>

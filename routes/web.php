@@ -68,6 +68,9 @@ $router->add('GET', '/dashboard/add-asset', function () {
 $router->add('GET', '/dashboard/profile', function () {
     require __DIR__ . '/../resources/views/dashboard/profile.php';
 });
+$router->add('GET', '/dashboard/withdrawals', function () {
+    require __DIR__ . '/../resources/views/dashboard/withdrawals.php';
+});
 
 // Kelola Profil Pembeli (Format URL dengan strip: /dashboard/ubah-profil)
 $router->get('/dashboard/ubah-profil', function () {
@@ -495,4 +498,15 @@ $router->add('GET', '/admin/transactions', function () use ($checkAdminAccess) {
 $router->add('GET', '/admin/assets/review', function () use ($checkAdminAccess) {
     $checkAdminAccess();
     require __DIR__ . '/../resources/views/admin/asset_review.php';
+});
+
+$router->add('GET', '/admin/payouts', function () use ($checkAdminAccess) {
+    $checkAdminAccess();
+    require __DIR__ . '/../resources/views/admin/payouts.php';
+});
+
+// Pengaturan Biaya Layanan & Komisi Penjualan
+$router->add('GET', '/admin/service-fees', function () use ($checkAdminAccess) {
+    $checkAdminAccess();
+    require __DIR__ . '/../resources/views/admin/service_fees.php';
 });
