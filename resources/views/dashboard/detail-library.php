@@ -4,61 +4,17 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$catalogDB = [
-    '1' => [
-        'title' => 'Volumetric Rain & Storm URP',
-        'creator' => 'Arga Studio',
-        'category' => 'VFX PARTIKEL',
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP, HDRP, Built-In',
-        'license' => 'Komersial',
-        'format' => '.unitypackage',
-        'art' => 'castle'
-    ],
-    '2' => [
-        'title' => 'Stylized Toon Water Shader',
-        'creator' => 'Nusantara Digital',
-        'category' => 'SHADER',
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP, Built-In',
-        'license' => 'Komersial',
-        'format' => '.unitypackage',
-        'art' => 'water'
-    ],
-    '3' => [
-        'title' => 'Explosion VFX Pack Vol. 1',
-        'creator' => 'Bayu Pratama',
-        'category' => 'VFX PARTIKEL',
-        'unity_version' => '2022.3 LTS',
-        'pipeline' => 'HDRP',
-        'license' => 'Komersial',
-        'format' => '.unitypackage',
-        'art' => 'fire'
-    ],
-    '4' => [
-        'title' => 'Lowpoly Indonesian Village Pack',
-        'creator' => 'Citra CG',
-        'category' => 'MODEL 3D',
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP, HDRP, Built-In',
-        'license' => 'Komersial',
-        'format' => '.fbx, .blend, .unitypackage',
-        'art' => 'castle'
-    ]
-];
-
-$reqId = $_GET['id'] ?? '1';
-$matched = $catalogDB[$reqId] ?? null;
-
+$reqId         = $_GET['id'] ?? '1';
+$reqSlug       = $_GET['slug'] ?? '';
 $assetId       = $reqId;
-$assetTitle    = $_GET['title'] ?? ($matched['title'] ?? 'Volumetric Rain & Storm URP');
-$assetCreator  = $_GET['creator'] ?? ($matched['creator'] ?? 'Arga Studio');
-$assetCategory = $_GET['category'] ?? ($matched['category'] ?? 'SHADER');
-$assetUnity    = $matched['unity_version'] ?? '2021.3+ / 2022.3 LTS';
-$assetPipeline = $_GET['pipeline'] ?? ($matched['pipeline'] ?? 'URP');
-$assetLicense  = $matched['license'] ?? 'Komersial';
-$assetFormat   = $matched['format'] ?? '.unitypackage';
-$assetArt      = $_GET['art'] ?? ($matched['art'] ?? 'castle');
+$assetTitle    = $_GET['title'] ?? 'Memuat Aset...';
+$assetCreator  = $_GET['creator'] ?? 'Kreator IndoFX';
+$assetCategory = $_GET['category'] ?? 'SHADER';
+$assetUnity    = '2021.3+ / 2022.3 LTS';
+$assetPipeline = $_GET['pipeline'] ?? 'URP';
+$assetLicense  = 'Komersial';
+$assetFormat   = '.unitypackage';
+$assetArt      = $_GET['art'] ?? 'castle';
 
 $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
 ?>
@@ -207,6 +163,18 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
             border: none;
             border-top: 1px solid #ebdcd1;
             margin: 24px 0;
+        }
+
+        .changelog-entry-block {
+            padding-bottom: 16px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid #efe0d5;
+        }
+
+        .changelog-entry-block:last-child {
+            padding-bottom: 0;
+            margin-bottom: 0;
+            border-bottom: none;
         }
 
         .asset-library-card {
@@ -495,10 +463,13 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                         </div>
 
                         <div id="tab-changelog" class="tab-pane-detail d-none">
-                            <h6 class="fw-bold mb-2">Versi 1.2.0</h6>
-                            <p class="text-muted small">Pembaruan performa dan dukungan Unity 2022 LTS.</p>
+                            <div id="displayLibChangelogContainer">
+                                <h6 class="fw-bold mb-2">Versi 1.2.0</h6>
+                                <p class="text-muted small mb-0">Pembaruan performa dan dukungan Unity 2022 LTS.</p>
+                            </div>
                         </div>
 
+                        <!-- TAB ULASAN DINAMIS -->
                         <div id="tab-ulasan" class="tab-pane-detail d-none">
                             <div id="ratingSummaryWrapper" class="rating-summary-box p-3 mb-4">
                                 <div class="row align-items-center g-3">
@@ -626,9 +597,11 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
     <script>
         const userKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
         const currentAssetId = <?= json_encode((string)$assetId, JSON_UNESCAPED_UNICODE) ?>;
+        const currentAssetSlug = <?= json_encode((string)$reqSlug, JSON_UNESCAPED_UNICODE) ?>;
 
         let activeLibState = {
             id: currentAssetId,
+            slug: currentAssetSlug,
             title: <?= json_encode($assetTitle, JSON_UNESCAPED_UNICODE) ?>,
             creator: <?= json_encode($assetCreator, JSON_UNESCAPED_UNICODE) ?>,
             category: <?= json_encode($assetCategory, JSON_UNESCAPED_UNICODE) ?>,
@@ -639,7 +612,9 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
             art: <?= json_encode($assetArt, JSON_UNESCAPED_UNICODE) ?>,
             image: '',
             images: [],
-            video_url: ''
+            video_url: '',
+            changelog: [],
+            baseReviews: []
         };
 
         let libGalleryItems = [];
@@ -760,15 +735,49 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
             selectLibGallerySlide(0);
         }
 
+        function renderLibChangelogList(changelogArr) {
+            const container = document.getElementById('displayLibChangelogContainer');
+            if (!container) return;
+
+            if (!Array.isArray(changelogArr) || changelogArr.length === 0) {
+                container.innerHTML = `
+                    <h6 class="fw-bold mb-2">Versi 1.2.0</h6>
+                    <p class="text-muted small mb-0">Pembaruan performa dan dukungan ${activeLibState.unity_version}.</p>
+                `;
+                return;
+            }
+
+            container.innerHTML = changelogArr.map(entry => {
+                const notesList = Array.isArray(entry.notes) ?
+                    `<ul class="mb-0 ps-3 text-secondary small" style="line-height: 1.65;">${entry.notes.map(n => `<li>${n}</li>`).join('')}</ul>` :
+                    '';
+                return `
+                    <div class="changelog-entry-block">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <h6 class="fw-bold mb-0 text-dark">Versi ${entry.version || '1.0.0'}</h6>
+                            <span class="text-muted small">${entry.date || ''}</span>
+                        </div>
+                        ${notesList}
+                    </div>
+                `;
+            }).join('');
+        }
+
         function applyAssetDataToUI(assetData) {
             if (assetData) {
                 if (assetData.id) activeLibState.id = String(assetData.id);
+                if (assetData.slug) activeLibState.slug = String(assetData.slug);
                 if (assetData.title) activeLibState.title = assetData.title;
 
                 const resolvedCreator = assetData.creator || assetData.studio || assetData.seller || assetData.seller_name;
                 if (resolvedCreator) activeLibState.creator = resolvedCreator;
                 if (assetData.category) activeLibState.category = assetData.category;
-                if (assetData.license) activeLibState.license = assetData.license;
+
+                if (assetData.license) {
+                    activeLibState.license = assetData.license;
+                } else if (assetData.price === 0 || String(assetData.price).toLowerCase() === 'gratis') {
+                    activeLibState.license = 'Free';
+                }
 
                 if (Array.isArray(assetData.pipelines) && assetData.pipelines.length > 0) {
                     activeLibState.pipeline = assetData.pipelines.join(', ');
@@ -776,15 +785,30 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                     activeLibState.pipeline = assetData.pipeline || assetData.render_pipeline;
                 }
 
-                if (assetData.unity_ver || assetData.unity_version) {
-                    activeLibState.unity_version = assetData.unity_ver || assetData.unity_version;
+                if (assetData.unity_ver || assetData.unity_version || assetData.unity_versions) {
+                    activeLibState.unity_version = assetData.unity_ver || assetData.unity_version || assetData.unity_versions;
                 }
-                if (assetData.format || assetData.file_info) {
-                    activeLibState.format = assetData.format || (assetData.file_info.includes('.zip') ? '.zip' : '.unitypackage');
+                if (assetData.format || assetData.file_format || assetData.file_info) {
+                    activeLibState.format = assetData.format || assetData.file_format ||
+                        (assetData.file_info && assetData.file_info.includes('.zip') ? '.zip' : '.unitypackage');
                 }
                 if (assetData.image) activeLibState.image = assetData.image;
-                if (Array.isArray(assetData.images) && assetData.images.length > 0) activeLibState.images = assetData.images;
+                if (Array.isArray(assetData.images) && assetData.images.length > 0) {
+                    activeLibState.images = assetData.images;
+                } else if (Array.isArray(assetData.gallery) && assetData.gallery.length > 0) {
+                    activeLibState.images = assetData.gallery;
+                }
                 if (assetData.video_url) activeLibState.video_url = assetData.video_url;
+                if (Array.isArray(assetData.changelog)) activeLibState.changelog = assetData.changelog;
+                if (Array.isArray(assetData.reviews)) {
+                    activeLibState.baseReviews = assetData.reviews.map(r => ({
+                        user_name: r.name || r.user_name || 'Pengguna IndoFX',
+                        rating: r.rating || 5,
+                        title: r.title || '',
+                        comment: r.body || r.comment || '',
+                        date: r.date || ''
+                    }));
+                }
 
                 document.title = activeLibState.title + ' - IndoFX';
                 document.getElementById('displayLibCategoryBadge').innerText = activeLibState.category;
@@ -802,10 +826,17 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
 
             const descEl = document.getElementById('displayLibAssetDescription');
             if (descEl) {
-                const rawDesc = assetData && (assetData.description || assetData.short_description);
-                descEl.innerText = (rawDesc && rawDesc.trim() !== '') ?
-                    rawDesc.trim() :
-                    ('Paket aset visual ' + activeLibState.title + ' oleh ' + activeLibState.creator + ' untuk pipeline ' + activeLibState.pipeline + '.');
+                let rawDesc = '';
+                if (assetData) {
+                    if (Array.isArray(assetData.description)) {
+                        rawDesc = assetData.description.join('\n\n');
+                    } else if (typeof assetData.description === 'string' && assetData.description.trim() !== '') {
+                        rawDesc = assetData.description.trim();
+                    } else if (typeof assetData.short_description === 'string' && assetData.short_description.trim() !== '') {
+                        rawDesc = assetData.short_description.trim();
+                    }
+                }
+                descEl.innerText = rawDesc || ('Paket aset visual ' + activeLibState.title + ' oleh ' + activeLibState.creator + ' untuk pipeline ' + activeLibState.pipeline + '.');
             }
 
             const howToUseEl = document.getElementById('displayLibAssetHowToUse');
@@ -813,23 +844,29 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                 if (assetData && assetData.how_to_use && assetData.how_to_use.trim() !== '') {
                     howToUseEl.innerText = assetData.how_to_use.trim();
                 } else {
-                    howToUseEl.innerHTML = '1. Klik tombol Unduh untuk mendapatkan berkas aset.\n2. Impor berkas package ke project Unity Anda.\n3. Buka demo scene atau masukkan prefab ke hierarchy.';
+                    howToUseEl.innerHTML = '1. Klik tombol Unduh untuk mendapatkan berkas ' + activeLibState.format + '.\n2. Impor berkas package ke project Unity Anda (Assets → Import Package → Custom Package).\n3. Buka demo scene atau masukkan prefab ke hierarchy.';
                 }
             }
 
+            renderLibChangelogList(activeLibState.changelog);
             buildLibMediaGallery();
+            loadReviews();
         }
 
         function loadDynamicLibraryAssetDetail() {
             let assetData = null;
             const normId = String(currentAssetId || '').trim().toLowerCase();
+            const normSlug = String(currentAssetSlug || '').trim().toLowerCase();
             const normTitle = String(activeLibState.title || '').trim().toLowerCase();
 
             function matchAsset(item) {
                 if (!item) return false;
                 const itemId = String(item.id || '').trim().toLowerCase();
+                const itemSlug = String(item.slug || '').trim().toLowerCase();
                 const itemTitle = String(item.title || '').trim().toLowerCase();
-                return (normId && itemId === normId) || (normTitle && itemTitle === normTitle);
+                return (normId && itemId === normId) ||
+                    (normSlug && itemSlug === normSlug) ||
+                    (normTitle && itemTitle === normTitle);
             }
 
             try {
@@ -874,22 +911,28 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                 }
             });
 
-            applyAssetDataToUI(assetData);
+            if (assetData) {
+                applyAssetDataToUI(assetData);
+                return;
+            }
 
-            // Lengkapi juga dari /assets/data/assets.json untuk aset katalog bawaan
-            fetch('/assets/data/assets.json')
-                .then(res => res.ok ? res.json() : null)
-                .then(payload => {
-                    if (payload && Array.isArray(payload.data)) {
-                        const foundJson = payload.data.find(matchAsset);
-                        if (foundJson) {
-                            const merged = Object.assign({}, foundJson, assetData || {});
-                            if (!merged.image && foundJson.image) merged.image = foundJson.image;
-                            applyAssetDataToUI(merged);
-                        }
-                    }
-                })
-                .catch(() => {});
+            // Lengkapi dari /assets/data/assets.json & /assets/data/asset-details.json untuk aset katalog bawaan
+            Promise.all([
+                fetch('/assets/data/assets.json').then(r => r.ok ? r.json() : null).catch(() => null),
+                fetch('/assets/data/asset-details.json').then(r => r.ok ? r.json() : null).catch(() => null)
+            ]).then(([assetsPayload, detailsPayload]) => {
+                const list = (assetsPayload && Array.isArray(assetsPayload.data)) ? assetsPayload.data : [];
+                const foundBase = list.find(matchAsset) || null;
+                const slugKey = (foundBase && foundBase.slug) ? foundBase.slug : normSlug;
+                const foundDetail = (detailsPayload && slugKey && detailsPayload[slugKey]) ? detailsPayload[slugKey] : null;
+
+                if (foundBase || foundDetail) {
+                    const combined = Object.assign({}, foundBase || {}, foundDetail || {});
+                    applyAssetDataToUI(combined);
+                } else {
+                    applyAssetDataToUI(null);
+                }
+            });
         }
 
         function switchDetailTab(evt, tabId) {
@@ -925,12 +968,14 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
             const listContainer = document.getElementById('reviewsListContainer');
             if (!listContainer) return;
 
-            let reviews = [];
+            let publicReviews = [];
             try {
-                reviews = JSON.parse(localStorage.getItem('indofx_public_reviews_' + activeLibState.id)) || [];
+                publicReviews = JSON.parse(localStorage.getItem('indofx_public_reviews_' + activeLibState.id)) || [];
             } catch (e) {
-                reviews = [];
+                publicReviews = [];
             }
+
+            const reviews = [...publicReviews, ...(activeLibState.baseReviews || [])];
 
             const countBadge = document.getElementById('reviewsCountBadge');
             const summaryBox = document.getElementById('ratingSummaryWrapper');
@@ -1025,7 +1070,6 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
 
         document.addEventListener('DOMContentLoaded', function() {
             loadDynamicLibraryAssetDetail();
-            loadReviews();
         });
     </script>
 </body>

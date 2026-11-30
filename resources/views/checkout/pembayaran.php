@@ -27,7 +27,7 @@ if ($initials === '') {
     <title>Selesaikan Pembayaran - IndoFX</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -528,7 +528,7 @@ if ($initials === '') {
                     </div>
                 </div>
 
-                <!-- Kolom Kanan: Rincian Pembayaran -->
+                <!-- Kolom Kanan: Rincian Pembayaran Dinamis (Biaya Layanan & PPn Admin) -->
                 <div class="col-12 col-lg-4">
                     <div class="detail-payment-card">
                         <div class="detail-payment-title">Detail Pembayaran</div>
@@ -542,8 +542,8 @@ if ($initials === '') {
                             <span class="fw-bold text-dark" id="calcAdmin">Rp2.500</span>
                         </div>
                         <div class="detail-line">
-                            <span>Diskon</span>
-                            <span class="fw-bold text-dark">- Rp0</span>
+                            <span id="calcTaxLabel">PPn 12%</span>
+                            <span class="fw-bold text-dark" id="calcTaxAmount">Rp0</span>
                         </div>
 
                         <div class="detail-line-total">
@@ -556,10 +556,10 @@ if ($initials === '') {
                             <span>Menunggu Pembayaran</span>
                         </div>
 
-                        <button type="button" id="btnSubmitPayment" class="btn-buy" onclick="handlePaymentSubmit()">Beli</button>
+                        <button type="button" id="btnSubmitPayment" class="btn-buy" onclick="handlePaymentSubmit()">Bayar</button>
 
                         <p class="payment-disclaimer">
-                            Catatan: Anda akan diarahkan ke gerbang pembayaran aman Midtrans untuk simulasi transfer (Sandbox/Simulasi Medis).
+                            Catatan: Anda akan diarahkan ke gerbang pembayaran aman Midtrans untuk simulasi transfer (Sandbox/Simulasi Mode).
                         </p>
                     </div>
                 </div>
@@ -591,6 +591,7 @@ if ($initials === '') {
         const userKey = '<?= $userKey ?>';
         const cartStorageKey = 'indofx_cart_' + userKey;
         const directAssetId = '<?= htmlspecialchars((string)$directAssetId, ENT_QUOTES, 'UTF-8') ?>';
+        const FEE_CONFIG_KEY = 'indofx_platform_fees';
 
         const catalogDB = {
             '1': {
@@ -629,7 +630,41 @@ if ($initials === '') {
 
         let activeItems = [];
         let catalogLookupMap = new Map();
-        const feeAdmin = 2500;
+
+        // Ambil Konfigurasi Biaya Layanan & PPn Dinamis dari Pengaturan Admin
+        function getPlatformFeeConfig() {
+            try {
+                const stored = JSON.parse(localStorage.getItem(FEE_CONFIG_KEY));
+                if (stored && typeof stored === 'object') {
+                    return {
+                        serviceFee: Math.max(0, Number(stored.service_fee) || 2500),
+                        taxPercent: stored.tax_percent !== undefined ? Math.max(0, Number(stored.tax_percent)) : 12,
+                        commissionPercent: stored.commission_percent !== undefined ? Math.max(0, Number(stored.commission_percent)) : 10
+                    };
+                }
+            } catch (e) {}
+            return {
+                serviceFee: 2500,
+                taxPercent: 12,
+                commissionPercent: 10
+            };
+        }
+
+        function calculateDynamicPaymentBreakdown(subtotal) {
+            const cfg = getPlatformFeeConfig();
+            const safeSubtotal = Math.max(0, Number(subtotal) || 0);
+            const appliedAdminFee = safeSubtotal > 0 ? cfg.serviceFee : 0;
+            const appliedTaxAmount = safeSubtotal > 0 ? Math.round(safeSubtotal * (cfg.taxPercent / 100)) : 0;
+            const grandTotal = safeSubtotal + appliedAdminFee + appliedTaxAmount;
+
+            return {
+                subtotal: safeSubtotal,
+                serviceFee: appliedAdminFee,
+                taxPercent: cfg.taxPercent,
+                taxAmount: appliedTaxAmount,
+                total: grandTotal
+            };
+        }
 
         function escapeHtml(text) {
             return String(text === null || text === undefined ? '' : text)
@@ -884,10 +919,13 @@ if ($initials === '') {
                 `;
             }).join('');
 
-            const grandTotal = subtotal + feeAdmin;
+            const breakdown = calculateDynamicPaymentBreakdown(subtotal);
 
-            document.getElementById('calcSubtotal').innerText = 'Rp' + subtotal.toLocaleString('id-ID');
-            document.getElementById('calcTotal').innerText = 'Rp' + grandTotal.toLocaleString('id-ID');
+            document.getElementById('calcSubtotal').innerText = 'Rp' + breakdown.subtotal.toLocaleString('id-ID');
+            document.getElementById('calcAdmin').innerText = 'Rp' + breakdown.serviceFee.toLocaleString('id-ID');
+            document.getElementById('calcTaxLabel').innerText = `PPn ${breakdown.taxPercent}%`;
+            document.getElementById('calcTaxAmount').innerText = 'Rp' + breakdown.taxAmount.toLocaleString('id-ID');
+            document.getElementById('calcTotal').innerText = 'Rp' + breakdown.total.toLocaleString('id-ID');
         }
 
         function handlePaymentSubmit() {
@@ -939,7 +977,7 @@ if ($initials === '') {
 
                 const paymentMethodLabel = 'QRIS';
                 const subtotal = finalizedItems.reduce((acc, curr) => acc + (parseFloat(curr.price) || 0), 0);
-                const totalBayar = subtotal + feeAdmin;
+                const breakdown = calculateDynamicPaymentBreakdown(subtotal);
 
                 const monthsIndoShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
                 const monthsIndo = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -969,9 +1007,11 @@ if ($initials === '') {
                             title: i.title,
                             price: parseFloat(i.price) || 0
                         })),
-                        subtotal: subtotal,
-                        fee: feeAdmin,
-                        total: totalBayar
+                        subtotal: breakdown.subtotal,
+                        fee: breakdown.serviceFee,
+                        tax_percent: breakdown.taxPercent,
+                        tax: breakdown.taxAmount,
+                        total: breakdown.total
                     };
 
                     transactions.unshift(newTransaction);
@@ -1067,6 +1107,9 @@ if ($initials === '') {
             window.addEventListener('storage', function(e) {
                 if (e.key === cartStorageKey) {
                     updateHeaderCartBadge();
+                }
+                if (e.key === FEE_CONFIG_KEY) {
+                    renderOrderSummary();
                 }
             });
 

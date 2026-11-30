@@ -81,7 +81,6 @@ if ($profileInitials === '') {
             width: 140px;
             height: 140px;
             border-radius: 50%;
-            background-color: #ffffff;
             border: 5px solid #ffffff;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
             margin-top: -65px;
@@ -198,9 +197,11 @@ if ($profileInitials === '') {
             overflow: hidden;
         }
 
-        .card-asset-thumb svg {
+        .card-asset-thumb svg,
+        .card-asset-thumb img {
             width: 100%;
             height: 100%;
+            object-fit: cover;
             display: block;
         }
 
@@ -231,6 +232,12 @@ if ($profileInitials === '') {
 
         .card-asset-title:hover {
             color: var(--ifx-orange, #ED6B1D);
+        }
+
+        .card-asset-price {
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: #2B1D16;
         }
 
         .pipe-badge {
@@ -280,7 +287,7 @@ if ($profileInitials === '') {
 
 <body>
 
-    <!-- SVG Helper untuk Thumbnail Kartu Aset -->
+    <!-- SVG Helper Cadangan -->
     <svg class="d-none">
         <defs>
             <g id="castle-asset-thumb">
@@ -338,7 +345,7 @@ if ($profileInitials === '') {
     <main class="py-5 flex-grow-1">
         <div class="container-figma">
 
-            <!-- 1. KARTU BANNER & IDENTITAS KREATOR SESUAI FIGMA -->
+            <!-- 1. KARTU BANNER & IDENTITAS KREATOR -->
             <div class="seller-figma-card">
                 <div class="seller-figma-banner"></div>
 
@@ -359,7 +366,7 @@ if ($profileInitials === '') {
 
                         <p class="seller-bio-text" id="creatorBioText"><?= htmlspecialchars($profileBio, ENT_QUOTES, 'UTF-8') ?></p>
 
-                        <!-- Tautan Sosial Khusus Penjual (Sesuai Figma) -->
+                        <!-- Tautan Sosial Khusus Penjual -->
                         <div class="seller-social-links" id="sellerSocialLinksContainer">
                             <a href="#" id="linkArtStation" target="_blank" class="seller-social-link">
                                 <i class="bi bi-palette"></i> <span>ArtStation</span>
@@ -375,7 +382,7 @@ if ($profileInitials === '') {
                 </div>
             </div>
 
-            <!-- 2. SEKSI KATALOG: DARI [NAMA TOKO] -->
+            <!-- 2. SEKSI KATALOG: DARI [NAMA KREATOR] -->
             <section class="mb-5">
                 <h3 class="catalog-seller-heading" id="sectionCatalogTitle">
                     Dari <span id="sectionStoreName"><?= htmlspecialchars($profileName, ENT_QUOTES, 'UTF-8') ?></span>
@@ -395,7 +402,6 @@ if ($profileInitials === '') {
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
                     <span style="margin: 0 16px;">08123456xxxx</span>
@@ -413,48 +419,138 @@ if ($profileInitials === '') {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
+        function escapeHtml(text) {
+            return String(text === null || text === undefined ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function computeInitials(name) {
+            const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+            let out = '';
+            parts.slice(0, 2).forEach(p => out += p.charAt(0).toUpperCase());
+            return out || 'AS';
+        }
+
+        function formatPriceLabel(rawPrice) {
+            if (typeof rawPrice === 'number') {
+                return rawPrice <= 0 ? 'Gratis' : ('Rp' + rawPrice.toLocaleString('id-ID'));
+            }
+            const str = String(rawPrice || '').trim();
+            if (!str || str.toLowerCase() === 'gratis') return 'Gratis';
+            const digits = str.replace(/[^0-9]/g, '');
+            const num = digits ? parseInt(digits, 10) : 0;
+            return num <= 0 ? 'Gratis' : ('Rp' + num.toLocaleString('id-ID'));
+        }
+
+        function resolveNumericPrice(rawPrice) {
+            if (typeof rawPrice === 'number') return rawPrice;
+            const digits = String(rawPrice || '').replace(/[^0-9]/g, '');
+            return digits ? parseInt(digits, 10) : 0;
+        }
+
+        function renderThumbHtml(asset) {
+            const img = asset.image || (Array.isArray(asset.images) && asset.images[0]) || '';
+            if (typeof img === 'string' && (img.includes('/') || img.startsWith('data:'))) {
+                return `<img src="${escapeHtml(img)}" alt="${escapeHtml(asset.title || 'Aset IndoFX')}" loading="lazy">`;
+            }
+            const isShaderOrForest = (asset.art === 'forest' || asset.art === 'forest-mist-art' ||
+                String(asset.category || '').toLowerCase().includes('shader'));
+            const artId = isShaderOrForest ? 'forest-mist-art' : 'castle-asset-thumb';
+            return `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice"><use href="#${artId}" /></svg>`;
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
-            const userKey = '<?= $userKey ?>';
+            const userKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
+            const currentUserName = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
+            const creatorParam = <?= json_encode($creatorParam, JSON_UNESCAPED_UNICODE) ?>;
             const isOwnProfile = <?= $isOwnProfile ? 'true' : 'false' ?>;
+            const initialProfileName = <?= json_encode($profileName, JSON_UNESCAPED_UNICODE) ?>;
+
             const container = document.getElementById('assetsDisplayContainer');
             const socialLinks = document.getElementById('sellerSocialLinksContainer');
             const badgeContainer = document.getElementById('roleBadgeContainer');
             const titleHeading = document.getElementById('sectionCatalogTitle');
             const storeNameSpan = document.getElementById('sectionStoreName');
 
-            // 1. Cek status akun penjual
-            let sellerProfile = null;
-            if (isOwnProfile && userKey) {
-                const rawSeller = localStorage.getItem('indofx_seller_profile_' + userKey);
-                if (rawSeller) {
+            const hasExplicitCreatorParam = Boolean(creatorParam && String(creatorParam).trim() !== '');
+
+            // Cek profil penjual milik akun yang sedang login (jika membuka ?me=1)
+            let ownSellerProfile = null;
+            if (userKey) {
+                const rawOwn = localStorage.getItem('indofx_seller_profile_' + userKey);
+                if (rawOwn) {
                     try {
-                        sellerProfile = JSON.parse(rawSeller);
+                        const parsed = JSON.parse(rawOwn);
+                        if (parsed && (parsed.is_seller === true || parsed.status === 'approved')) {
+                            ownSellerProfile = parsed;
+                        }
                     } catch (e) {}
                 }
             }
 
-            // KONDISI 1: JIKA PENGGUNA ADALAH PENJUAL (TAMPILAN FIGMA)
-            if (sellerProfile && (sellerProfile.is_seller || sellerProfile.store_name)) {
-                const storeName = sellerProfile.store_name || '<?= htmlspecialchars($profileName, ENT_QUOTES, 'UTF-8') ?>';
-                document.getElementById('creatorNameText').innerText = storeName;
-                storeNameSpan.innerText = storeName;
-                document.getElementById('creatorBioText').innerText = sellerProfile.bio || 'Pengembang independen khusus aset shader, efek visual partikel (VFX) dan material prosedural berkualitas tinggi untuk proyek game Unity lokal.';
+            // Tentukan apakah halaman menampilkan Profil Publik Kreator atau Profil Pembeli Pribadi
+            const showCreatorStorefront = hasExplicitCreatorParam || Boolean(ownSellerProfile) || !isOwnProfile;
 
-                // Inisial Toko
-                const words = storeName.trim().split(/\s+/);
-                let inits = '';
-                words.slice(0, 2).forEach(w => inits += w.charAt(0).toUpperCase());
-                document.getElementById('creatorAvatarText').innerText = inits || 'AS';
+            if (showCreatorStorefront) {
+                const targetCreatorName = hasExplicitCreatorParam
+                    ? String(creatorParam).trim()
+                    : ((ownSellerProfile && ownSellerProfile.store_name) || initialProfileName || currentUserName);
 
-                // Tautan Portofolio, Github, Email
-                socialLinks.style.display = 'flex';
-                const linkArtStation = document.getElementById('linkArtStation');
-                const linkGithub = document.getElementById('linkGithub');
-                const linkEmail = document.getElementById('linkEmail');
+                const normTarget = targetCreatorName.toLowerCase();
 
-                if (linkArtStation) linkArtStation.href = sellerProfile.portfolio_url || '#';
-                if (linkGithub) linkGithub.href = sellerProfile.website_url || '#';
-                if (linkEmail) linkEmail.href = 'mailto:' + (sellerProfile.contact_email || 'contact@argastudio.com');
+                // Cari detail profil toko kreator dari seluruh penyimpanan lokal
+                let matchedProfile = ownSellerProfile &&
+                    String(ownSellerProfile.store_name || '').toLowerCase() === normTarget
+                    ? ownSellerProfile
+                    : null;
+
+                if (!matchedProfile) {
+                    Object.keys(localStorage).forEach(k => {
+                        if (k.startsWith('indofx_seller_profile_')) {
+                            try {
+                                const p = JSON.parse(localStorage.getItem(k)) || {};
+                                const candidates = [p.store_name, p.owner_name, p.name]
+                                    .map(v => String(v || '').trim().toLowerCase())
+                                    .filter(Boolean);
+                                if (candidates.includes(normTarget)) {
+                                    matchedProfile = p;
+                                }
+                            } catch (e) {}
+                        }
+                    });
+                }
+
+                // Cek juga data pendaftaran penjual dari antrean admin
+                let matchedRequest = null;
+                try {
+                    const reqs = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
+                    matchedRequest = reqs.find(r => {
+                        const cands = [r.store_name, r.name, r.full_name]
+                            .map(v => String(v || '').trim().toLowerCase())
+                            .filter(Boolean);
+                        return cands.includes(normTarget);
+                    }) || null;
+                } catch (e) {}
+
+                const displayStoreName = (matchedProfile && matchedProfile.store_name)
+                    ? matchedProfile.store_name
+                    : targetCreatorName;
+
+                const displayBio = (matchedProfile && matchedProfile.bio)
+                    ? matchedProfile.bio
+                    : ((matchedRequest && matchedRequest.reason)
+                        ? matchedRequest.reason
+                        : 'Pengembang aset visual & VFX untuk Unity Engine di IndoFX Marketplace.');
+
+                document.title = displayStoreName + ' - IndoFX';
+                document.getElementById('creatorNameText').innerText = displayStoreName;
+                document.getElementById('creatorAvatarText').innerText = computeInitials(displayStoreName);
+                document.getElementById('creatorBioText').innerText = displayBio;
+                if (storeNameSpan) storeNameSpan.innerText = displayStoreName;
 
                 badgeContainer.innerHTML = `
                     <span class="badge-verified-figma">
@@ -462,67 +558,187 @@ if ($profileInitials === '') {
                     </span>
                 `;
 
-                // Ambil daftar aset yang dijual oleh toko ini
-                let sellerAssets = [];
-                try {
-                    sellerAssets = JSON.parse(localStorage.getItem('indofx_seller_assets_' + userKey)) || [];
-                } catch (e) {
-                    sellerAssets = [];
+                // Tautan portofolio & kontak kreator
+                socialLinks.style.display = 'flex';
+                const linkArtStation = document.getElementById('linkArtStation');
+                const linkGithub = document.getElementById('linkGithub');
+                const linkEmail = document.getElementById('linkEmail');
+
+                const artUrl = (matchedProfile && matchedProfile.portfolio_url) ||
+                    (matchedRequest && matchedRequest.portfolio && matchedRequest.portfolio !== '-' ? matchedRequest.portfolio : '');
+                const gitUrl = (matchedProfile && matchedProfile.website_url) || '';
+                const emailAddr = (matchedProfile && (matchedProfile.contact_email || matchedProfile.email)) ||
+                    (matchedRequest && matchedRequest.email) || '';
+
+                if (linkArtStation) {
+                    if (artUrl) {
+                        linkArtStation.href = artUrl.startsWith('http') ? artUrl : ('https://' + artUrl);
+                        linkArtStation.style.display = 'inline-flex';
+                    } else {
+                        linkArtStation.style.display = 'none';
+                    }
+                }
+                if (linkGithub) {
+                    if (gitUrl) {
+                        linkGithub.href = gitUrl.startsWith('http') ? gitUrl : ('https://' + gitUrl);
+                        linkGithub.style.display = 'inline-flex';
+                    } else {
+                        linkGithub.style.display = 'none';
+                    }
+                }
+                if (linkEmail) {
+                    if (emailAddr) {
+                        linkEmail.href = 'mailto:' + emailAddr;
+                        linkEmail.style.display = 'inline-flex';
+                    } else {
+                        linkEmail.style.display = 'none';
+                    }
                 }
 
-                if (sellerAssets.length === 0) {
-                    container.innerHTML = `
-                        <div class="col-12">
-                            <div class="card border rounded-3 text-center p-5 bg-white shadow-sm" style="border-color: #ebdcd1 !important;">
-                                <i class="bi bi-shop fs-1 text-secondary mb-2"></i>
-                                <h5 class="fw-bold text-dark mb-1">Belum Ada Aset dari ${storeName}</h5>
-                                <p class="text-muted small mb-3">Toko ini belum merilis aset visual ke marketplace.</p>
-                                <div><a href="/dashboard/add-asset" class="btn btn-hero-orange px-4 py-2">+ Unggah Aset Baru</a></div>
+                // Kumpulkan aset milik kreator ini dari seluruh sumber data
+                const creatorNormSet = new Set(
+                    [
+                        displayStoreName,
+                        targetCreatorName,
+                        matchedProfile && matchedProfile.owner_name,
+                        matchedRequest && matchedRequest.name,
+                        matchedRequest && matchedRequest.full_name
+                    ]
+                        .map(v => String(v || '').trim().toLowerCase())
+                        .filter(Boolean)
+                );
+
+                function belongsToCreator(item) {
+                    if (!item) return false;
+                    const fields = [item.creator, item.seller, item.seller_name, item.studio]
+                        .map(v => String(v || '').trim().toLowerCase())
+                        .filter(Boolean);
+                    return fields.some(f => creatorNormSet.has(f));
+                }
+
+                function renderCreatorAssetsGrid(rawList) {
+                    const dedupMap = new Map();
+
+                    rawList.forEach(item => {
+                        if (!belongsToCreator(item)) return;
+                        const statusStr = String(item.status || 'Published').toLowerCase();
+                        const isApproved = statusStr === 'published' || statusStr === 'disetujui' || !item.status;
+                        if (!isApproved && !isOwnProfile) return;
+
+                        const key = String(item.title || item.id || '').trim().toLowerCase();
+                        if (!key) return;
+
+                        const existing = dedupMap.get(key);
+                        const itemImg = item.image || (Array.isArray(item.images) && item.images[0]) || '';
+                        const existingImg = existing ? (existing.image || (Array.isArray(existing.images) && existing.images[0]) || '') : '';
+
+                        if (!existing || (itemImg && !existingImg)) {
+                            dedupMap.set(key, Object.assign({}, existing || {}, item, {
+                                image: itemImg || existingImg
+                            }));
+                        }
+                    });
+
+                    const creatorAssets = Array.from(dedupMap.values());
+
+                    if (creatorAssets.length === 0) {
+                        container.innerHTML = `
+                            <div class="col-12">
+                                <div class="card border rounded-3 text-center p-5 bg-white shadow-sm" style="border-color: #ebdcd1 !important;">
+                                    <i class="bi bi-shop fs-1 text-secondary mb-2"></i>
+                                    <h5 class="fw-bold text-dark mb-1">Belum Ada Aset dari ${escapeHtml(displayStoreName)}</h5>
+                                    <p class="text-muted small mb-0">Kreator ini belum memiliki aset terpublikasi di katalog IndoFX.</p>
+                                </div>
                             </div>
-                        </div>
-                    `;
-                    return;
-                }
+                        `;
+                        return;
+                    }
 
-                // Render Kartu Aset Sesuai Figma (Thumbnail, Studio, Judul, Badge Pipeline)
-                container.innerHTML = sellerAssets.map(asset => {
-                    const title = asset.title || 'Aset Game';
-                    const category = asset.category || 'VFX Partikel';
-                    const pipes = Array.isArray(asset.pipelines) ? asset.pipelines : (asset.pipeline ? [asset.pipeline] : ['Built-in', 'URP']);
+                    container.innerHTML = creatorAssets.map(asset => {
+                        const title = asset.title || 'Aset Game';
+                        const category = asset.category || 'VFX Partikel';
+                        const pipes = Array.isArray(asset.pipelines) && asset.pipelines.length > 0
+                            ? asset.pipelines
+                            : [asset.pipeline || asset.render_pipeline || 'URP'];
+                        const primaryPipe = pipes[0] || 'URP';
+                        const numericPrice = resolveNumericPrice(asset.price_num !== undefined ? asset.price_num : asset.price);
 
-                    const pipesHtml = pipes.map(p => {
-                        const pLow = String(p).toLowerCase();
-                        let cls = 'pipe-urp';
-                        if (pLow.includes('hdrp')) cls = 'pipe-hdrp';
-                        if (pLow.includes('built')) cls = 'pipe-builtin';
-                        return `<span class="pipe-badge ${cls} me-1">${p}</span>`;
-                    }).join('');
+                        const pipesHtml = pipes.map(p => {
+                            const pLow = String(p).toLowerCase();
+                            let cls = 'pipe-urp';
+                            if (pLow.includes('hdrp')) cls = 'pipe-hdrp';
+                            if (pLow.includes('built')) cls = 'pipe-builtin';
+                            return `<span class="pipe-badge ${cls} me-1">${escapeHtml(p)}</span>`;
+                        }).join('');
 
-                    const detailUrl = `/asset/detail?id=${encodeURIComponent(asset.id || '')}&title=${encodeURIComponent(title)}&creator=${encodeURIComponent(storeName)}&price=${encodeURIComponent(asset.price || 0)}`;
-                    const artId = (asset.art === 'forest' || asset.art === 'forest-mist-art') ? 'forest-mist-art' : 'castle-asset-thumb';
+                        const detailUrl = `/asset/detail?id=${encodeURIComponent(asset.id || '')}` +
+                            `&title=${encodeURIComponent(title)}` +
+                            `&category=${encodeURIComponent(category)}` +
+                            `&creator=${encodeURIComponent(displayStoreName)}` +
+                            `&price=${encodeURIComponent(numericPrice)}` +
+                            `&pipeline=${encodeURIComponent(pipes.join(', '))}`;
 
-                    return `
-                        <div class="col-12 col-sm-6 col-md-3">
-                            <div class="card-asset-figma">
-                                <a href="${detailUrl}" class="card-asset-thumb d-block">
-                                    <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice"><use href="#${artId}" /></svg>
-                                </a>
-                                <div class="card-asset-body">
-                                    <div>
-                                        <span class="card-asset-studio">${storeName}</span>
-                                        <a href="${detailUrl}" class="card-asset-title text-truncate" title="${title}">${title}</a>
-                                        <div class="d-flex flex-wrap gap-1 mt-1">
-                                            ${pipesHtml}
+                        return `
+                            <div class="col-12 col-sm-6 col-md-3">
+                                <div class="card-asset-figma">
+                                    <a href="${detailUrl}" class="card-asset-thumb d-block">
+                                        ${renderThumbHtml(asset)}
+                                    </a>
+                                    <div class="card-asset-body">
+                                        <div>
+                                            <span class="card-asset-studio">${escapeHtml(displayStoreName)}</span>
+                                            <a href="${detailUrl}" class="card-asset-title text-truncate" title="${escapeHtml(title)}">${escapeHtml(title)}</a>
+                                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                                ${pipesHtml}
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-1">
+                                            <span class="card-asset-price">${formatPriceLabel(numericPrice)}</span>
+                                            <a href="${detailUrl}" class="text-muted text-decoration-none" title="Lihat Detail">
+                                                <i class="bi bi-arrow-up-right-square"></i>
+                                            </a>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    `;
-                }).join('');
+                        `;
+                    }).join('');
+                }
+
+                // Gabungkan dari localStorage terlebih dahulu, lalu lengkapi dengan assets.json
+                let collected = [];
+                try {
+                    const pub = JSON.parse(localStorage.getItem('indofx_public_catalog')) || [];
+                    collected = collected.concat(pub);
+                } catch (e) {}
+
+                try {
+                    const queue = JSON.parse(localStorage.getItem('indofx_moderation_queue')) || [];
+                    collected = collected.concat(queue);
+                } catch (e) {}
+
+                Object.keys(localStorage).forEach(k => {
+                    if (k.startsWith('indofx_seller_assets_')) {
+                        try {
+                            const sList = JSON.parse(localStorage.getItem(k)) || [];
+                            collected = collected.concat(sList);
+                        } catch (e) {}
+                    }
+                });
+
+                renderCreatorAssetsGrid(collected);
+
+                fetch('/assets/data/assets.json')
+                    .then(res => res.ok ? res.json() : null)
+                    .then(payload => {
+                        if (payload && Array.isArray(payload.data)) {
+                            renderCreatorAssetsGrid(collected.concat(payload.data));
+                        }
+                    })
+                    .catch(() => {});
 
             } else {
-                // KONDISI 2: JIKA PENGGUNA ADALAH PEMBELI BIASA
+                // KONDISI 2: PROFIL PRIBADI PEMBELI BIASA (?me=1)
                 socialLinks.style.display = 'none';
                 badgeContainer.innerHTML = `<span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 0.72rem;">Member Pembeli</span>`;
                 titleHeading.innerHTML = `Aset Dimiliki (<span id="buyerAssetCount">0</span>)`;
@@ -535,6 +751,19 @@ if ($profileInitials === '') {
                         ownedAssets = [];
                     }
                 }
+
+                // Bangun indeks gambar asli untuk melengkapi item library
+                const imageMap = new Map();
+                try {
+                    const pub = JSON.parse(localStorage.getItem('indofx_public_catalog')) || [];
+                    pub.forEach(p => {
+                        const img = p.image || (Array.isArray(p.images) && p.images[0]) || '';
+                        if (img) {
+                            if (p.id) imageMap.set(String(p.id).toLowerCase(), img);
+                            if (p.title) imageMap.set(String(p.title).toLowerCase().trim(), img);
+                        }
+                    });
+                } catch (e) {}
 
                 const buyerCount = document.getElementById('buyerAssetCount');
                 if (buyerCount) buyerCount.innerText = ownedAssets.length;
@@ -556,19 +785,22 @@ if ($profileInitials === '') {
                 container.innerHTML = ownedAssets.map(asset => {
                     const title = asset.title || 'Game Asset Pack';
                     const studio = asset.creator || 'Studio Kreator';
+                    const resolvedImg = asset.image ||
+                        imageMap.get(String(asset.id || '').toLowerCase()) ||
+                        imageMap.get(String(title).toLowerCase().trim()) || '';
+                    const enriched = Object.assign({}, asset, { image: resolvedImg });
                     const detailUrl = `/asset/detail?id=${encodeURIComponent(asset.id || '1')}&title=${encodeURIComponent(title)}`;
-                    const artId = (asset.art === 'forest' || asset.art === 'forest-mist-art') ? 'forest-mist-art' : 'castle-asset-thumb';
 
                     return `
                         <div class="col-12 col-sm-6 col-md-3">
                             <div class="card-asset-figma">
                                 <a href="${detailUrl}" class="card-asset-thumb d-block">
-                                    <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice"><use href="#${artId}" /></svg>
+                                    ${renderThumbHtml(enriched)}
                                 </a>
                                 <div class="card-asset-body">
                                     <div>
-                                        <span class="card-asset-studio">${studio}</span>
-                                        <a href="${detailUrl}" class="card-asset-title text-truncate" title="${title}">${title}</a>
+                                        <span class="card-asset-studio">${escapeHtml(studio)}</span>
+                                        <a href="${detailUrl}" class="card-asset-title text-truncate" title="${escapeHtml(title)}">${escapeHtml(title)}</a>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center pt-2 border-top mt-2">
                                         <span class="small fw-bold text-success">

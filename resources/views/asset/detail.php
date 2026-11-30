@@ -1,154 +1,17 @@
 <?php
-// 1. Database Aset Katalog IndoFX (Basis Bawaan)
-$catalogDB = [
-    '1' => [
-        'title' => 'Volumetric Rain & Storm URP',
-        'creator' => 'Arga Studio',
-        'category' => 'SHADER',
-        'price' => 150000,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP',
-        'license' => 'Komersial',
-        'format' => '.unitypackage',
-        'art' => 'castle'
-    ],
-    '2' => [
-        'title' => 'Stylized Toon Water Shader',
-        'creator' => 'Nusantara Digital',
-        'category' => 'SHADER',
-        'price' => 75000,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP, Built-In',
-        'license' => 'Komersial',
-        'format' => '.unitypackage',
-        'art' => 'water'
-    ],
-    '3' => [
-        'title' => 'Explosion VFX Pack Vol. 1',
-        'creator' => 'Bayu Pratama',
-        'category' => 'VFX PARTIKEL',
-        'price' => 200000,
-        'unity_version' => '2022.3 LTS',
-        'pipeline' => 'HDRP',
-        'license' => 'Komersial',
-        'format' => '.unitypackage',
-        'art' => 'fire'
-    ],
-    '4' => [
-        'title' => 'Lowpoly Indonesian Village Pack',
-        'creator' => 'Citra CG',
-        'category' => 'MODEL 3D',
-        'price' => 350000,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP, HDRP, Built-In',
-        'license' => 'Komersial',
-        'format' => '.fbx, .blend, .unitypackage',
-        'art' => 'castle'
-    ],
-    '5' => [
-        'title' => 'Stylized Fire Starter Kit',
-        'creator' => 'VFX Kampoeng',
-        'category' => 'VFX PARTIKEL',
-        'price' => 0,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP',
-        'license' => 'Free',
-        'format' => '.unitypackage',
-        'art' => 'fire'
-    ],
-    '6' => [
-        'title' => 'Indonesian Road Texture Pack',
-        'creator' => 'Bumi Tekstur',
-        'category' => 'TEKSTUR',
-        'price' => 0,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'Built-In, URP',
-        'license' => 'Free',
-        'format' => '.png, .tga, .mat',
-        'art' => 'castle'
-    ],
-    '7' => [
-        'title' => 'Simple UI SFX & VFX Overlay',
-        'creator' => 'Andi Dev',
-        'category' => 'VFX PARTIKEL',
-        'price' => 0,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP, HDRP',
-        'license' => 'Free',
-        'format' => '.unitypackage',
-        'art' => 'water'
-    ],
-    '8' => [
-        'title' => 'Basic Hologram Shader Helper',
-        'creator' => 'Arga Studio',
-        'category' => 'VFX PARTIKEL',
-        'price' => 0,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP, HDRP',
-        'license' => 'Free',
-        'format' => '.unitypackage',
-        'art' => 'castle'
-    ],
-    'free-forest-mist' => [
-        'title' => 'Forest Mist & Fog Volume',
-        'creator' => 'Rimba Digital',
-        'category' => 'PARTICLE',
-        'price' => 0,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'Built-In',
-        'license' => 'Free',
-        'format' => '.unitypackage',
-        'art' => 'forest'
-    ],
-    'free-desert-dune' => [
-        'title' => 'Desert Dune Terrain Pack',
-        'creator' => 'Pasir Labs',
-        'category' => 'MODEL',
-        'price' => 0,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'URP',
-        'license' => 'Free',
-        'format' => '.unitypackage',
-        'art' => 'castle'
-    ],
-    'neon-city' => [
-        'title' => 'Neon City Wet Surface Shader',
-        'creator' => 'Studio Neon',
-        'category' => 'SHADER',
-        'price' => 225000,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'HDRP',
-        'license' => 'Komersial',
-        'format' => '.unitypackage',
-        'art' => 'water'
-    ],
-    'ocean-depth' => [
-        'title' => 'Ocean Depth Water Shader',
-        'creator' => 'Biru Nusantara',
-        'category' => 'SHADER',
-        'price' => 180000,
-        'unity_version' => '2021.3+ / 2022.3 LTS',
-        'pipeline' => 'HDRP',
-        'license' => 'Komersial',
-        'format' => '.unitypackage',
-        'art' => 'water'
-    ]
-];
-
-// 2. Baca Parameter URL
-$reqId = $_GET['id'] ?? '1';
-$matched = $catalogDB[$reqId] ?? null;
-
+// 1. Baca Parameter URL (Didukung penuh oleh sinkronisasi JSON & localStorage di JS)
+$reqId         = $_GET['id'] ?? '1';
+$reqSlug       = $_GET['slug'] ?? '';
 $assetId       = $reqId;
-$assetTitle    = $_GET['title'] ?? ($matched['title'] ?? 'Volumetric Rain & Storm URP');
-$assetCreator  = $_GET['creator'] ?? ($matched['creator'] ?? 'Arga Studio');
-$assetCategory = $_GET['category'] ?? ($matched['category'] ?? 'SHADER');
-$assetPriceRaw = isset($_GET['price']) ? $_GET['price'] : ($matched['price'] ?? 150000);
-$assetUnity    = $matched['unity_version'] ?? '2021.3+ / 2022.3 LTS';
-$assetPipeline = $_GET['pipeline'] ?? ($matched['pipeline'] ?? 'URP');
-$assetLicense  = $_GET['license'] ?? ($matched['license'] ?? 'Komersial');
-$assetFormat   = $matched['format'] ?? '.unitypackage';
-$assetArt      = $matched['art'] ?? 'castle';
+$assetTitle    = $_GET['title'] ?? 'Memuat Aset...';
+$assetCreator  = $_GET['creator'] ?? 'Kreator IndoFX';
+$assetCategory = $_GET['category'] ?? 'SHADER';
+$assetPriceRaw = $_GET['price'] ?? 0;
+$assetUnity    = '2021.3+ / 2022.3 LTS';
+$assetPipeline = $_GET['pipeline'] ?? 'URP';
+$assetLicense  = 'Komersial';
+$assetFormat   = '.unitypackage';
+$assetArt      = 'castle';
 
 $isGratis = false;
 $numericPrice = 0;
@@ -162,10 +25,14 @@ if (is_numeric($assetPriceRaw)) {
     $isGratis = (strtolower(trim((string)$assetPriceRaw)) === 'gratis' || $numericPrice <= 0);
 }
 
+if ($isGratis && !isset($_GET['license'])) {
+    $assetLicense = 'Free';
+}
+
 $isLoggedIn = isset($_SESSION['user_id']);
 $userKey    = $isLoggedIn ? (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user') : '';
 
-// 3. Susun URL Checkout Dinamis
+// 2. Susun URL Checkout Dinamis
 $checkoutQuery = http_build_query([
     'asset_id' => $assetId,
     'id'       => $assetId,
@@ -329,6 +196,18 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
             border: none;
             border-top: 1px solid #ebdcd1;
             margin: 24px 0;
+        }
+
+        .changelog-entry-block {
+            padding-bottom: 16px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid #efe0d5;
+        }
+
+        .changelog-entry-block:last-child {
+            padding-bottom: 0;
+            margin-bottom: 0;
+            border-bottom: none;
         }
 
         .asset-purchase-card {
@@ -628,7 +507,7 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
 
 <body class="detail-page-body">
 
-    <!-- Definisi Ilustrasi SVG Game Art -->
+    <!-- Definisi Ilustrasi SVG Cadangan -->
     <svg class="d-none">
         <defs>
             <g id="art-forest">
@@ -648,22 +527,6 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                 <polygon points="350,60 290,370 410,370" fill="#100D10" />
                 <polygon points="520,80 480,360 560,360" fill="#151115" />
                 <circle cx="350" cy="150" r="14" fill="#C4B5A5" opacity="0.8" />
-            </g>
-            <g id="art-water">
-                <rect width="700" height="420" fill="#14232C" />
-                <ellipse cx="350" cy="240" rx="320" ry="80" fill="#234657" opacity="0.5" />
-                <polygon points="180,100 130,360 230,360" fill="#0C171E" />
-                <polygon points="350,70 290,370 410,370" fill="#081015" />
-                <polygon points="520,90 470,360 570,360" fill="#0C171E" />
-                <circle cx="350" cy="160" r="14" fill="#64B5F6" opacity="0.75" />
-            </g>
-            <g id="art-fire">
-                <rect width="700" height="420" fill="#2D1A14" />
-                <ellipse cx="350" cy="240" rx="320" ry="80" fill="#572B1B" opacity="0.5" />
-                <polygon points="180,100 130,360 230,360" fill="#190E0A" />
-                <polygon points="350,70 290,370 410,370" fill="#110906" />
-                <polygon points="520,90 470,360 570,360" fill="#190E0A" />
-                <circle cx="350" cy="160" r="14" fill="#FF8A65" opacity="0.8" />
             </g>
         </defs>
     </svg>
@@ -712,14 +575,8 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                         </svg>
                     </div>
 
-                    <!-- Baris Thumbnail Galeri Dinamis (YouTube + Seluruh Foto Unggahan) -->
-                    <div class="thumb-gallery-row" id="thumbGalleryRow">
-                        <div class="thumb-card-item active">
-                            <svg class="w-100 h-100 d-block" viewBox="0 0 700 420" preserveAspectRatio="xMidYMid slice">
-                                <use href="#art-<?= htmlspecialchars($assetArt) ?>" />
-                            </svg>
-                        </div>
-                    </div>
+                    <!-- Baris Thumbnail Galeri Dinamis (YouTube + Seluruh Foto Unggahan / JSON) -->
+                    <div class="thumb-gallery-row" id="thumbGalleryRow"></div>
 
                     <!-- Tab Navigasi -->
                     <div class="detail-nav-tabs">
@@ -749,8 +606,10 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                         </div>
 
                         <div id="tab-changelog" class="tab-pane-detail d-none">
-                            <h6 class="fw-bold mb-2">Versi 1.2.0</h6>
-                            <p class="text-muted small">Pembaruan shader dan optimasi performa partikel untuk rilis Unity 2022 LTS</p>
+                            <div id="displayChangelogContainer">
+                                <h6 class="fw-bold mb-2">Versi 1.2.0</h6>
+                                <p class="text-muted small mb-0">Pembaruan shader dan optimasi performa partikel untuk rilis Unity 2022 LTS.</p>
+                            </div>
                         </div>
 
                         <div id="tab-ulasan" class="tab-pane-detail d-none">
@@ -913,9 +772,11 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
         const isUserLoggedIn = <?= $isLoggedIn ? 'true' : 'false' ?>;
         const userKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
         const currentAssetId = <?= json_encode((string)$assetId, JSON_UNESCAPED_UNICODE) ?>;
+        const currentAssetSlug = <?= json_encode((string)$reqSlug, JSON_UNESCAPED_UNICODE) ?>;
 
         let activeAssetState = {
             id: currentAssetId,
+            slug: currentAssetSlug,
             title: <?= json_encode($assetTitle, JSON_UNESCAPED_UNICODE) ?>,
             creator: <?= json_encode($assetCreator, JSON_UNESCAPED_UNICODE) ?>,
             category: <?= json_encode($assetCategory, JSON_UNESCAPED_UNICODE) ?>,
@@ -929,7 +790,9 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
             art: <?= json_encode($assetArt, JSON_UNESCAPED_UNICODE) ?>,
             image: '',
             images: [],
-            video_url: ''
+            video_url: '',
+            changelog: [],
+            baseReviews: []
         };
 
         let galleryMediaItems = [];
@@ -990,7 +853,6 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
             galleryMediaItems = [];
             const ytId = extractYouTubeId(activeAssetState.video_url);
 
-            // 1. Jika ada URL YouTube, tempatkan di urutan pertama (persis gambar acuan)
             if (ytId) {
                 galleryMediaItems.push({
                     type: 'youtube',
@@ -999,7 +861,6 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                 });
             }
 
-            // 2. Tambahkan seluruh gambar yang diunggah penjual
             const imgs = Array.isArray(activeAssetState.images) && activeAssetState.images.length > 0 ?
                 activeAssetState.images :
                 (activeAssetState.image ? [activeAssetState.image] : []);
@@ -1014,7 +875,6 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                 }
             });
 
-            // 3. Fallback SVG bawaan jika belum ada foto maupun video
             if (galleryMediaItems.length === 0) {
                 galleryMediaItems.push({
                     type: 'svg',
@@ -1142,72 +1002,44 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
             }
         }
 
-        function loadDynamicAssetContent() {
-            let assetData = null;
-            const normId = String(currentAssetId || '').trim().toLowerCase();
-            const normTitle = String(activeAssetState.title || '').trim().toLowerCase();
+        function renderChangelogList(changelogArr) {
+            const container = document.getElementById('displayChangelogContainer');
+            if (!container) return;
 
-            function matchAsset(item) {
-                if (!item) return false;
-                const itemId = String(item.id || '').trim().toLowerCase();
-                const itemTitle = String(item.title || '').trim().toLowerCase();
-                return (normId && itemId === normId) || (normTitle && itemTitle === normTitle);
+            if (!Array.isArray(changelogArr) || changelogArr.length === 0) {
+                container.innerHTML = `
+                    <h6 class="fw-bold mb-2">Versi 1.2.0</h6>
+                    <p class="text-muted small mb-0">Pembaruan shader dan optimasi performa untuk rilis ${activeAssetState.unity_version}.</p>
+                `;
+                return;
             }
 
-            // 1. Cari data di Katalog Publik
-            try {
-                const pub = JSON.parse(localStorage.getItem('indofx_public_catalog')) || [];
-                const foundPub = pub.find(matchAsset);
-                if (foundPub) assetData = Object.assign({}, foundPub);
-            } catch (e) {}
+            container.innerHTML = changelogArr.map(entry => {
+                const notesList = Array.isArray(entry.notes) ?
+                    `<ul class="mb-0 ps-3 text-secondary small" style="line-height: 1.65;">${entry.notes.map(n => `<li>${n}</li>`).join('')}</ul>` :
+                    '';
+                return `
+                    <div class="changelog-entry-block">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <h6 class="fw-bold mb-0 text-dark">Versi ${entry.version || '1.0.0'}</h6>
+                            <span class="text-muted small">${entry.date || ''}</span>
+                        </div>
+                        ${notesList}
+                    </div>
+                `;
+            }).join('');
+        }
 
-            // 2. Lengkapi dari antrean moderasi Admin
-            try {
-                const queue = JSON.parse(localStorage.getItem('indofx_moderation_queue')) || [];
-                const foundInQueue = queue.find(matchAsset);
-                if (foundInQueue) {
-                    assetData = Object.assign({}, foundInQueue, assetData || {});
-                    if (foundInQueue.description && !assetData.description) assetData.description = foundInQueue.description;
-                    if (foundInQueue.how_to_use && !assetData.how_to_use) assetData.how_to_use = foundInQueue.how_to_use;
-                    if (foundInQueue.license && !assetData.license) assetData.license = foundInQueue.license;
-                    if (foundInQueue.image && !assetData.image) assetData.image = foundInQueue.image;
-                    if ((!Array.isArray(assetData.images) || assetData.images.length === 0) && Array.isArray(foundInQueue.images)) {
-                        assetData.images = foundInQueue.images;
-                    }
-                    if (foundInQueue.video_url && !assetData.video_url) assetData.video_url = foundInQueue.video_url;
-                }
-            } catch (e) {}
-
-            // 3. Lengkapi dari seluruh daftar aset milik penjual
-            Object.keys(localStorage).forEach(key => {
-                if (key.startsWith('indofx_seller_assets_')) {
-                    try {
-                        const sAssets = JSON.parse(localStorage.getItem(key)) || [];
-                        const foundInSeller = sAssets.find(matchAsset);
-                        if (foundInSeller) {
-                            assetData = Object.assign({}, foundInSeller, assetData || {});
-                            if (foundInSeller.description && !assetData.description) assetData.description = foundInSeller.description;
-                            if (foundInSeller.how_to_use && !assetData.how_to_use) assetData.how_to_use = foundInSeller.how_to_use;
-                            if (foundInSeller.license && !assetData.license) assetData.license = foundInSeller.license;
-                            if (foundInSeller.image && !assetData.image) assetData.image = foundInSeller.image;
-                            if ((!Array.isArray(assetData.images) || assetData.images.length === 0) && Array.isArray(foundInSeller.images)) {
-                                assetData.images = foundInSeller.images;
-                            }
-                            if (foundInSeller.video_url && !assetData.video_url) assetData.video_url = foundInSeller.video_url;
-                        }
-                    } catch (e) {}
-                }
-            });
-
+        function applyResolvedAssetData(assetData) {
             if (assetData) {
                 if (assetData.id) activeAssetState.id = String(assetData.id);
+                if (assetData.slug) activeAssetState.slug = String(assetData.slug);
                 if (assetData.title) activeAssetState.title = assetData.title;
 
                 const resolvedCreator = assetData.creator || assetData.studio || assetData.seller || assetData.seller_name;
                 if (resolvedCreator) activeAssetState.creator = resolvedCreator;
 
                 if (assetData.category) activeAssetState.category = assetData.category;
-                if (assetData.license) activeAssetState.license = assetData.license;
 
                 let parsedPrice = null;
                 if (typeof assetData.price_num === 'number') {
@@ -1227,6 +1059,12 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                     activeAssetState.isGratis = (parsedPrice <= 0);
                 }
 
+                if (assetData.license) {
+                    activeAssetState.license = assetData.license;
+                } else if (activeAssetState.isGratis) {
+                    activeAssetState.license = 'Free';
+                }
+
                 if (Array.isArray(assetData.pipelines) && assetData.pipelines.length > 0) {
                     activeAssetState.pipelines = assetData.pipelines;
                     activeAssetState.pipeline = assetData.pipelines.join(', ');
@@ -1236,20 +1074,35 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                     activeAssetState.pipelines = pStr.split(',').map(s => s.trim()).filter(Boolean);
                 }
 
-                if (assetData.unity_ver || assetData.unity_version) {
-                    activeAssetState.unity_version = assetData.unity_ver || assetData.unity_version;
+                if (assetData.unity_ver || assetData.unity_version || assetData.unity_versions) {
+                    activeAssetState.unity_version = assetData.unity_ver || assetData.unity_version || assetData.unity_versions;
                 }
-                if (assetData.format || assetData.file_info) {
-                    activeAssetState.format = assetData.format || (assetData.file_info.includes('.zip') ? '.zip' : '.unitypackage');
+                if (assetData.format || assetData.file_format || assetData.file_info) {
+                    activeAssetState.format = assetData.format || assetData.file_format ||
+                        (assetData.file_info && assetData.file_info.includes('.zip') ? '.zip' : '.unitypackage');
                 }
                 if (assetData.image) {
                     activeAssetState.image = assetData.image;
                 }
                 if (Array.isArray(assetData.images) && assetData.images.length > 0) {
                     activeAssetState.images = assetData.images;
+                } else if (Array.isArray(assetData.gallery) && assetData.gallery.length > 0) {
+                    activeAssetState.images = assetData.gallery;
                 }
                 if (assetData.video_url) {
                     activeAssetState.video_url = assetData.video_url;
+                }
+                if (Array.isArray(assetData.changelog)) {
+                    activeAssetState.changelog = assetData.changelog;
+                }
+                if (Array.isArray(assetData.reviews)) {
+                    activeAssetState.baseReviews = assetData.reviews.map(r => ({
+                        user_name: r.name || r.user_name || 'Pengguna IndoFX',
+                        rating: r.rating || 5,
+                        title: r.title || '',
+                        comment: r.body || r.comment || '',
+                        date: r.date || ''
+                    }));
                 }
 
                 document.title = activeAssetState.title + ' - IndoFX';
@@ -1287,9 +1140,17 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
 
             const descEl = document.getElementById('displayAssetDescription');
             if (descEl) {
-                descEl.innerText = (assetData && assetData.description && assetData.description.trim() !== '') ?
-                    assetData.description.trim() :
-                    ('Belum ada deskripsi khusus yang dicantumkan untuk paket aset ' + activeAssetState.title + '.');
+                let rawDesc = '';
+                if (assetData) {
+                    if (Array.isArray(assetData.description)) {
+                        rawDesc = assetData.description.join('\n\n');
+                    } else if (typeof assetData.description === 'string' && assetData.description.trim() !== '') {
+                        rawDesc = assetData.description.trim();
+                    } else if (typeof assetData.short_description === 'string' && assetData.short_description.trim() !== '') {
+                        rawDesc = assetData.short_description.trim();
+                    }
+                }
+                descEl.innerText = rawDesc || ('Paket aset visual ' + activeAssetState.title + ' oleh ' + activeAssetState.creator + '.');
             }
 
             const howToUseEl = document.getElementById('displayAssetHowToUse');
@@ -1297,14 +1158,99 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                 if (assetData && assetData.how_to_use && assetData.how_to_use.trim() !== '') {
                     howToUseEl.innerText = assetData.how_to_use.trim();
                 } else {
-                    howToUseEl.innerHTML = '1. Buka Unity Package Manager / Installer.\n2. Impor berkas package ke project Unity Anda.\n3. Masukkan prefab ke dalam hierarchy scene.';
+                    howToUseEl.innerHTML = '1. Unduh dan buka file ' + activeAssetState.format + ' melalui Unity Editor (Assets → Import Package → Custom Package).\n2. Pastikan Render Pipeline project Anda sesuai dengan ' + activeAssetState.pipeline + '.\n3. Buka folder Demo Scene untuk melihat contoh pengaturan material dan parameter.';
                 }
             }
 
-            // Bangun Galeri Video YouTube + Seluruh Foto Unggahan
+            renderChangelogList(activeAssetState.changelog);
             buildDynamicMediaGallery();
-
             renderActionButtons();
+            loadAssetReviews();
+        }
+
+        function loadDynamicAssetContent() {
+            let assetData = null;
+            const normId = String(currentAssetId || '').trim().toLowerCase();
+            const normSlug = String(currentAssetSlug || '').trim().toLowerCase();
+            const normTitle = String(activeAssetState.title || '').trim().toLowerCase();
+
+            function matchAsset(item) {
+                if (!item) return false;
+                const itemId = String(item.id || '').trim().toLowerCase();
+                const itemSlug = String(item.slug || '').trim().toLowerCase();
+                const itemTitle = String(item.title || '').trim().toLowerCase();
+                return (normId && itemId === normId) ||
+                    (normSlug && itemSlug === normSlug) ||
+                    (normTitle && itemTitle === normTitle);
+            }
+
+            // 1. Cari data di Katalog Publik (aset penjual yang sudah disetujui Admin)
+            try {
+                const pub = JSON.parse(localStorage.getItem('indofx_public_catalog')) || [];
+                const foundPub = pub.find(matchAsset);
+                if (foundPub) assetData = Object.assign({}, foundPub);
+            } catch (e) {}
+
+            // 2. Lengkapi dari Antrean Moderasi Admin
+            try {
+                const queue = JSON.parse(localStorage.getItem('indofx_moderation_queue')) || [];
+                const foundInQueue = queue.find(matchAsset);
+                if (foundInQueue) {
+                    assetData = Object.assign({}, foundInQueue, assetData || {});
+                    if (foundInQueue.description && !assetData.description) assetData.description = foundInQueue.description;
+                    if (foundInQueue.how_to_use && !assetData.how_to_use) assetData.how_to_use = foundInQueue.how_to_use;
+                    if (foundInQueue.license && !assetData.license) assetData.license = foundInQueue.license;
+                    if (foundInQueue.image && !assetData.image) assetData.image = foundInQueue.image;
+                    if ((!Array.isArray(assetData.images) || assetData.images.length === 0) && Array.isArray(foundInQueue.images)) {
+                        assetData.images = foundInQueue.images;
+                    }
+                    if (foundInQueue.video_url && !assetData.video_url) assetData.video_url = foundInQueue.video_url;
+                }
+            } catch (e) {}
+
+            // 3. Lengkapi dari Daftar Aset Toko Penjual
+            Object.keys(localStorage).forEach(key => {
+                if (key.startsWith('indofx_seller_assets_')) {
+                    try {
+                        const sAssets = JSON.parse(localStorage.getItem(key)) || [];
+                        const foundInSeller = sAssets.find(matchAsset);
+                        if (foundInSeller) {
+                            assetData = Object.assign({}, foundInSeller, assetData || {});
+                            if (foundInSeller.description && !assetData.description) assetData.description = foundInSeller.description;
+                            if (foundInSeller.how_to_use && !assetData.how_to_use) assetData.how_to_use = foundInSeller.how_to_use;
+                            if (foundInSeller.license && !assetData.license) assetData.license = foundInSeller.license;
+                            if (foundInSeller.image && !assetData.image) assetData.image = foundInSeller.image;
+                            if ((!Array.isArray(assetData.images) || assetData.images.length === 0) && Array.isArray(foundInSeller.images)) {
+                                assetData.images = foundInSeller.images;
+                            }
+                            if (foundInSeller.video_url && !assetData.video_url) assetData.video_url = foundInSeller.video_url;
+                        }
+                    } catch (e) {}
+                }
+            });
+
+            if (assetData) {
+                applyResolvedAssetData(assetData);
+                return;
+            }
+
+            // 4. Muat dari /assets/data/assets.json & /assets/data/asset-details.json untuk aset katalog bawaan
+            Promise.all([
+                fetch('/assets/data/assets.json').then(r => r.ok ? r.json() : null).catch(() => null),
+                fetch('/assets/data/asset-details.json').then(r => r.ok ? r.json() : null).catch(() => null)
+            ]).then(([assetsPayload, detailsPayload]) => {
+                const list = (assetsPayload && Array.isArray(assetsPayload.data)) ? assetsPayload.data : [];
+                const foundBase = list.find(matchAsset) || null;
+                const slugKey = (foundBase && foundBase.slug) ? foundBase.slug : normSlug;
+                const foundDetail = (detailsPayload && slugKey && detailsPayload[slugKey]) ? detailsPayload[slugKey] : null;
+
+                if (foundBase || foundDetail) {
+                    const combined = Object.assign({}, foundBase || {}, foundDetail || {});
+                    applyResolvedAssetData(combined);
+                } else {
+                    applyResolvedAssetData(null);
+                }
+            });
         }
 
         function downloadAssetPackage() {
@@ -1328,33 +1274,6 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
             const listContainer = document.getElementById('reviewsListContainer');
             if (!listContainer) return;
 
-            const initialReviewsDatabase = {
-                '1': [{
-                        user_name: 'Dimas Pratama',
-                        rating: 5,
-                        title: 'Mudah dipelajari untuk prototipe',
-                        comment: 'Contoh scene membantu saya memahami pengaturan material. Panduan Bahasa Indonesia juga memudahkan proses mencoba aset.',
-                        date: '18 September 2026'
-                    },
-                    {
-                        user_name: 'Nadia Putri',
-                        rating: 4,
-                        title: 'Membantu alur kerja proyek',
-                        comment: 'Parameter cukup mudah diikuti. Akan lebih membantu jika ada lebih banyak contoh penggunaan untuk berbagai suasana scene.',
-                        date: '12 September 2026'
-                    },
-                    {
-                        user_name: 'Raka Saputra',
-                        rating: 5,
-                        title: 'Contoh penggunaan yang jelas',
-                        comment: 'Struktur paket mudah dipahami dan nyaman untuk eksplorasi. Saya bisa mulai mencoba tanpa banyak penyesuaian.',
-                        date: '8 September 2026'
-                    }
-                ]
-            };
-
-            const baseReviews = initialReviewsDatabase[activeAssetState.id] || [];
-
             let publicReviews = [];
             try {
                 publicReviews = JSON.parse(localStorage.getItem('indofx_public_reviews_' + activeAssetState.id)) || [];
@@ -1362,7 +1281,7 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                 publicReviews = [];
             }
 
-            const allReviews = [...publicReviews, ...baseReviews];
+            const allReviews = [...publicReviews, ...(activeAssetState.baseReviews || [])];
             const totalCount = allReviews.length;
 
             const countBadge = document.getElementById('reviewsCountBadge');
@@ -1460,6 +1379,7 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
 
             const cartItem = {
                 id: activeAssetState.id,
+                slug: activeAssetState.slug,
                 title: activeAssetState.title,
                 creator: activeAssetState.creator,
                 category: activeAssetState.category,
@@ -1502,13 +1422,20 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                 currentLibrary = [];
             }
 
+            const safeImg = (activeAssetState.image && !String(activeAssetState.image).startsWith('data:')) ?
+                activeAssetState.image :
+                '';
+
             const newAsset = {
                 id: activeAssetState.id,
+                slug: activeAssetState.slug,
                 title: activeAssetState.title,
                 creator: activeAssetState.creator,
+                category: activeAssetState.category,
                 type: 'Gratis',
                 date: '<?= date("d M Y") ?>',
                 pipelines: activeAssetState.pipelines.length > 0 ? activeAssetState.pipelines : ['URP'],
+                image: safeImg,
                 art: activeAssetState.art || 'castle'
             };
 
@@ -1559,7 +1486,6 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
 
         document.addEventListener('DOMContentLoaded', function() {
             loadDynamicAssetContent();
-            loadAssetReviews();
 
             if (window.location.hash === '#tab-ulasan' || window.location.hash === '#ulasan') {
                 switchDetailTab(null, 'tab-ulasan');
