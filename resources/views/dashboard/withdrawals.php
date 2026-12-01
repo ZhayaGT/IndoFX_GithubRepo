@@ -762,7 +762,25 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
             const currentSeller = <?= json_encode($sellerUsername, JSON_UNESCAPED_UNICODE) ?>;
             const currentUserId = <?= json_encode($sellerUserId, JSON_UNESCAPED_UNICODE) ?>;
             const PAYOUT_STORAGE_KEY = 'indofx_payout_requests';
+            const FEE_CONFIG_KEY = 'indofx_platform_fees';
             const ADMIN_FEE = 5000;
+
+            function getPlatformCommissionPercent() {
+                try {
+                    const stored = JSON.parse(localStorage.getItem(FEE_CONFIG_KEY));
+                    if (stored && stored.commission_percent !== undefined) {
+                        return Math.max(0, Math.min(100, Number(stored.commission_percent)));
+                    }
+                } catch (e) {}
+                return 15;
+            }
+
+            function calculateSellerNetShare(grossPrice) {
+                const gross = Math.max(0, Number(grossPrice) || 0);
+                const commPercent = getPlatformCommissionPercent();
+                const commissionCut = Math.round(gross * (commPercent / 100));
+                return Math.max(0, gross - commissionCut);
+            }
 
             // 1. Profil Toko Penjual (Terisolasi Per User)
             let storeName = currentSeller;
@@ -811,8 +829,8 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 return ownerFields.some(f => ownerIdentifiers.has(f));
             }
 
-            // 2. Hitung Total Pendapatan Penjual Dari Penjualan Riil Milik Akun Ini
-            function calculateSellerGrossRevenue() {
+            // 2. Hitung Total Pendapatan Bersih Penjual (Sudah Dipotong Komisi Platform)
+            function calculateSellerNetRevenue() {
                 const combinedAssets = [];
                 const seenAssetKeys = new Set();
 
@@ -897,7 +915,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                     });
                 }
 
-                return sellerSales.reduce((acc, val) => acc + val, 0);
+                return sellerSales.reduce((acc, val) => acc + calculateSellerNetShare(val), 0);
             }
 
             // 3. Helper Penyimpanan Pengajuan Penarikan Global
@@ -949,7 +967,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
 
             // 4. Render Ringkasan Saldo & Tabel Riwayat Penarikan Milik Penjual Ini
             function renderSellerWithdrawalsPage() {
-                const grossRevenue = calculateSellerGrossRevenue();
+                const totalNetRevenue = calculateSellerNetRevenue();
                 const allRequests = getAllPayoutRequests();
                 const myRequests = allRequests.filter(req => belongsToCurrentSeller(req));
 
@@ -965,7 +983,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                     }
                 });
 
-                availableBalance = Math.max(0, grossRevenue - processingTotal - successTotal);
+                availableBalance = Math.max(0, totalNetRevenue - processingTotal - successTotal);
 
                 document.getElementById('statAvailableBalance').textContent = formatRpCompact(availableBalance);
                 document.getElementById('statProcessingBalance').textContent = formatRpCompact(processingTotal);
@@ -1196,7 +1214,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
             function downloadCleanPayoutReceipt(record) {
                 if (!record) return;
 
-                // Jika Admin mengunggah file asli (gambar/PDF), langsung unduh file tersebut
                 if (record.proof_data_url && record.proof_data_url.startsWith('data:')) {
                     triggerFileDownload(
                         record.proof_data_url,
@@ -1205,7 +1222,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                     return;
                 }
 
-                // Render Resi Resmi IndoFX Payout ke PNG Resolusi Tinggi
                 const canvas = document.createElement('canvas');
                 const dpr = 2;
                 const W = 720;
@@ -1216,11 +1232,9 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 const ctx = canvas.getContext('2d');
                 ctx.scale(dpr, dpr);
 
-                // Latar Belakang Kanvas
                 ctx.fillStyle = '#F3F4F6';
                 ctx.fillRect(0, 0, W, H);
 
-                // Kartu Utama Putih dengan Shadow Halus
                 ctx.save();
                 ctx.shadowColor = 'rgba(17, 24, 39, 0.08)';
                 ctx.shadowBlur = 18;
@@ -1235,7 +1249,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 ctx.lineWidth = 1.5;
                 ctx.stroke();
 
-                // Header Biru KlikBCA Bisnis / IndoFX Payout
                 const headerGrad = ctx.createLinearGradient(52, 48, W - 52, 118);
                 headerGrad.addColorStop(0, '#004E9A');
                 headerGrad.addColorStop(1, '#00356B');
@@ -1251,7 +1264,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 ctx.font = '500 12px Inter, system-ui, -apple-system, sans-serif';
                 ctx.fillText('IndoFX Digital Asset Marketplace • Sistem Pencairan Dana Penjual', 74, 103);
 
-                // Baris Status Transaksi Berhasil
                 drawRoundedRectPath(ctx, 52, 134, W - 104, 44, 8);
                 ctx.fillStyle = '#ECFDF5';
                 ctx.fill();
@@ -1263,7 +1275,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 ctx.font = '800 14px Inter, system-ui, -apple-system, sans-serif';
                 ctx.fillText('✓  TRANSAKSI BERHASIL DIVERIFIKASI', 72, 161);
 
-                // Kontainer Rincian Transaksi
                 const detailRows = [{
                         label: 'ID Withdrawal',
                         value: record.id || '-'
@@ -1316,7 +1327,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                     y += 35;
                 });
 
-                // Box Sorotan Nominal Transfer
                 drawRoundedRectPath(ctx, 52, 462, W - 104, 54, 10);
                 ctx.fillStyle = '#F9FAFB';
                 ctx.fill();
@@ -1335,7 +1345,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 ctx.fillText(nominalFormatted, W - 72, 495);
                 ctx.textAlign = 'left';
 
-                // Catatan Verifikasi Footer
                 drawRoundedRectPath(ctx, 52, 528, W - 104, 38, 8);
                 ctx.fillStyle = '#F3F4F6';
                 ctx.fill();
@@ -1364,9 +1373,8 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
 
             document.getElementById('wdStatusFilter').addEventListener('change', renderSellerWithdrawalsPage);
 
-            // Auto-sinkron jika Admin memverifikasi pada tab lain
             window.addEventListener('storage', function(e) {
-                if (e.key === PAYOUT_STORAGE_KEY) {
+                if (e.key === PAYOUT_STORAGE_KEY || e.key === FEE_CONFIG_KEY || (e.key && e.key.startsWith('indofx_'))) {
                     renderSellerWithdrawalsPage();
                 }
             });

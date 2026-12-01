@@ -44,12 +44,6 @@ $adminInitials = 'AP';
             margin-bottom: 0.45rem;
         }
 
-        .sf-hint {
-            font-size: 0.76rem;
-            color: #6B7280;
-            font-weight: 500;
-        }
-
         .sf-input-group .input-group-text {
             background-color: #E5E7EB;
             border: 1px solid #D1D5DB;
@@ -57,15 +51,6 @@ $adminInitials = 'AP';
             font-weight: 700;
             font-size: 0.82rem;
             padding: 0.62rem 0.9rem;
-        }
-
-        .sf-input-group.is-prefix .input-group-text {
-            border-right: none;
-            border-radius: 10px 0 0 10px;
-        }
-
-        .sf-input-group.is-prefix .form-control {
-            border-radius: 0 10px 10px 0;
         }
 
         .sf-input-group.is-suffix .form-control {
@@ -278,49 +263,28 @@ $adminInitials = 'AP';
             <div class="sf-save-alert d-none align-items-center justify-content-between" id="sfSaveAlert" role="alert">
                 <div class="d-flex align-items-center gap-2">
                     <i class="bi bi-check-circle-fill fs-5 text-dark"></i>
-                    <span id="sfSaveAlertText">Pengaturan biaya layanan dan PPn berhasil diperbarui.</span>
+                    <span id="sfSaveAlertText">Persentase komisi platform berhasil diperbarui.</span>
                 </div>
                 <button type="button" class="btn-close position-static p-1 ms-3" id="btnCloseSfAlert" aria-label="Tutup"></button>
             </div>
 
             <div class="row g-4 align-items-start">
-                <!-- Kolom Kiri: Form Pengaturan Biaya -->
+                <!-- Kolom Kiri: Form Pengaturan Komisi -->
                 <div class="col-12 col-lg-7">
                     <div class="sf-card">
                         <form id="formServiceFees">
-                            <!-- Nominal Biaya Layanan -->
-                            <div class="mb-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label for="sfServiceFeeInput" class="sf-label mb-0">Nominal Biaya Layanan</label>
-                                    <span class="sf-hint">Minimal Rp2.500</span>
-                                </div>
-                                <div class="input-group sf-input-group is-prefix">
-                                    <span class="input-group-text">Rp</span>
-                                    <input type="number" class="form-control" id="sfServiceFeeInput" value="2500" min="2500" step="500" required>
-                                </div>
-                            </div>
-
                             <!-- Persentase Komisi -->
                             <div class="mb-3">
-                                <label for="sfCommissionInput" class="sf-label">Persentase Komisi</label>
+                                <label for="sfCommissionInput" class="sf-label d-block">Persentase Komisi</label>
                                 <div class="input-group sf-input-group is-suffix">
-                                    <input type="number" class="form-control" id="sfCommissionInput" value="10" min="0" max="100" step="1" required>
-                                    <span class="input-group-text">%</span>
-                                </div>
-                            </div>
-
-                            <!-- Potongan Pajak (PPn) -->
-                            <div class="mb-3">
-                                <label for="sfTaxInput" class="sf-label">Potongan Pajak (PPn)</label>
-                                <div class="input-group sf-input-group is-suffix">
-                                    <input type="number" class="form-control" id="sfTaxInput" value="12" min="0" max="100" step="0.5" required>
+                                    <input type="number" class="form-control" id="sfCommissionInput" value="15" min="0" max="100" step="0.5" required>
                                     <span class="input-group-text">%</span>
                                 </div>
                             </div>
 
                             <!-- Catatan Log Perubahan -->
                             <div class="mb-4">
-                                <label for="sfLogNoteInput" class="sf-label">Catatan Log Perubahan</label>
+                                <label for="sfLogNoteInput" class="sf-label d-block">Catatan Log Perubahan</label>
                                 <textarea class="sf-textarea" id="sfLogNoteInput" placeholder="Tambahkan catatan..."></textarea>
                             </div>
 
@@ -373,24 +337,20 @@ $adminInitials = 'AP';
             const FEE_LOGS_KEY = 'indofx_platform_fee_logs';
 
             const DEFAULT_FEES = {
-                service_fee: 2500,
-                commission_percent: 10,
-                tax_percent: 12
+                service_fee: 0,
+                commission_percent: 15,
+                tax_percent: 0
             };
 
             const DEFAULT_LOGS = [{
-                    service_fee: 2500,
-                    tax_percent: 12,
-                    commission_percent: 10,
-                    time: '23 Nov 2026, 14:00',
-                    note: 'Penyesuaian tarif PPN 12% sesuai regulasi transaksi digital.'
+                    commission_percent: 15,
+                    time: '01 Des 2026, 17:00',
+                    note: 'Penyesuaian komisi platform sebesar 15% dari penjualan aset kreator.'
                 },
                 {
-                    service_fee: 2500,
-                    tax_percent: 11,
                     commission_percent: 10,
                     time: '01 Okt 2026, 09:00',
-                    note: 'Konfigurasi awal biaya layanan dan komisi platform.'
+                    note: 'Konfigurasi awal komisi platform IndoFX.'
                 }
             ];
 
@@ -434,9 +394,9 @@ $adminInitials = 'AP';
                     const stored = JSON.parse(localStorage.getItem(FEE_CONFIG_KEY));
                     if (stored && typeof stored === 'object') {
                         return {
-                            service_fee: Math.max(2500, Number(stored.service_fee) || DEFAULT_FEES.service_fee),
+                            service_fee: 0,
                             commission_percent: stored.commission_percent !== undefined ? Number(stored.commission_percent) : DEFAULT_FEES.commission_percent,
-                            tax_percent: stored.tax_percent !== undefined ? Number(stored.tax_percent) : DEFAULT_FEES.tax_percent
+                            tax_percent: 0
                         };
                     }
                 } catch (e) {}
@@ -479,16 +439,14 @@ $adminInitials = 'AP';
             function renderFeeFormAndLogs() {
                 syncSidebarBadges();
                 const cfg = getCurrentFeeConfig();
-                document.getElementById('sfServiceFeeInput').value = cfg.service_fee;
                 document.getElementById('sfCommissionInput').value = cfg.commission_percent;
-                document.getElementById('sfTaxInput').value = cfg.tax_percent;
 
                 const logs = getFeeLogs();
                 const logListEl = document.getElementById('sfLogList');
                 logListEl.innerHTML = logs.map(item => `
                     <div class="sf-log-item">
                         <div class="d-flex justify-content-between align-items-center gap-2">
-                            <span class="sf-log-meta">Fee Rp${Number(item.service_fee || 0).toLocaleString('id-ID')} | Pajak ${item.tax_percent}% | Komisi ${item.commission_percent}%</span>
+                            <span class="sf-log-meta">Komisi Platform ${item.commission_percent}%</span>
                             <span class="sf-log-time">${escapeHtml(item.time)}</span>
                         </div>
                         <div class="sf-log-note">
@@ -503,26 +461,22 @@ $adminInitials = 'AP';
             formEl.addEventListener('submit', function(e) {
                 e.preventDefault();
 
-                const feeVal = Math.max(2500, parseInt(document.getElementById('sfServiceFeeInput').value, 10) || 2500);
                 const commVal = Math.max(0, Math.min(100, parseFloat(document.getElementById('sfCommissionInput').value) || 0));
-                const taxVal = Math.max(0, Math.min(100, parseFloat(document.getElementById('sfTaxInput').value) || 0));
                 const noteRaw = document.getElementById('sfLogNoteInput').value.trim();
 
                 const newConfig = {
-                    service_fee: feeVal,
+                    service_fee: 0,
                     commission_percent: commVal,
-                    tax_percent: taxVal,
+                    tax_percent: 0,
                     updated_at: Date.now()
                 };
                 localStorage.setItem(FEE_CONFIG_KEY, JSON.stringify(newConfig));
 
                 const logs = getFeeLogs();
                 logs.unshift({
-                    service_fee: feeVal,
-                    tax_percent: taxVal,
                     commission_percent: commVal,
                     time: formatNowShort(),
-                    note: noteRaw || `Pembaruan biaya layanan Rp${feeVal.toLocaleString('id-ID')} dan PPn ${taxVal}%.`
+                    note: noteRaw || `Pembaruan persentase komisi platform menjadi ${commVal}%.`
                 });
                 localStorage.setItem(FEE_LOGS_KEY, JSON.stringify(logs));
 
@@ -531,7 +485,7 @@ $adminInitials = 'AP';
 
                 const alertEl = document.getElementById('sfSaveAlert');
                 const alertText = document.getElementById('sfSaveAlertText');
-                alertText.innerHTML = `Pengaturan berhasil disimpan: <strong>Biaya Layanan Rp${feeVal.toLocaleString('id-ID')}</strong> dan <strong>PPn ${taxVal}%</strong> langsung berlaku pada halaman checkout pembeli.`;
+                alertText.innerHTML = `Pengaturan berhasil disimpan: <strong>Komisi Platform ${commVal}%</strong> langsung berlaku pada perhitungan pendapatan penjual dan admin.`;
                 alertEl.classList.remove('d-none');
                 alertEl.classList.add('d-flex');
             });
@@ -543,9 +497,7 @@ $adminInitials = 'AP';
             });
 
             document.getElementById('btnResetDefaultFee').addEventListener('click', function() {
-                document.getElementById('sfServiceFeeInput').value = DEFAULT_FEES.service_fee;
                 document.getElementById('sfCommissionInput').value = DEFAULT_FEES.commission_percent;
-                document.getElementById('sfTaxInput').value = DEFAULT_FEES.tax_percent;
                 document.getElementById('sfLogNoteInput').value = '';
             });
 
