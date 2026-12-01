@@ -83,7 +83,7 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/payouts" class="admin-sidebar-link">
                     <span><i class="bi bi-person-check me-2"></i>Verifikasi Payout</span>
-                    <span class="admin-sidebar-badge" id="sidebarPayoutBadge">2</span>
+                    <span class="admin-sidebar-badge" id="sidebarPayoutBadge">0</span>
                 </a>
                 <a href="/admin/service-fees" class="admin-sidebar-link">
                     <span><i class="bi bi-bank me-2"></i>Biaya Layanan</span>
@@ -101,20 +101,20 @@ $adminInitials = 'AP';
             </div>
             <p class="admin-page-sub">Pantau seluruh aliran transaksi pembelian aset, status pembayaran Midtrans, dan bagi hasil platform.</p>
 
-            <!-- 4 Kartu Metrik Keuangan 100% Dinamis dari Transaksi Riil -->
+            <!-- 4 Kartu Metrik Keuangan 100% Dinamis -->
             <div class="row g-3 mb-4">
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
-                        <div class="admin-stat-label">Total Omset Gross</div>
-                        <div class="admin-stat-val" id="statGrossOmset">Rp 0</div>
-                        <div class="admin-stat-sub" id="statTrxSuccessCount">0 Transaksi Berhasil</div>
+                        <div class="admin-stat-label">Keuntungan Platform</div>
+                        <div class="admin-stat-val" id="statPlatformProfit">Rp 0</div>
+                        <div class="admin-stat-sub">Akumulasi fee penjualan Aset</div>
                     </div>
                 </div>
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
-                        <div class="admin-stat-label">Bagi Hasil Platform (10%)</div>
-                        <div class="admin-stat-val val-green" id="statPlatformFee">Rp 0</div>
-                        <div class="admin-stat-sub">Nett Fee IndoFX</div>
+                        <div class="admin-stat-label">Berhasil</div>
+                        <div class="admin-stat-val val-green" id="statTrxSuccessCount">0 Transaksi</div>
+                        <div class="admin-stat-sub">Status Settlement</div>
                     </div>
                 </div>
                 <div class="col-12 col-sm-6 col-xl-3">
@@ -183,9 +183,7 @@ $adminInitials = 'AP';
                 <!-- Footer Navigasi Paginasi Dinamis -->
                 <div class="admin-pagination-bar" id="trxPaginationBar">
                     <span id="trxPaginationInfoText">Menampilkan 0 dari 0 transaksi</span>
-                    <div class="admin-pagination-btns" id="trxPaginationBtnsContainer">
-                        <!-- Tombol Halaman Digenerate Dinamis -->
-                    </div>
+                    <div class="admin-pagination-btns" id="trxPaginationBtnsContainer"></div>
                 </div>
             </div>
         </main>
@@ -255,7 +253,7 @@ $adminInitials = 'AP';
                         </div>
                     </div>
 
-                    <!-- Revenue Split -->
+                    <!-- Revenue Split Dinamis -->
                     <div class="trx-split-box mb-3">
                         <div class="trx-modal-box-title mb-2">
                             <i class="bi bi-receipt"></i> RINCIAN PEMBAGIAN HASIL (REVENUE SPLIT)
@@ -265,11 +263,11 @@ $adminInitials = 'AP';
                             <span class="fw-bold text-dark" id="modalGrossVal">Rp 0</span>
                         </div>
                         <div class="trx-split-row">
-                            <span class="text-muted">Potongan Fee Platform IndoFX (10%)</span>
+                            <span class="text-muted" id="modalFeeLabel">Potongan Komisi Platform IndoFX (15%)</span>
                             <span class="fw-bold text-danger" id="modalFeeVal">Rp 0</span>
                         </div>
                         <div class="trx-split-row total-row">
-                            <span>Nett Penghasilan Bersih Penjual (90%)</span>
+                            <span id="modalNettLabel">Nett Penghasilan Bersih Penjual (85%)</span>
                             <span class="fs-6" id="modalNettVal">Rp 0</span>
                         </div>
                     </div>
@@ -316,18 +314,28 @@ $adminInitials = 'AP';
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- ENGINE MONITORING TRANSAKSI DINAMIS + PAGINASI 5 PER TABEL -->
+    <!-- ENGINE MONITORING TRANSAKSI DINAMIS -->
     <script>
+        const FEE_CONFIG_KEY = 'indofx_platform_fees';
         let transactions = [];
         let modalTrxInstance = null;
         let currentActiveTrx = null;
 
-        // Konfigurasi Paginasi: 5 transaksi per halaman
         const itemsPerPage = 5;
         let currentPage = 1;
 
-        // 1. MUAT SELURUH TRANSAKSI RIIL WEBSITE
+        function getPlatformCommissionPercent() {
+            try {
+                const stored = JSON.parse(localStorage.getItem(FEE_CONFIG_KEY));
+                if (stored && stored.commission_percent !== undefined) {
+                    return Math.max(0, Math.min(100, Number(stored.commission_percent)));
+                }
+            } catch (e) {}
+            return 15;
+        }
+
         function loadTransactionsData() {
+            const commPercent = getPlatformCommissionPercent();
             let collected = [];
 
             try {
@@ -345,7 +353,7 @@ $adminInitials = 'AP';
                             const orderId = tx.invoice_no || tx.order_id;
                             if (orderId && !collected.some(t => t.order_id === orderId)) {
                                 const gross = parseFloat(tx.subtotal || tx.total || 0) || 0;
-                                const fee = Math.round(gross * 0.1);
+                                const fee = Math.round(gross * (commPercent / 100));
                                 const firstItem = (tx.items && tx.items[0]) ? (tx.items[0].title || tx.items[0].name) : 'Paket Aset Game';
 
                                 collected.unshift({
@@ -367,33 +375,27 @@ $adminInitials = 'AP';
                 }
             });
 
-            if (collected.length === 0) {
-                collected = [{
-                    order_id: 'INV-20261109-3170',
-                    time: '9 Nov 2026, 11:41',
-                    asset_title: 'vfx_test1',
-                    seller: 'Studio Kreator',
-                    buyer: 'jonathan',
-                    buyer_email: 'jonathan@gmail.com',
-                    method: 'QRIS / GoPay',
-                    total_bayar: 300000,
-                    fee: 30000,
-                    status: 'Settlement',
-                    ref_id: 'midtrans-inv202611093170'
-                }];
-            }
+            // Perbarui nilai fee setiap transaksi agar selalu mengikuti persentase komisi aktif Admin
+            collected = collected.map(t => {
+                const gross = parseFloat(t.total_bayar) || 0;
+                return {
+                    ...t,
+                    fee: Math.round(gross * (commPercent / 100))
+                };
+            });
 
             transactions = collected;
             localStorage.setItem('indofx_admin_transactions', JSON.stringify(transactions));
 
-            let grossTotal = 0;
+            let platformProfitTotal = 0;
             let successCount = 0;
             let pendingCount = 0;
             let failedCount = 0;
 
             transactions.forEach(t => {
                 if (t.status === 'Settlement' || t.status === 'Berhasil') {
-                    grossTotal += (parseFloat(t.total_bayar) || 0);
+                    const gross = parseFloat(t.total_bayar) || 0;
+                    platformProfitTotal += Math.round(gross * (commPercent / 100));
                     successCount++;
                 } else if (t.status === 'Pending') {
                     pendingCount++;
@@ -402,11 +404,8 @@ $adminInitials = 'AP';
                 }
             });
 
-            const platformFee = Math.round(grossTotal * 0.1);
-
-            document.getElementById('statGrossOmset').innerText = 'Rp ' + grossTotal.toLocaleString('id-ID');
-            document.getElementById('statPlatformFee').innerText = 'Rp ' + platformFee.toLocaleString('id-ID');
-            document.getElementById('statTrxSuccessCount').innerText = `${successCount} Transaksi Berhasil`;
+            document.getElementById('statPlatformProfit').innerText = 'Rp ' + platformProfitTotal.toLocaleString('id-ID');
+            document.getElementById('statTrxSuccessCount').innerText = `${successCount} Transaksi`;
             document.getElementById('statPendingCount').innerText = `${pendingCount} Transaksi`;
             document.getElementById('statFailedCount').innerText = `${failedCount} Transaksi`;
 
@@ -422,12 +421,18 @@ $adminInitials = 'AP';
                 document.getElementById('sidebarSellerBadge').innerText = pReqs;
             } catch (e) {}
 
+            try {
+                const payouts = JSON.parse(localStorage.getItem('indofx_payout_requests')) || [];
+                const pPayouts = payouts.filter(p => p.status === 'Menunggu').length;
+                document.getElementById('sidebarPayoutBadge').innerText = pPayouts;
+            } catch (e) {}
+
             renderTransactionsTable();
         }
 
-        // 2. RENDER TABEL TRANSAKSI DENGAN PAGINASI 5 DATA PER HALAMAN
         function renderTransactionsTable() {
             const tbody = document.getElementById('trxTableBody');
+            const commPercent = getPlatformCommissionPercent();
             const keyword = document.getElementById('trxSearchInput').value.toLowerCase().trim();
             const statusFilter = document.getElementById('filterStatusMidtrans').value;
             const methodFilter = document.getElementById('filterPaymentMethod').value;
@@ -460,7 +465,7 @@ $adminInitials = 'AP';
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="7" class="text-center py-4 text-muted small">
-                            Tidak ada data transaksi yang cocok dengan kriteria pencarian.
+                            Belum ada data transaksi yang tercatat.
                         </td>
                     </tr>
                 `;
@@ -483,6 +488,9 @@ $adminInitials = 'AP';
                     statusBadge = `<span class="badge-midtrans-expire"><i class="bi bi-x-circle"></i> Expire</span>`;
                 }
 
+                const gross = parseFloat(item.total_bayar) || 0;
+                const feeVal = Math.round(gross * (commPercent / 100));
+
                 return `
                     <tr>
                         <td>
@@ -499,8 +507,8 @@ $adminInitials = 'AP';
                         </td>
                         <td class="fw-bold text-dark cell-nowrap">${item.method}</td>
                         <td class="cell-nowrap">
-                            <div class="fw-bold text-dark">Rp ${(item.total_bayar || 0).toLocaleString('id-ID')}</div>
-                            <div class="text-muted small" style="font-size: 0.72rem;">Fee (10%): Rp ${(item.fee || Math.round(item.total_bayar * 0.1)).toLocaleString('id-ID')}</div>
+                            <div class="fw-bold text-dark">Rp ${gross.toLocaleString('id-ID')}</div>
+                            <div class="text-muted small" style="font-size: 0.72rem;">Fee (${commPercent}%): Rp ${feeVal.toLocaleString('id-ID')}</div>
                         </td>
                         <td>${statusBadge}</td>
                         <td class="text-end pe-4 cell-nowrap">
@@ -519,9 +527,7 @@ $adminInitials = 'AP';
 
         function renderTrxPaginationControls(totalPages) {
             const container = document.getElementById('trxPaginationBtnsContainer');
-            let btnsHtml = '';
-
-            btnsHtml += `
+            let btnsHtml = `
                 <button type="button" class="btn-page-admin" ${currentPage === 1 ? 'disabled' : ''} onclick="goToTrxPage(${currentPage - 1})">
                     <i class="bi bi-chevron-left"></i>
                 </button>
@@ -549,11 +555,12 @@ $adminInitials = 'AP';
             renderTransactionsTable();
         }
 
-        // 3. BUKA MODAL DETAIL LOG TRANSAKSI
         function openTrxDetailModal(orderId) {
             const item = transactions.find(t => t.order_id === orderId);
             if (!item) return;
 
+            const commPercent = getPlatformCommissionPercent();
+            const sellerPercent = Math.max(0, 100 - commPercent);
             currentActiveTrx = item;
 
             document.getElementById('modalOrderIdTitle').innerText = 'Order ID: ' + item.order_id;
@@ -575,10 +582,12 @@ $adminInitials = 'AP';
             }
             document.getElementById('modalStatusBadge').innerHTML = badgeHtml;
 
-            const gross = item.total_bayar || 0;
-            const fee = item.fee || Math.round(gross * 0.1);
-            const nett = gross - fee;
+            const gross = parseFloat(item.total_bayar) || 0;
+            const fee = Math.round(gross * (commPercent / 100));
+            const nett = Math.max(0, gross - fee);
 
+            document.getElementById('modalFeeLabel').innerText = `Potongan Komisi Platform IndoFX (${commPercent}%)`;
+            document.getElementById('modalNettLabel').innerText = `Nett Penghasilan Bersih Penjual (${sellerPercent}%)`;
             document.getElementById('modalGrossVal').innerText = 'Rp ' + gross.toLocaleString('id-ID');
             document.getElementById('modalFeeVal').innerText = 'Rp ' + fee.toLocaleString('id-ID');
             document.getElementById('modalNettVal').innerText = 'Rp ' + nett.toLocaleString('id-ID');
@@ -603,7 +612,6 @@ $adminInitials = 'AP';
             modalTrxInstance.show();
         }
 
-        // 4. TOGGLE RAW JSON
         function toggleJsonViewer() {
             const viewer = document.getElementById('trxJsonViewer');
             const txt = document.getElementById('jsonToggleText');
@@ -616,7 +624,6 @@ $adminInitials = 'AP';
             }
         }
 
-        // 5. CETAK INVOICE SIMULASI
         function printSimulatedInvoice() {
             if (!currentActiveTrx) return;
             const printWindow = window.open('', '', 'width=750,height=600');
@@ -667,12 +674,15 @@ $adminInitials = 'AP';
             printWindow.print();
         }
 
-        // 6. EKSPOR LAPORAN CSV
         function exportTransactionsCSV() {
+            const commPercent = getPlatformCommissionPercent();
             let csvContent = "data:text/csv;charset=utf-8,";
-            csvContent += "Order ID,Waktu,Aset,Penjual,Pembeli,Email Pembeli,Metode,Total Bayar,Fee Platform (10%),Status Midtrans,Ref ID\r\n";
+            csvContent += `Order ID,Waktu,Aset,Penjual,Pembeli,Email Pembeli,Metode,Total Bayar,Keuntungan Platform (${commPercent}%),Hak Bersih Penjual,Status Midtrans,Ref ID\r\n`;
 
             transactions.forEach(t => {
+                const gross = parseFloat(t.total_bayar) || 0;
+                const fee = Math.round(gross * (commPercent / 100));
+                const nett = Math.max(0, gross - fee);
                 const row = [
                     `"${t.order_id}"`,
                     `"${t.time}"`,
@@ -681,8 +691,9 @@ $adminInitials = 'AP';
                     `"${t.buyer}"`,
                     `"${t.buyer_email}"`,
                     `"${t.method}"`,
-                    `"${t.total_bayar}"`,
-                    `"${t.fee || Math.round(t.total_bayar * 0.1)}"`,
+                    `"${gross}"`,
+                    `"${fee}"`,
+                    `"${nett}"`,
                     `"${t.status}"`,
                     `"${t.ref_id}"`
                 ].join(",");
@@ -702,6 +713,12 @@ $adminInitials = 'AP';
             modalTrxInstance = new bootstrap.Modal(document.getElementById('modalTrxDetail'));
             loadTransactionsData();
 
+            window.addEventListener('storage', function(e) {
+                if (e.key === FEE_CONFIG_KEY || (e.key && e.key.startsWith('indofx_'))) {
+                    loadTransactionsData();
+                }
+            });
+
             document.getElementById('trxSearchInput').addEventListener('input', function() {
                 currentPage = 1;
                 renderTransactionsTable();
@@ -715,7 +732,6 @@ $adminInitials = 'AP';
                 renderTransactionsTable();
             });
 
-            // Dropdown Profil Admin
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');
             if (btn && menu) {

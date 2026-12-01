@@ -1376,7 +1376,7 @@ body {
 }
 
 /* ========================================================
-   10. HALAMAN DAFTAR JADI PENJUAL (SELLER REGISTER)
+   10. HALAMAN AUTH: REGISTER USER & DAFTAR JADI PENJUAL
    ======================================================== */
 .navbar-seller-auth {
   background-color: var(--indofx-orange);
@@ -1442,6 +1442,7 @@ body {
   color: #a89f99;
   font-size: 0.83rem;
 }
+
 input[type="file"].form-control-custom {
   padding: 0 !important;
   height: 44px;
@@ -1605,6 +1606,41 @@ input[type="file"].form-control-custom::file-selector-button:hover {
   max-height: 420px;
   overflow-y: auto;
   background-color: #ffffff;
+}
+
+/* Komponen Halaman Register Akun Baru */
+.auth-card-register {
+  max-width: 500px;
+  width: 100%;
+  border-radius: 14px;
+  padding: 36px 34px 30px;
+}
+
+.auth-input-rounded {
+  border-radius: 10px !important;
+  padding: 10px 14px !important;
+  font-size: 0.88rem !important;
+}
+
+.btn-auth-register {
+  background-color: var(--indofx-orange);
+  color: #ffffff !important;
+  font-weight: 700;
+  font-size: 0.94rem;
+  border: none;
+  border-radius: 10px;
+  padding: 11px;
+  box-shadow: 0 4px 12px rgba(237, 107, 29, 0.25);
+  transition: background-color 0.15s ease;
+}
+
+.btn-auth-register:hover {
+  background-color: var(--indofx-orange-hover);
+}
+
+.password-match-feedback {
+  font-size: 0.76rem;
+  margin-top: 6px;
 }
 
 /* ========================================================
@@ -1800,7 +1836,8 @@ input[type="file"].form-control-custom::file-selector-button:hover {
   .seller-register-wrapper {
     padding: 28px 14px;
   }
-  .seller-register-card {
+  .seller-register-card,
+  .auth-card-register {
     padding: 26px 20px;
   }
 }

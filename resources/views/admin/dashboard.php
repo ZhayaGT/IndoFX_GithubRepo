@@ -130,9 +130,9 @@ $adminInitials = 'AP';
 
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
-                        <div class="admin-stat-label">Total Omset Platform</div>
+                        <div class="admin-stat-label">Total Uang Penjualan</div>
                         <div class="admin-stat-val" id="statTotalRevenue">Rp 0</div>
-                        <div class="admin-stat-sub" id="statRevenueSub">Simulasi Midtrans</div>
+                        <div class="admin-stat-sub" id="statRevenueSub">Akumulasi dari Semua Transaksi Platform</div>
                     </div>
                 </div>
             </div>
@@ -265,6 +265,8 @@ $adminInitials = 'AP';
 
     <!-- ENGINE DATA DINAMIS ADMIN INDOFX -->
     <script>
+        const FEE_CONFIG_KEY = 'indofx_platform_fees';
+
         const defaultUsers = [{
                 id: 1,
                 name: 'CyberNet Studio',
@@ -349,9 +351,16 @@ $adminInitials = 'AP';
         let allModerationAssets = [];
         let modalReviewInstance = null;
 
-        // ============================================================
-        // HELPER SELISIH HARI REAL-TIME (SATUAN HARI SAJA)
-        // ============================================================
+        function getPlatformCommissionPercent() {
+            try {
+                const stored = JSON.parse(localStorage.getItem(FEE_CONFIG_KEY));
+                if (stored && stored.commission_percent !== undefined) {
+                    return Math.max(0, Math.min(100, Number(stored.commission_percent)));
+                }
+            } catch (e) {}
+            return 15;
+        }
+
         function parseIndoDateToObj(dateStr, fallbackId) {
             if (dateStr) {
                 const raw = String(dateStr).trim();
@@ -436,12 +445,8 @@ $adminInitials = 'AP';
             const startTarget = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
             const diffDays = Math.floor((startToday - startTarget) / (1000 * 60 * 60 * 24));
 
-            if (diffDays <= 0) {
-                return 'Hari ini';
-            }
-            if (diffDays === 1) {
-                return 'Kemarin';
-            }
+            if (diffDays <= 0) return 'Hari ini';
+            if (diffDays === 1) return 'Kemarin';
             return `${diffDays} hari yang lalu`;
         }
 
@@ -558,18 +563,14 @@ $adminInitials = 'AP';
             }
 
             const publishedInQueue = allModerationAssets.filter(a => a.status === 'Published' || a.status === 'Disetujui');
-
             const publishedAssetIds = new Set();
             publicCatalog.forEach(c => publishedAssetIds.add(String(c.id || c.title)));
             publishedInQueue.forEach(q => publishedAssetIds.add(String(q.id || q.title)));
 
-            const totalPublishedCount = publishedAssetIds.size;
-            document.getElementById('statPublishedAssets').innerText = totalPublishedCount.toLocaleString('id-ID');
+            document.getElementById('statPublishedAssets').innerText = publishedAssetIds.size.toLocaleString('id-ID');
 
-            // TOTAL OMSET PLATFORM DINAMIS (DIKURANGI PENCAIRAN PAYOUT YANG BERHASIL DIBAYARKAN KE PENJUAL)
-            let totalGrossRevenue = 0;
-            let successTrxCount = 0;
-
+            // TOTAL UANG PENJUALAN (DOMPET HAK BERSIH SELURUH PENJUAL SETELAH POTONGAN KOMISI ADMIN, DIKURANGI PAYOUT BERHASIL)
+            const commPercent = getPlatformCommissionPercent();
             let trxList = [];
             try {
                 trxList = JSON.parse(localStorage.getItem('indofx_admin_transactions')) || [];
@@ -593,14 +594,16 @@ $adminInitials = 'AP';
                 }
             });
 
+            let totalSellerNetPool = 0;
             trxList.forEach(t => {
                 if (t.status === 'Settlement' || t.status === 'Berhasil') {
-                    totalGrossRevenue += (parseFloat(t.total_bayar) || 0);
-                    successTrxCount++;
+                    const gross = parseFloat(t.total_bayar) || 0;
+                    const adminFee = Math.round(gross * (commPercent / 100));
+                    totalSellerNetPool += Math.max(0, gross - adminFee);
                 }
             });
 
-            // Hitung total payout yang sudah berhasil dibayarkan & badge antrean payout menunggu
+            // Kurangi total dana yang sudah berhasil dicairkan ke penjual melalui Verifikasi Payout
             let totalPaidOutToSellers = 0;
             let pendingPayoutCount = 0;
             try {
@@ -614,14 +617,14 @@ $adminInitials = 'AP';
                 });
             } catch (e) {}
 
-            const netPlatformRevenue = Math.max(0, totalGrossRevenue - totalPaidOutToSellers);
+            const remainingSellerWalletPool = Math.max(0, totalSellerNetPool - totalPaidOutToSellers);
 
-            if (netPlatformRevenue >= 1000000) {
-                document.getElementById('statTotalRevenue').innerText = `Rp ${(netPlatformRevenue / 1000000).toFixed(2)}jt`;
+            if (remainingSellerWalletPool >= 1000000) {
+                document.getElementById('statTotalRevenue').innerText = `Rp ${(remainingSellerWalletPool / 1000000).toFixed(2)}jt`;
             } else {
-                document.getElementById('statTotalRevenue').innerText = `Rp ${netPlatformRevenue.toLocaleString('id-ID')}`;
+                document.getElementById('statTotalRevenue').innerText = `Rp ${remainingSellerWalletPool.toLocaleString('id-ID')}`;
             }
-            document.getElementById('statRevenueSub').innerText = `${successTrxCount} Transaksi Berhasil`;
+            document.getElementById('statRevenueSub').innerText = 'Akumulasi dari Semua Transaksi Platform';
 
             const sidebarPayoutBadge = document.getElementById('sidebarPayoutBadge');
             if (sidebarPayoutBadge) {
@@ -639,7 +642,6 @@ $adminInitials = 'AP';
             renderModerationTable();
         }
 
-        // 2. RENDER TABEL ANTREAN TERBARU DENGAN HITUNGAN HARI REAL-TIME
         function renderModerationTable() {
             const tbody = document.getElementById('adminModerationTableBody');
             if (allModerationAssets.length === 0) {
@@ -729,7 +731,6 @@ $adminInitials = 'AP';
             }).join('');
         }
 
-        // 3. AKSI BUKA MODAL DETAIL PENINJAUAN
         function openReviewModal(assetId) {
             const item = allModerationAssets.find(a => String(a.id) === String(assetId));
             if (!item) return;
@@ -746,7 +747,6 @@ $adminInitials = 'AP';
             modalReviewInstance.show();
         }
 
-        // 4. AKSI SETUJUI & PUBLIKASIKAN ASET
         function handleModerationApprove() {
             const assetId = document.getElementById('reviewAssetId').value;
             let targetAsset = null;
@@ -807,7 +807,6 @@ $adminInitials = 'AP';
             syncAdminDashboardData();
         }
 
-        // 5. AKSI TOLAK ASET
         function handleModerationReject() {
             const assetId = document.getElementById('reviewAssetId').value;
             const reason = document.getElementById('reviewRejectReason').value.trim();
@@ -850,7 +849,7 @@ $adminInitials = 'AP';
             syncAdminDashboardData();
 
             window.addEventListener('storage', function(e) {
-                if (e.key === 'indofx_payout_requests' || (e.key && e.key.startsWith('indofx_'))) {
+                if (e.key === FEE_CONFIG_KEY || e.key === 'indofx_payout_requests' || (e.key && e.key.startsWith('indofx_'))) {
                     syncAdminDashboardData();
                 }
             });

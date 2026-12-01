@@ -99,8 +99,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
 
             <!-- Header Judul Dinamis -->
             <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-                <h2 class="dash-page-title mb-0">Dashboard Penjual</h2>
-                <span class="fw-bold fs-6 text-dark" id="dashContentStoreName"><?= htmlspecialchars($sellerUsername) ?></span>
+                <h2 class="dash-page-title mb-0">Dashboard <span class="fw-normal" id="dashContentStoreName"><?= htmlspecialchars($sellerUsername) ?></span></h2>
             </div>
 
             <!-- 4 Summary Stat Cards 100% Dinamis Per User -->
@@ -131,9 +130,9 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
 
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="stat-card p-3 h-100">
-                        <span class="stat-card-title d-block mb-2">Total Pendapatan</span>
+                        <span class="stat-card-title d-block mb-2">Total Pendapatan Bersih</span>
                         <div class="stat-card-value mb-1" id="statRevenue">Rp0</div>
-                        <span class="stat-card-sub text-muted">Saldo Aktif Penjual</span>
+                        <span class="stat-card-sub text-muted">Sudah dipotong Komisi</span>
                     </div>
                 </div>
             </div>
@@ -214,6 +213,24 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
         document.addEventListener('DOMContentLoaded', function() {
             const currentSeller = <?= json_encode($sellerUsername, JSON_UNESCAPED_UNICODE) ?>;
             const currentUserId = <?= json_encode($sellerUserId, JSON_UNESCAPED_UNICODE) ?>;
+            const FEE_CONFIG_KEY = 'indofx_platform_fees';
+
+            function getPlatformCommissionPercent() {
+                try {
+                    const stored = JSON.parse(localStorage.getItem(FEE_CONFIG_KEY));
+                    if (stored && stored.commission_percent !== undefined) {
+                        return Math.max(0, Math.min(100, Number(stored.commission_percent)));
+                    }
+                } catch (e) {}
+                return 15;
+            }
+
+            function calculateSellerNetShare(grossPrice) {
+                const gross = Math.max(0, Number(grossPrice) || 0);
+                const commPercent = getPlatformCommissionPercent();
+                const commissionCut = Math.round(gross * (commPercent / 100));
+                return Math.max(0, gross - commissionCut);
+            }
 
             function renderSellerDashboard() {
                 // 1. Profil Toko Penjual (Khusus milik user yang login)
@@ -270,7 +287,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 let combinedAssets = [];
                 const seenKeys = new Set();
 
-                // A. Antrean moderasi admin yang dimiliki akun ini (status terbaru dari admin)
                 try {
                     const adminQueue = JSON.parse(localStorage.getItem('indofx_moderation_queue')) || [];
                     adminQueue.forEach(aq => {
@@ -297,7 +313,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                     });
                 } catch (e) {}
 
-                // B. Penyimpanan lokal khusus toko user ini
                 myStorageKeys.forEach(sKey => {
                     try {
                         const parsed = JSON.parse(localStorage.getItem(sKey)) || [];
@@ -381,7 +396,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                 let sellerSales = [];
                 const seenInvoices = new Set();
 
-                // A. Ambil dari storage penjualan khusus kreator ini
                 const cleanStoreKey = storeName.toLowerCase().replace(/[^a-z0-9]/g, '');
                 const salesStorageKeys = [
                     'indofx_seller_sales_' + currentUserId,
@@ -408,7 +422,6 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                     } catch (e) {}
                 });
 
-                // B. Cross-check transaksi pembeli yang membeli aset milik kreator ini
                 const myTitles = new Set(combinedAssets.map(a => a.title.trim().toLowerCase()));
                 const myIds = new Set(combinedAssets.map(a => String(a.id)));
 
@@ -439,38 +452,31 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
                     });
                 }
 
-                let grossRevenue = 0;
-                sellerSales.forEach(s => grossRevenue += (parseFloat(s.price) || 0));
-
-                // 4. KURANGI DENGAN PENARIKAN SALDO MILIK PENJUAL INI (Menunggu & Berhasil)
-                let deductedByWithdrawals = 0;
-                try {
-                    const payoutRequests = JSON.parse(localStorage.getItem('indofx_payout_requests')) || [];
-                    payoutRequests.forEach(req => {
-                        if (belongsToCurrentSeller(req) && (req.status === 'Menunggu' || req.status === 'Berhasil')) {
-                            deductedByWithdrawals += (Number(req.nominal) || 0);
-                        }
-                    });
-                } catch (e) {}
-
-                const netActiveRevenue = Math.max(0, grossRevenue - deductedByWithdrawals);
+                // 4. HITUNG TOTAL PENDAPATAN BERSIH ALL-TIME (SUDAH DIPOTONG KOMISI, TIDAK BERKURANG SAAT PENARIKAN)
+                let allTimeNetRevenue = 0;
+                sellerSales.forEach(s => {
+                    allTimeNetRevenue += calculateSellerNetShare(parseFloat(s.price) || 0);
+                });
 
                 document.getElementById('statSold').innerText = sellerSales.length + 'x';
                 document.getElementById('statDownloads').innerText = sellerSales.length;
-                document.getElementById('statRevenue').innerText = 'Rp' + netActiveRevenue.toLocaleString('id-ID');
+                document.getElementById('statRevenue').innerText = 'Rp' + allTimeNetRevenue.toLocaleString('id-ID');
 
                 const transTbody = document.getElementById('tableTransactionsBody');
                 if (sellerSales.length > 0) {
-                    transTbody.innerHTML = sellerSales.slice(0, 5).map(item => `
-                        <tr>
-                            <td class="fw-semibold">
-                                <a href="/dashboard/transactions" class="action-link">${item.invoice_no}</a>
-                            </td>
-                            <td class="fw-bold text-dark item-asset-title">${item.asset_title}</td>
-                            <td class="text-muted small">${item.date}</td>
-                            <td class="text-end pe-4 fw-bold text-success">Rp${(parseFloat(item.price) || 0).toLocaleString('id-ID')}</td>
-                        </tr>
-                    `).join('');
+                    transTbody.innerHTML = sellerSales.slice(0, 5).map(item => {
+                        const netShare = calculateSellerNetShare(parseFloat(item.price) || 0);
+                        return `
+                            <tr>
+                                <td class="fw-semibold">
+                                    <a href="/dashboard/transactions" class="action-link">${item.invoice_no}</a>
+                                </td>
+                                <td class="fw-bold text-dark item-asset-title">${item.asset_title}</td>
+                                <td class="text-muted small">${item.date}</td>
+                                <td class="text-end pe-4 fw-bold text-success">Rp${netShare.toLocaleString('id-ID')}</td>
+                            </tr>
+                        `;
+                    }).join('');
                 } else {
                     transTbody.innerHTML = `
                         <tr>
@@ -483,7 +489,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
             }
 
             window.addEventListener('storage', function(e) {
-                if (e.key === 'indofx_payout_requests' || (e.key && e.key.startsWith('indofx_'))) {
+                if (e.key === FEE_CONFIG_KEY || (e.key && e.key.startsWith('indofx_'))) {
                     renderSellerDashboard();
                 }
             });

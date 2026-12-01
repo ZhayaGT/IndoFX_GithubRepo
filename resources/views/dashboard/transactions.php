@@ -4,9 +4,9 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$isLoggedIn = isset($_SESSION['user_id']);
-$userKey    = (string) ($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
-$userName   = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'Pengguna');
+$isLoggedIn     = isset($_SESSION['user_id']);
+$userKey        = (string) ($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
+$userName       = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'Pengguna');
 $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
 ?>
 <!DOCTYPE html>
@@ -29,76 +29,6 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
     <!-- Stylesheets -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/dashboard.css">
-
-    <style>
-        .seller-pagination-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 12px 20px;
-            background-color: #faf6f3;
-            border-top: 1px solid #e5d9d0;
-            font-size: 0.82rem;
-            color: #7a685d;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .seller-pagination-btns {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .btn-page-seller {
-            min-width: 32px;
-            height: 32px;
-            padding: 0 10px;
-            border-radius: 6px;
-            border: 1px solid #d8c8bd;
-            background-color: #ffffff;
-            color: #3c2a21;
-            font-size: 0.82rem;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .btn-page-seller:hover:not(:disabled):not(.active) {
-            background-color: #f5ebe4;
-            border-color: #bfa89a;
-        }
-
-        .btn-page-seller.active {
-            background-color: #ed6b1d;
-            border-color: #ed6b1d;
-            color: #ffffff;
-        }
-
-        .btn-page-seller:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
-
-        .btn-print-single {
-            background: transparent;
-            border: 1px solid transparent;
-            border-radius: 6px;
-            padding: 4px 8px;
-            color: #1a1a1a;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .btn-print-single:hover {
-            background-color: #fdf3ec;
-            border-color: #f3c6a8;
-            color: #ed6b1d;
-        }
-    </style>
 </head>
 
 <body class="dashboard-body">
@@ -106,8 +36,6 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
     <!-- 1. Header Navbar Oranye Dashboard -->
     <nav class="navbar navbar-orange sticky-top">
         <div class="container-fluid px-4 d-flex justify-content-between align-items-center">
-
-            <!-- Logo IndoFX Kiri -->
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
@@ -120,19 +48,17 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                 <span class="brand-text">IndoFX</span>
             </a>
 
-            <!-- Profil Kreator Kanan Dinamis -->
             <a href="/dashboard" class="d-flex align-items-center gap-2 text-white text-decoration-none" title="Dashboard Utama">
                 <span class="avatar-circle" id="navDashAvatar"><?= htmlspecialchars($sellerInitials) ?></span>
                 <span class="fw-bold fs-7 tracking-wide text-uppercase" id="navDashStoreName"><?= htmlspecialchars($userName) ?></span>
             </a>
-
         </div>
     </nav>
 
     <!-- 2. Kontainer Utama -->
     <div class="dashboard-layout-container">
 
-        <!-- SIDEBAR KIRI (PUTIH) -->
+        <!-- SIDEBAR KIRI -->
         <aside class="dashboard-sidebar">
             <ul class="nav flex-column sidebar-nav-list">
                 <li class="nav-item">
@@ -174,35 +100,29 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
             <!-- Header Judul -->
             <div class="mb-4">
                 <h2 class="dash-page-title mb-1">Riwayat Transaksi Penjualan</h2>
-                <p class="text-muted small m-0">Daftar seluruh transaksi pembelian aset Anda oleh pembeli lokal.</p>
+                <p class="text-muted small m-0">Daftar Seluruh transaksi pembelian aset Anda oleh pembeli lokal.</p>
             </div>
 
-            <!-- 3 Stat Cards Dinamis dengan Garis Aksen Kiri -->
+            <!-- 3 Stat Cards Dinamis Sesuai Desain Figma -->
             <div class="row g-3 mb-4">
-                <!-- Card 1: Total Pendapatan (Aksen Hijau) -->
                 <div class="col-12 col-md-4">
-                    <div class="stat-card stat-card-stripe stripe-green p-3 h-100">
-                        <span class="stat-card-title d-block mb-1">Total Pendapatan</span>
-                        <div class="stat-card-value text-stat-green mb-1" id="statTotalIncome">Rp0</div>
-                        <span class="stat-card-sub text-muted">Sudah termasuk potongan fee platform</span>
+                    <div class="stat-card stat-card-stripe stripe-green trx-stat-card-figma h-100">
+                        <span class="stat-card-title d-block">Total Aset</span>
+                        <div class="stat-card-value text-stat-green mb-0" id="statTotalAssets">0</div>
                     </div>
                 </div>
 
-                <!-- Card 2: Aset Terjual (Aksen Biru) -->
                 <div class="col-12 col-md-4">
-                    <div class="stat-card stat-card-stripe stripe-blue p-3 h-100">
-                        <span class="stat-card-title d-block mb-1">Aset Terjual</span>
-                        <div class="stat-card-value text-stat-blue mb-1" id="statTotalOrders">0 Transaksi</div>
-                        <span class="stat-card-sub text-muted">Status: Midtrans Settlement</span>
+                    <div class="stat-card stat-card-stripe stripe-blue trx-stat-card-figma h-100">
+                        <span class="stat-card-title d-block">Aset Terjual</span>
+                        <div class="stat-card-value text-stat-blue mb-0" id="statTotalSold">0x</div>
                     </div>
                 </div>
 
-                <!-- Card 3: Rata-rata Pendapatan (Aksen Kuning) -->
                 <div class="col-12 col-md-4">
-                    <div class="stat-card stat-card-stripe stripe-yellow p-3 h-100">
-                        <span class="stat-card-title d-block mb-1">Rata-rata Pendapatan</span>
-                        <div class="stat-card-value text-stat-yellow mb-1" id="statAvgIncome">Rp0</div>
-                        <span class="stat-card-sub text-muted">Per Aset Berbayar</span>
+                    <div class="stat-card stat-card-stripe stripe-yellow trx-stat-card-figma h-100">
+                        <span class="stat-card-title d-block">Total Unduhan</span>
+                        <div class="stat-card-value text-stat-yellow mb-0" id="statTotalDownloads">0x</div>
                     </div>
                 </div>
             </div>
@@ -235,24 +155,22 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                 </div>
             </div>
 
-            <!-- Tabel Riwayat Transaksi Berpaginasi (6 Baris per Halaman) -->
+            <!-- Tabel Riwayat Transaksi Berpaginasi -->
             <div class="table-card-wrapper">
                 <div class="table-responsive">
                     <table class="table table-custom align-middle mb-0">
                         <thead>
                             <tr>
-                                <th scope="col" style="width: 18%;">No.Invoice</th>
+                                <th scope="col" class="text-nowrap" style="width: 18%;">No.Invoice</th>
                                 <th scope="col" style="width: 27%;">Aset Terjual</th>
-                                <th scope="col" style="width: 18%;">Metode Pembayaran</th>
-                                <th scope="col" style="width: 18%;">Tanggal Transaksi</th>
-                                <th scope="col" style="width: 9%;">Status</th>
-                                <th scope="col">Total Pendapatan</th>
-                                <th scope="col" class="text-center" style="width: 6%;">Cetak</th>
+                                <th scope="col" class="text-nowrap" style="width: 18%;">Metode Pembayaran</th>
+                                <th scope="col" class="text-nowrap" style="width: 18%;">Tanggal</th>
+                                <th scope="col" class="text-nowrap" style="width: 9%;">Status</th>
+                                <th scope="col" class="text-nowrap">Total Pendapatan</th>
+                                <th scope="col" class="text-center text-nowrap" style="width: 6%;">Cetak</th>
                             </tr>
                         </thead>
-                        <tbody id="transactionsTableBody">
-                            <!-- Diisi dinamis dari LocalStorage -->
-                        </tbody>
+                        <tbody id="transactionsTableBody"></tbody>
                     </table>
                 </div>
 
@@ -266,7 +184,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
         </main>
     </div>
 
-    <!-- 3. Footer Minimal -->
+    <!-- 3. Footer -->
     <footer class="footer-main" id="tentang">
         <div class="container-figma">
             <div class="footer-center-content">
@@ -274,9 +192,9 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span class="mx-3">08123456xxxx</span>
                     <span>helpdesk@indofx.com</span>
                 </div>
             </div>
@@ -295,8 +213,8 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
         const defaultUserName = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
         let storeName = defaultUserName || 'Arga Studio';
         let allTransactions = [];
+        let sellerAssetsList = [];
 
-        // Konfigurasi Paginasi: 6 transaksi per halaman
         const itemsPerPage = 6;
         let currentPage = 1;
 
@@ -309,7 +227,6 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                 .replace(/'/g, '&#39;');
         }
 
-        // Konversi tanggal transaksi ("24 Nov 2026, 12:33" atau "2026-11-24") ke format YYYY-MM-DD untuk filter tanggal
         function normalizeDateToIso(item) {
             if (item.date_raw && /^\d{4}-\d{2}-\d{2}/.test(String(item.date_raw))) {
                 return String(item.date_raw).slice(0, 10);
@@ -348,8 +265,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
             };
             const m = raw.match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})/);
             if (m && monthMap[m[2]]) {
-                const dd = m[1].padStart(2, '0');
-                return `${m[3]}-${monthMap[m[2]]}-${dd}`;
+                return `${m[3]}-${monthMap[m[2]]}-${m[1].padStart(2, '0')}`;
             }
             return '';
         }
@@ -370,7 +286,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
             words.slice(0, 2).forEach(w => inits += w.charAt(0).toUpperCase());
             document.getElementById('navDashAvatar').innerText = inits || 'AS';
 
-            loadTransactions();
+            loadSellerAssetsAndTransactions();
 
             document.getElementById('filterKeyword').addEventListener('input', function() {
                 currentPage = 1;
@@ -388,45 +304,158 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                 currentPage = 1;
                 renderTransactions();
             });
+
+            window.addEventListener('storage', function(e) {
+                if (e.key && e.key.startsWith('indofx_')) {
+                    loadSellerAssetsAndTransactions();
+                }
+            });
         });
 
-        function loadTransactions() {
-            const cleanKey = storeName.toLowerCase().replace(/[^a-z0-9]/g, '');
-            const cleanUserName = defaultUserName.toLowerCase().replace(/[^a-z0-9]/g, '');
-            const rawSales = localStorage.getItem('indofx_seller_sales_' + userKey) ||
-                localStorage.getItem('indofx_seller_sales_' + cleanKey) ||
-                localStorage.getItem('indofx_seller_sales_' + storeName) ||
-                localStorage.getItem('indofx_seller_sales_' + cleanUserName) ||
-                localStorage.getItem('indofx_seller_sales_' + defaultUserName);
+        function loadSellerAssetsAndTransactions() {
+            const ownerIdentifiers = new Set(
+                [userKey, defaultUserName, storeName]
+                .map(v => String(v || '').trim().toLowerCase())
+                .filter(Boolean)
+            );
+            const myAssetStorageKeys = new Set([
+                'indofx_seller_assets_' + userKey,
+                'indofx_seller_assets_' + defaultUserName,
+                'indofx_seller_assets_' + storeName
+            ]);
 
-            if (rawSales) {
-                try {
-                    allTransactions = JSON.parse(rawSales) || [];
-                } catch (e) {
-                    allTransactions = [];
+            function belongsToCurrentSeller(record) {
+                if (!record) return false;
+                if (record.seller_user_id && userKey && String(record.seller_user_id) === String(userKey)) {
+                    return true;
                 }
-            } else {
-                allTransactions = [];
+                const sKey = String(record.seller_storage_key || record.seller_key || '').trim();
+                if (sKey && myAssetStorageKeys.has(sKey)) return true;
+
+                const ownerFields = [record.studio, record.creator, record.seller]
+                    .map(v => String(v || '').trim().toLowerCase())
+                    .filter(Boolean);
+                return ownerFields.some(f => ownerIdentifiers.has(f));
             }
 
-            updateSummaryCards(allTransactions);
+            const combinedAssets = [];
+            const seenAssetKeys = new Set();
+
+            try {
+                const adminQueue = JSON.parse(localStorage.getItem('indofx_moderation_queue')) || [];
+                adminQueue.forEach(aq => {
+                    if (!belongsToCurrentSeller(aq)) return;
+                    const uniq = String(aq.id || aq.title || '').trim().toLowerCase();
+                    if (!uniq || seenAssetKeys.has(uniq)) return;
+                    seenAssetKeys.add(uniq);
+                    combinedAssets.push({
+                        id: aq.id,
+                        title: aq.title,
+                        downloads: aq.downloads || aq.sales || '0'
+                    });
+                });
+            } catch (e) {}
+
+            myAssetStorageKeys.forEach(sKey => {
+                try {
+                    const parsed = JSON.parse(localStorage.getItem(sKey)) || [];
+                    if (!Array.isArray(parsed)) return;
+                    parsed.forEach(item => {
+                        const uniq = String(item.id || item.title || '').trim().toLowerCase();
+                        if (!uniq || seenAssetKeys.has(uniq)) return;
+                        seenAssetKeys.add(uniq);
+                        combinedAssets.push({
+                            id: item.id,
+                            title: item.title,
+                            downloads: item.downloads || item.sales || '0'
+                        });
+                    });
+                } catch (e) {}
+            });
+
+            sellerAssetsList = combinedAssets;
+
+            const cleanKey = storeName.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const cleanUserName = defaultUserName.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const salesKeys = [
+                'indofx_seller_sales_' + userKey,
+                'indofx_seller_sales_' + cleanKey,
+                'indofx_seller_sales_' + storeName,
+                'indofx_seller_sales_' + cleanUserName,
+                'indofx_seller_sales_' + defaultUserName
+            ];
+
+            let mergedSales = [];
+            const seenInvoices = new Set();
+
+            salesKeys.forEach(k => {
+                try {
+                    const list = JSON.parse(localStorage.getItem(k)) || [];
+                    if (Array.isArray(list)) {
+                        list.forEach(s => {
+                            const invKey = (s.invoice_no || '') + '_' + (s.asset_title || '');
+                            if (invKey !== '_' && !seenInvoices.has(invKey)) {
+                                seenInvoices.add(invKey);
+                                mergedSales.push(s);
+                            }
+                        });
+                    }
+                } catch (e) {}
+            });
+
+            const myTitles = new Set(sellerAssetsList.map(a => String(a.title || '').trim().toLowerCase()));
+            const myIds = new Set(sellerAssetsList.map(a => String(a.id || '')));
+
+            if (myTitles.size > 0 || myIds.size > 0) {
+                Object.keys(localStorage).forEach(key => {
+                    if (key.startsWith('indofx_transactions_')) {
+                        try {
+                            const txList = JSON.parse(localStorage.getItem(key)) || [];
+                            txList.forEach(tx => {
+                                if (Array.isArray(tx.items)) {
+                                    tx.items.forEach(it => {
+                                        const matchAsset = myTitles.has(String(it.title || '').trim().toLowerCase()) || myIds.has(String(it.id || ''));
+                                        const invKey = (tx.invoice_no || '') + '_' + (it.title || '');
+                                        if (matchAsset && !seenInvoices.has(invKey)) {
+                                            seenInvoices.add(invKey);
+                                            mergedSales.push({
+                                                invoice_no: tx.invoice_no,
+                                                asset_id: it.id,
+                                                asset_title: it.title,
+                                                price: parseFloat(it.price) || 0,
+                                                payment_method: tx.payment_method || 'QRIS',
+                                                date: tx.short_date || tx.date || 'Hari ini',
+                                                buyer_name: tx.buyer_name || 'Pembeli IndoFX'
+                                            });
+                                        }
+                                    });
+                                }
+                            });
+                        } catch (e) {}
+                    }
+                });
+            }
+
+            allTransactions = mergedSales;
+            updateSummaryCards();
             renderTransactions();
         }
 
-        function updateSummaryCards(data) {
-            const totalOrders = data.length;
-            let totalIncome = 0;
+        function updateSummaryCards() {
+            const totalAssets = sellerAssetsList.length;
+            const totalSold = allTransactions.length;
 
-            data.forEach(item => {
-                const price = parseFloat(item.price) || 0;
-                totalIncome += price;
+            let assetDownloadSum = 0;
+            sellerAssetsList.forEach(a => {
+                const count = parseInt(String(a.downloads || '0').replace(/[^0-9]/g, ''), 10) || 0;
+                assetDownloadSum += count;
             });
 
-            const avgIncome = totalOrders > 0 ? Math.round(totalIncome / totalOrders) : 0;
+            const totalDownloads = Math.max(totalSold, assetDownloadSum);
 
-            document.getElementById('statTotalIncome').innerText = 'Rp ' + totalIncome.toLocaleString('id-ID');
-            document.getElementById('statTotalOrders').innerText = totalOrders + ' Transaksi';
-            document.getElementById('statAvgIncome').innerText = 'Rp ' + avgIncome.toLocaleString('id-ID');
+            document.getElementById('statTotalAssets').innerText = totalAssets.toLocaleString('id-ID');
+            document.getElementById('statTotalSold').innerText = totalSold + 'x';
+            document.getElementById('statTotalDownloads').innerText = totalDownloads + 'x';
         }
 
         function renderTransactions() {
@@ -436,7 +465,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
             const paginationBtns = document.getElementById('sellerTrxPaginationBtns');
 
             const keyword = document.getElementById('filterKeyword').value.toLowerCase().trim();
-            const selectedDate = document.getElementById('filterDate').value; // YYYY-MM-DD
+            const selectedDate = document.getElementById('filterDate').value;
             const paymentFilter = document.getElementById('filterPayment').value;
 
             const filtered = allTransactions.filter(item => {
@@ -548,7 +577,6 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
             renderTransactions();
         }
 
-        // CETAK BUKTI KHUSUS 1 TRANSAKSI SAJA (BERSIH & TERSTRUKTUR)
         function printSingleTransaction(invoiceNo, fallbackIndex) {
             const trx = allTransactions.find(t => String(t.invoice_no) === String(invoiceNo)) ||
                 allTransactions[fallbackIndex];
@@ -632,12 +660,8 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                             margin-bottom: 22px;
                             font-size: 13px;
                         }
-                        .info-col p {
-                            margin: 4px 0;
-                        }
-                        .info-label {
-                            color: #7a685d;
-                        }
+                        .info-col p { margin: 4px 0; }
+                        .info-label { color: #7a685d; }
                         table {
                             width: 100%;
                             border-collapse: collapse;
@@ -656,9 +680,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                             padding: 12px;
                             border: 1px solid #e5d9d0;
                         }
-                        .text-right {
-                            text-align: right;
-                        }
+                        .text-right { text-align: right; }
                         .summary-table {
                             width: 300px;
                             margin-left: auto;

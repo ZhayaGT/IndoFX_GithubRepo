@@ -50,7 +50,6 @@ if ($initials === '') {
             z-index: 1030;
         }
 
-        /* Badge Angka Keranjang Dinamis ala Shopee */
         .cart-icon-wrapper {
             position: relative;
             display: inline-flex;
@@ -239,7 +238,6 @@ if ($initials === '') {
             background-color: #0b72b9;
         }
 
-        /* CARD METODE PEMBAYARAN KHUSUS QRIS */
         .qris-payment-card {
             background-color: #ffffff;
             border: 1.5px solid #2B2129;
@@ -304,9 +302,11 @@ if ($initials === '') {
         .detail-line {
             display: flex;
             justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
             font-size: 0.85rem;
             color: #4A3B32;
-            margin-bottom: 8px;
+            margin-bottom: 10px;
         }
 
         .detail-line-total {
@@ -346,7 +346,7 @@ if ($initials === '') {
             font-weight: 800;
             font-size: 1rem;
             border: none;
-            border-radius: 6px;
+            border-radius: 8px;
             padding: 12px;
             width: 100%;
             text-align: center;
@@ -368,7 +368,6 @@ if ($initials === '') {
             margin-bottom: 0;
         }
 
-        /* FOOTER PUTIH SOLID PENUH */
         .footer-white-solid {
             background-color: #ffffff !important;
             border-top: 1px solid #ebdcd1;
@@ -443,7 +442,7 @@ if ($initials === '') {
         </defs>
     </svg>
 
-    <!-- Header Navbar Oranye dengan Badge Keranjang Dinamis -->
+    <!-- Header Navbar Oranye -->
     <nav class="navbar navbar-checkout sticky-top">
         <div class="container-figma d-flex justify-content-between align-items-center w-100">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
@@ -528,23 +527,13 @@ if ($initials === '') {
                     </div>
                 </div>
 
-                <!-- Kolom Kanan: Rincian Pembayaran Dinamis (Biaya Layanan & PPn Admin) -->
+                <!-- Kolom Kanan: Rincian Pembayaran Murni Harga Aset -->
                 <div class="col-12 col-lg-4">
                     <div class="detail-payment-card">
                         <div class="detail-payment-title">Detail Pembayaran</div>
 
-                        <div class="detail-line">
-                            <span>Subtotal Aset</span>
-                            <span class="fw-bold text-dark" id="calcSubtotal">Rp0</span>
-                        </div>
-                        <div class="detail-line">
-                            <span>Biaya Layanan</span>
-                            <span class="fw-bold text-dark" id="calcAdmin">Rp2.500</span>
-                        </div>
-                        <div class="detail-line">
-                            <span id="calcTaxLabel">PPn 12%</span>
-                            <span class="fw-bold text-dark" id="calcTaxAmount">Rp0</span>
-                        </div>
+                        <!-- Daftar Rincian Aset & Harga Dinamis -->
+                        <div id="detailItemsList"></div>
 
                         <div class="detail-line-total">
                             <span>Total Bayar</span>
@@ -631,39 +620,15 @@ if ($initials === '') {
         let activeItems = [];
         let catalogLookupMap = new Map();
 
-        // Ambil Konfigurasi Biaya Layanan & PPn Dinamis dari Pengaturan Admin
-        function getPlatformFeeConfig() {
+        // Ambil Persentase Komisi Platform Dinamis dari Pengaturan Admin (Default 15%)
+        function getPlatformCommissionPercent() {
             try {
                 const stored = JSON.parse(localStorage.getItem(FEE_CONFIG_KEY));
-                if (stored && typeof stored === 'object') {
-                    return {
-                        serviceFee: Math.max(0, Number(stored.service_fee) || 2500),
-                        taxPercent: stored.tax_percent !== undefined ? Math.max(0, Number(stored.tax_percent)) : 12,
-                        commissionPercent: stored.commission_percent !== undefined ? Math.max(0, Number(stored.commission_percent)) : 10
-                    };
+                if (stored && stored.commission_percent !== undefined) {
+                    return Math.max(0, Math.min(100, Number(stored.commission_percent)));
                 }
             } catch (e) {}
-            return {
-                serviceFee: 2500,
-                taxPercent: 12,
-                commissionPercent: 10
-            };
-        }
-
-        function calculateDynamicPaymentBreakdown(subtotal) {
-            const cfg = getPlatformFeeConfig();
-            const safeSubtotal = Math.max(0, Number(subtotal) || 0);
-            const appliedAdminFee = safeSubtotal > 0 ? cfg.serviceFee : 0;
-            const appliedTaxAmount = safeSubtotal > 0 ? Math.round(safeSubtotal * (cfg.taxPercent / 100)) : 0;
-            const grandTotal = safeSubtotal + appliedAdminFee + appliedTaxAmount;
-
-            return {
-                subtotal: safeSubtotal,
-                serviceFee: appliedAdminFee,
-                taxPercent: cfg.taxPercent,
-                taxAmount: appliedTaxAmount,
-                total: grandTotal
-            };
+            return 15;
         }
 
         function escapeHtml(text) {
@@ -675,7 +640,6 @@ if ($initials === '') {
                 .replace(/'/g, '&#39;');
         }
 
-        // Perbarui badge angka keranjang di navbar atas sesuai isi keranjang user aktif
         function updateHeaderCartBadge() {
             const badge = document.getElementById('headerCartBadge');
             if (!badge) return;
@@ -699,7 +663,6 @@ if ($initials === '') {
             }
         }
 
-        // Indeks semua gambar & metadata aset dari katalog publik, moderasi, storage penjual & assets.json
         function initCatalogLookup(done) {
             catalogLookupMap.clear();
 
@@ -875,13 +838,14 @@ if ($initials === '') {
 
         function renderOrderSummary() {
             const container = document.getElementById('orderSummaryContainer');
-            let subtotal = 0;
+            const detailItemsList = document.getElementById('detailItemsList');
+            let totalBayar = 0;
 
             const enrichedItems = activeItems.map(enrichOrderItem);
 
             container.innerHTML = enrichedItems.map(item => {
                 const price = parseFloat(item.price) || 0;
-                subtotal += price;
+                totalBayar += price;
 
                 const hasRealImage = item.image && typeof item.image === 'string' &&
                     (item.image.includes('/') || item.image.startsWith('data:'));
@@ -919,13 +883,18 @@ if ($initials === '') {
                 `;
             }).join('');
 
-            const breakdown = calculateDynamicPaymentBreakdown(subtotal);
+            // Render Detail Pembayaran Kanan Sesuai Desain Figma (Daftar Aset & Harga Murni)
+            detailItemsList.innerHTML = enrichedItems.map(item => {
+                const price = parseFloat(item.price) || 0;
+                return `
+                    <div class="detail-line">
+                        <span class="text-truncate" style="max-width: 65%;">${escapeHtml(item.title)}</span>
+                        <span class="fw-bold text-dark text-nowrap">Rp${price.toLocaleString('id-ID')}</span>
+                    </div>
+                `;
+            }).join('');
 
-            document.getElementById('calcSubtotal').innerText = 'Rp' + breakdown.subtotal.toLocaleString('id-ID');
-            document.getElementById('calcAdmin').innerText = 'Rp' + breakdown.serviceFee.toLocaleString('id-ID');
-            document.getElementById('calcTaxLabel').innerText = `PPn ${breakdown.taxPercent}%`;
-            document.getElementById('calcTaxAmount').innerText = 'Rp' + breakdown.taxAmount.toLocaleString('id-ID');
-            document.getElementById('calcTotal').innerText = 'Rp' + breakdown.total.toLocaleString('id-ID');
+            document.getElementById('calcTotal').innerText = 'Rp' + totalBayar.toLocaleString('id-ID');
         }
 
         function handlePaymentSubmit() {
@@ -934,9 +903,10 @@ if ($initials === '') {
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memproses QRIS...';
 
             const finalizedItems = activeItems.map(enrichOrderItem);
+            const commPercent = getPlatformCommissionPercent();
 
             setTimeout(() => {
-                // 1. Simpan ke Library Pengguna (hindari duplikasi Base64 raksasa agar tidak melebihi kuota 5MB)
+                // 1. Simpan ke Library Pengguna
                 try {
                     const libKey = 'indofx_library_' + userKey;
                     let currentLibrary = [];
@@ -976,8 +946,9 @@ if ($initials === '') {
                 const invoiceNo = `INV-${yyyy}${mm}${dd}-${randNum}`;
 
                 const paymentMethodLabel = 'QRIS';
-                const subtotal = finalizedItems.reduce((acc, curr) => acc + (parseFloat(curr.price) || 0), 0);
-                const breakdown = calculateDynamicPaymentBreakdown(subtotal);
+                const totalAssetPrice = finalizedItems.reduce((acc, curr) => acc + (parseFloat(curr.price) || 0), 0);
+                const totalPlatformFee = Math.round(totalAssetPrice * (commPercent / 100));
+                const totalSellerNet = Math.max(0, totalAssetPrice - totalPlatformFee);
 
                 const monthsIndoShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
                 const monthsIndo = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -1002,16 +973,25 @@ if ($initials === '') {
                         buyer_email: '<?= htmlspecialchars($userEmail, ENT_QUOTES, 'UTF-8') ?>',
                         payment_method: paymentMethodLabel,
                         status: 'Berhasil',
-                        items: finalizedItems.map(i => ({
-                            id: i.id,
-                            title: i.title,
-                            price: parseFloat(i.price) || 0
-                        })),
-                        subtotal: breakdown.subtotal,
-                        fee: breakdown.serviceFee,
-                        tax_percent: breakdown.taxPercent,
-                        tax: breakdown.taxAmount,
-                        total: breakdown.total
+                        items: finalizedItems.map(i => {
+                            const itemGross = parseFloat(i.price) || 0;
+                            const itemFee = Math.round(itemGross * (commPercent / 100));
+                            return {
+                                id: i.id,
+                                title: i.title,
+                                creator: i.creator,
+                                price: itemGross,
+                                commission_percent: commPercent,
+                                platform_fee: itemFee,
+                                seller_net: Math.max(0, itemGross - itemFee)
+                            };
+                        }),
+                        subtotal: totalAssetPrice,
+                        fee: 0,
+                        commission_percent: commPercent,
+                        platform_fee: totalPlatformFee,
+                        seller_net: totalSellerNet,
+                        total: totalAssetPrice
                     };
 
                     transactions.unshift(newTransaction);
@@ -1020,14 +1000,20 @@ if ($initials === '') {
                     console.warn('Peringatan penyimpanan transaksi:', e);
                 }
 
-                // 3. Catat Penjualan ke Dashboard Kreator
+                // 3. Catat Penjualan ke Dashboard Kreator (Mencatat Harga Gross, Potongan Komisi, & Pendapatan Bersih Penjual)
                 finalizedItems.forEach(item => {
                     const priceVal = parseFloat(item.price) || 0;
+                    const itemCommissionCut = Math.round(priceVal * (commPercent / 100));
+                    const itemNetIncome = Math.max(0, priceVal - itemCommissionCut);
+
                     const saleRecord = {
                         invoice_no: invoiceNo,
                         asset_id: item.id,
                         asset_title: item.title,
                         price: priceVal,
+                        commission_percent: commPercent,
+                        platform_fee: itemCommissionCut,
+                        net_income: itemNetIncome,
                         payment_method: paymentMethodLabel,
                         date: shortDateStr,
                         date_raw: rawDateStr,
@@ -1107,9 +1093,6 @@ if ($initials === '') {
             window.addEventListener('storage', function(e) {
                 if (e.key === cartStorageKey) {
                     updateHeaderCartBadge();
-                }
-                if (e.key === FEE_CONFIG_KEY) {
-                    renderOrderSummary();
                 }
             });
 
