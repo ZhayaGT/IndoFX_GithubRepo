@@ -56,12 +56,19 @@ class User extends Model {
         ]);
     }
 
-    // Mencari user berdasarkan token yang ada di cookie
-    public function findByRememberToken($token) {
-        $sql = "SELECT * FROM users WHERE remember_token = :token LIMIT 1";
+    // Mencari user berdasarkan hash token Remember Me
+    public function findByRememberToken($tokenHash) {
+        $sql = "SELECT u.*, p.name, p.bio, s.store_name
+                FROM users u
+                LEFT JOIN user_profiles p ON u.id = p.user_id
+                LEFT JOIN seller_profiles s ON u.id = s.user_id
+                WHERE u.remember_token = :token
+                  AND (u.is_active IS NULL OR u.is_active = TRUE)
+                LIMIT 1";
         $stmt = $this->db->prepare($sql);
-        $stmt->execute([':token' => $token]);
-        return $stmt->fetch(PDO::FETCH_ASSOC); 
+        $stmt->bindValue(':token', $tokenHash, PDO::PARAM_STR);
+        $stmt->execute();
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
     // Mengambil user berdasarkan ID Internal (Untuk Session/Dashboard)
@@ -87,6 +94,7 @@ class User extends Model {
                 LEFT JOIN user_profiles p ON u.id = p.user_id
                 LEFT JOIN seller_profiles s ON u.id = s.user_id
                 WHERE u.public_id = CAST(:public_id AS uuid)
+                  AND (u.is_active IS NULL OR u.is_active = TRUE)
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':public_id', $publicId, PDO::PARAM_STR);
@@ -125,65 +133,36 @@ class User extends Model {
     }
 
     // Menyimpan Pengajuan Daftar Jadi Penjual (Mendukung User Baru & User yang Sudah Login)
-    public function createSellerApplication($data, $existingUserId = null) {
-        try {
-            $this->db->beginTransaction();
+    public function createSellerApplication(int $userId, array $data) {
+        $sqlSeller = "INSERT INTO seller_profiles (
+                          user_id, store_name, address, reason, portfolio_url,
+                          sample_asset_path, sample_asset_desc, status, created_at, updated_at
+                      ) VALUES (
+                          :user_id, :store_name, :address, :reason, :portfolio_url,
+                          :sample_asset_path, :sample_asset_desc, 'pending', NOW(), NOW()
+                      )
+                      ON CONFLICT (user_id) DO UPDATE SET
+                          store_name        = EXCLUDED.store_name,
+                          address           = EXCLUDED.address,
+                          reason            = EXCLUDED.reason,
+                          portfolio_url     = EXCLUDED.portfolio_url,
+                          sample_asset_path = EXCLUDED.sample_asset_path,
+                          sample_asset_desc = EXCLUDED.sample_asset_desc,
+                          status            = 'pending review',
+                          reject_reason     = NULL,
+                          updated_at        = NOW()";
 
-            $userId = $existingUserId;
+        $stmtSeller = $this->db->prepare($sqlSeller);
+        $stmtSeller->execute([
+            ':user_id'           => $userId,
+            ':store_name'        => $data['store_name'],
+            ':address'           => $data['address'],
+            ':reason'            => $data['reason'],
+            ':portfolio_url'     => $data['portfolio_url'],
+            ':sample_asset_path' => $data['sample_asset_path'],
+            ':sample_asset_desc' => $data['sample_asset_desc']
+        ]);
 
-            // Jika belum login, buat akun baru di tabel users & user_profiles
-            if (!$userId) {
-                $sqlUser = "INSERT INTO users (email, password, role) 
-                            VALUES (:email, :password, 'buyer') 
-                            RETURNING id";
-                $stmtUser = $this->db->prepare($sqlUser);
-                $stmtUser->execute([
-                    ':email'    => $data['email'],
-                    ':password' => $data['password_hash']
-                ]);
-                $userId = $stmtUser->fetchColumn();
-
-                $sqlProfile = "INSERT INTO user_profiles (user_id, name) VALUES (:user_id, :name)";
-                $this->db->prepare($sqlProfile)->execute([
-                    ':user_id' => $userId,
-                    ':name'    => $data['store_name']
-                ]);
-            }
-
-            // Simpan atau perbarui pengajuan di tabel seller_profiles
-            $sqlSeller = "INSERT INTO seller_profiles (
-                              user_id, store_name, address, reason, portfolio_url,
-                              sample_asset_path, sample_asset_desc, status, created_at, updated_at
-                          ) VALUES (
-                              :user_id, :store_name, :address, :reason, :portfolio_url,
-                              :sample_asset_path, :sample_asset_desc, 'pending', NOW(), NOW()
-                          )
-                          ON CONFLICT (user_id) DO UPDATE SET
-                              store_name        = EXCLUDED.store_name,
-                              address           = EXCLUDED.address,
-                              reason            = EXCLUDED.reason,
-                              portfolio_url    = EXCLUDED.portfolio_url,
-                              sample_asset_path = EXCLUDED.sample_asset_path,
-                              sample_asset_desc = EXCLUDED.sample_asset_desc,
-                              status            = 'pending',
-                              updated_at        = NOW()";
-
-            $stmtSeller = $this->db->prepare($sqlSeller);
-            $stmtSeller->execute([
-                ':user_id'           => $userId,
-                ':store_name'        => $data['store_name'],
-                ':address'           => $data['address'],
-                ':reason'            => $data['reason'],
-                ':portfolio_url'    => $data['portfolio_url'],
-                ':sample_asset_path' => $data['sample_asset_path'],
-                ':sample_asset_desc' => $data['sample_asset_desc']
-            ]);
-
-            $this->db->commit();
-            return $this->getUserById($userId);
-        } catch (\Exception $e) {
-            $this->db->rollBack();
-            throw $e;
-        }
+        return $this->getUserById($userId);
     }
 }

@@ -177,15 +177,15 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                 <!-- 1. Perbaikan URL Gambar & htmlspecialchars -->
                                 <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
                                     <?php 
-                                    $thumbnailFile = $asset['thumbnail'] ?? ''; 
+                                        $thumbnailFile = $asset['thumbnail'] ?? ''; 
                                     
-                                    if (empty($thumbnailFile)) {
-                                        $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                    } elseif (strpos($thumbnailFile, 'http') === 0) {
-                                        $imageUrl = $thumbnailFile; 
-                                    } else {
-                                        $imageUrl = $storageBasePath . $thumbnailFile;
-                                    }
+                                        if (empty($thumbnailFile)) {
+                                            $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
+                                        } elseif (strpos($thumbnailFile, 'http') === 0 || strpos($thumbnailFile, '/') === 0) {
+                                            $imageUrl = $thumbnailFile;
+                                        } else {
+                                            $imageUrl = $storageBasePath . $thumbnailFile;
+                                        }
                                     ?>
                                     <img src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($asset['title'] ?? 'Aset IndoFX') ?>" style="width: 100%; height: 175px; object-fit: cover;">
                                 </a>
@@ -228,7 +228,6 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                         <span class="asset-price">
                                             <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
                                         </span>
-                                        <i class="bi bi-download asset-dl-icon"></i>
                                     </div>
                                 </div>
                             </div>
@@ -306,7 +305,6 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                         <span class="asset-price">
                                             <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
                                         </span>
-                                        <i class="bi bi-download asset-dl-icon"></i>
                                     </div>
                                 </div>
                             </div>

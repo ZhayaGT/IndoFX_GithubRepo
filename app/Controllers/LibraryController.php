@@ -4,6 +4,7 @@ namespace IndoFX\Controllers;
 
 use IndoFX\Core\Controller;
 use IndoFX\Models\Library;
+use IndoFX\Services\SupabaseStorage;
 
 class LibraryController extends Controller {
 
@@ -168,16 +169,36 @@ class LibraryController extends Controller {
         }
 
         $latestFile = $files[0];
+        $filePath   = (string) $latestFile['file_path'];
+
         $libModel->recordDownload($asset['entitlement_id'], $assetId, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
 
-        // Arahkan ke URL file di Supabase Storage (sesuaikan nama bucket file aset Anda)
-        $supabaseUrl = rtrim($_ENV['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '', '/');
-        $filePath = $latestFile['file_path'];
-        $downloadUrl = (strpos($filePath, 'http') === 0)
-            ? $filePath
-            : $supabaseUrl . '/storage/v1/object/public/asset-files/' . ltrim($filePath, '/');
+        // Kompatibilitas jika masih ada URL penuh atau path lokal lama
+        if (str_starts_with($filePath, 'http') || str_starts_with($filePath, '/uploads/')) {
+            header('Location: ' . $filePath);
+            exit;
+        }
 
-        header('Location: ' . $downloadUrl);
+        // Pastikan path mengarah ke folder Files/ di dalam bucket game-assets
+        $filePath = ltrim($filePath, '/');
+        if (!str_starts_with($filePath, 'Files/')) {
+            $filePath = 'Files/' . $filePath;
+        }
+
+        try {
+            $storage   = new SupabaseStorage();
+            $signedUrl = $storage->createSignedUrl('game-assets', $filePath, 120);
+        } catch (\Exception $e) {
+            error_log('Library Download Error: ' . $e->getMessage());
+            $signedUrl = null;
+        }
+
+        if (!$signedUrl) {
+            http_response_code(500);
+            die('Gagal membuat tautan unduhan aset.');
+        }
+
+        header('Location: ' . $signedUrl);
         exit;
     }
 }

@@ -13,28 +13,33 @@ $viewedIsSeller = ($userData['role'] ?? 'buyer') === 'seller';
 $isOwnProfile = $isOwnProfile ?? false;
 
 // 3. Penentuan Nama & Bio: Hindari bentrok dengan navbar-auth (Gunakan awalan $viewed)
-$viewedName = '';
-if ($viewedIsSeller && !empty($userData['store_name'])) {
-    $viewedName = $userData['store_name'];
-} else {
-    $viewedName = $userData['name'] ?? 'Pengguna';
-}
-$viewedName = htmlspecialchars($viewedName, ENT_QUOTES, 'UTF-8');
+$rawViewedName = ($viewedIsSeller && !empty($userData['store_name']))
+    ? (string) $userData['store_name']
+    : (string) ($userData['name'] ?? 'Pengguna');
 $viewedBio = htmlspecialchars($userData['bio'] ?? 'Belum ada bio atau deskripsi.', ENT_QUOTES, 'UTF-8');
 
 // 4. Menyiapkan Inisial Avatar
 $viewedInitials = '';
-$nameParts = preg_split('/\s+/', trim($viewedName)) ?: [];
+$nameParts = preg_split('/\s+/', trim($rawViewedName)) ?: [];
 foreach (array_slice($nameParts, 0, 2) as $p) {
     $viewedInitials .= mb_strtoupper(mb_substr($p, 0, 1));
 }
-if ($viewedInitials === '') $viewedInitials = 'U';
+$viewedInitials = htmlspecialchars($viewedInitials !== '' ? $viewedInitials : 'U', ENT_QUOTES, 'UTF-8');
+$viewedName     = htmlspecialchars($rawViewedName, ENT_QUOTES, 'UTF-8');
 
-// 5. Data Katalog / Library dari Database
+// 5. Helper aman untuk tautan sosial (blokir protokol javascript:)
+$safeExternalUrl = function (?string $url): string {
+    $url = trim((string) $url);
+    if ($url === '') return '';
+    if (!preg_match('#^https?://#i', $url)) return '';
+    return htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
+};
+
+// 6. Data Katalog / Library dari Database
 $assetsData = $assetsList ?? []; 
 $totalAssets = count($assetsData);
 
-// 6. Tema Visual
+// 7. Tema Visual
 $bannerColor = $viewedIsSeller ? '#35211B' : 'linear-gradient(135deg, #7a1919 0%, #a32424 100%)';
 $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
 ?>
@@ -357,18 +362,18 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
                         <!-- Tautan Sosial Khusus Penjual (Disembunyikan jika pembeli biasa) -->
                         <?php if ($viewedIsSeller): ?>
                             <div class="seller-social-links">
-                                <?php if (!empty($userData['portfolio_url'])): ?>
-                                    <a href="<?= htmlspecialchars($userData['portfolio_url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" class="seller-social-link">
+                                <?php if (($safePortfolio = $safeExternalUrl($userData['portfolio_url'] ?? '')) !== ''): ?>
+                                    <a href="<?= $safePortfolio ?>" target="_blank" rel="noopener noreferrer" class="seller-social-link">
                                         <i class="bi bi-palette"></i> <span>ArtStation</span>
                                     </a>
                                 <?php endif; ?>
-                                <?php if (!empty($userData['website_url'])): ?>
-                                    <a href="<?= htmlspecialchars($userData['website_url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" class="seller-social-link">
+                                <?php if (($safeWebsite = $safeExternalUrl($userData['website_url'] ?? '')) !== ''): ?>
+                                    <a href="<?= $safeWebsite ?>" target="_blank" rel="noopener noreferrer" class="seller-social-link">
                                         <i class="bi bi-github"></i> <span>Github</span>
                                     </a>
                                 <?php endif; ?>
-                                <?php if (!empty($userData['contact_email'] ?? $userData['email'])): ?>
-                                    <a href="mailto:<?= htmlspecialchars($userData['contact_email'] ?? $userData['email'], ENT_QUOTES, 'UTF-8') ?>" class="seller-social-link">
+                                <?php if (!empty($userData['email'])): ?>
+                                    <a href="mailto:<?= htmlspecialchars($userData['email'], ENT_QUOTES, 'UTF-8') ?>" class="seller-social-link">
                                         <i class="bi bi-envelope"></i> <span>Kontak E-Mail</span>
                                     </a>
                                 <?php endif; ?>
@@ -429,8 +434,8 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
                                                 
                                                 if (empty($thumbnailFile)) {
                                                     $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                                } elseif (strpos($thumbnailFile, 'http') === 0) {
-                                                    $imageUrl = $thumbnailFile; 
+                                                } elseif (strpos($thumbnailFile, 'http') === 0 || strpos($thumbnailFile, '/') === 0) {
+                                                    $imageUrl = $thumbnailFile;
                                                 } else {
                                                     // Menggabungkan Base Path dengan nama file (misal: 01.jpg)
                                                     $imageUrl = $storageBasePath . $thumbnailFile;
@@ -462,6 +467,14 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
                                                     <?php endforeach; ?>
                                                 </div>
                                             </div>
+
+                                            <?php if ($viewedIsSeller): ?>
+                                                <div class="pt-2">
+                                                    <span class="card-asset-price">
+                                                        <?= (!isset($asset['price']) || (int) $asset['price'] === 0) ? 'Gratis' : 'Rp' . number_format((float) $asset['price'], 0, ',', '.') ?>
+                                                    </span>
+                                                </div>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </div>

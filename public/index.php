@@ -1,11 +1,6 @@
 <?php
 
 declare(strict_types=1);
-
-ini_set('display_errors', '1');
-ini_set('display_startup_errors', '1');
-error_reporting(E_ALL);
-
 // Front controller IndoFX.
 // Semua permintaan masuk melalui berkas ini.
 
@@ -38,6 +33,7 @@ if ($config['debug'] ?? true) {
     error_reporting(E_ALL);
 } else {
     ini_set('display_errors', '0');
+    ini_set('display_startup_errors', '1');
     error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT);
 }
 
@@ -53,22 +49,32 @@ if (class_exists('IndoFX\\Core\\Session')) {
 }
 
 // Jika sesi kosong tapi browser memiliki cookie remember_token
-if (!isset($_SESSION['user_id']) && isset($_COOKIE['remember_token'])) {
+if (!isset($_SESSION['user_id']) && !empty($_COOKIE['remember_token']) && is_string($_COOKIE['remember_token'])) {
     $userModel = new \IndoFX\Models\User();
-    $user = $userModel->findByRememberToken($_COOKIE['remember_token']);
-    
+    $tokenHash = hash('sha256', $_COOKIE['remember_token']);
+    $user = $userModel->findByRememberToken($tokenHash);
+
     if ($user) {
-        // Regenerasi ID Sesi untuk mencegah pembajakan (Session Fixation)
+        // Regenerasi ID Sesi untuk mencegah Session Fixation
         session_regenerate_id(true);
 
-        // Otomatis buatkan sesi baru berdasarkan data di Supabase
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['role']    = $user['role'];
-        $_SESSION['name']    = $user['name'];
-        $_SESSION['bio']     = $user['bio'] ?? 'Hanya game developer pemula :v';
+        // Samakan seluruh key session dengan AuthController::processLogin()
+        $_SESSION['user_id']    = $user['id'];
+        $_SESSION['public_id']  = $user['public_id'];
+        $_SESSION['role']       = $user['role'];
+        $_SESSION['name']       = $user['name'] ?? 'Pengguna';
+        $_SESSION['email']      = $user['email'];
+        $_SESSION['store_name'] = $user['store_name'] ?? ($user['name'] ?? 'Pengguna');
+        $_SESSION['bio']        = $user['bio'] ?? 'Halo saya adalah pengguna baru';
     } else {
-        // Jika token palsu/kadaluarsa, hapus cookie-nya
-        setcookie('remember_token', '', time() - 3600, '/');
+        // Jika token palsu/kadaluarsa/akun nonaktif, hapus cookie dengan opsi yang sama
+        setcookie('remember_token', '', [
+            'expires'  => time() - 3600,
+            'path'     => '/',
+            'secure'   => !empty($_SERVER['HTTPS']),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
     }
 }
 

@@ -1,8 +1,9 @@
 <?php
-$isLoggedIn = isset($_SESSION['user_id']);
-$userKey    = $isLoggedIn ? (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user') : '';
-$userName   = $isLoggedIn ? (string)($_SESSION['name'] ?? $_SESSION['user_name'] ?? '') : '';
-$userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
+$userName        = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? '');
+$userEmail       = (string) ($_SESSION['email'] ?? '');
+$existingRequest = $existingRequest ?? null;
+$reqStatus       = strtolower((string) ($existingRequest['status'] ?? ''));
+$isPending       = ($reqStatus === 'pending review');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -50,92 +51,104 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
             <h2 class="seller-register-title">Daftar Jadi Penjual</h2>
             <p class="seller-register-sub">Upload hasil karyamu agar dikenal semua orang.</p>
 
-            <!-- Info Status Pengajuan Jika Sudah Pernah Mengajukan -->
-            <div id="existingRequestNotice"></div>
+            <!-- Flash Message dari Controller -->
+            <?php if (!empty($_SESSION['success_msg'])): ?>
+                <div class="alert alert-success py-2 small mb-3">
+                    <i class="bi bi-check-circle-fill me-1"></i>
+                    <?= htmlspecialchars($_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['success_msg']); ?>
+            <?php endif; ?>
 
-        <form id="formRegisterSeller">
-            <!-- 1. Nama Lengkap -->
-            <div class="mb-3">
-                <label class="form-label-custom">Nama Lengkap</label>
-                <input type="text" id="regName" class="form-control form-control-custom"
-                    value="<?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>"
-                    placeholder="Arga Studio" required>
-            </div>
+            <?php if (!empty($_SESSION['error_msg'])): ?>
+                <div class="alert alert-danger py-2 small mb-3">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    <?= htmlspecialchars($_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['error_msg']); ?>
+            <?php endif; ?>
 
-            <!-- 2. Alamat Email -->
-            <div class="mb-3">
-                <label class="form-label-custom">Alamat Email</label>
-                <input type="email" name="email" id="regEmail" class="form-control form-control-custom"
-                    value="<?= htmlspecialchars($userEmail, ENT_QUOTES, 'UTF-8') ?>"
-                    placeholder="argastudio@mail.com" required <?= $isLoggedIn && !empty($userEmail) ? 'readonly style="background-color: #faf5f0;"' : '' ?>>
-            </div>
-
-            <!-- 3. Alamat Domisili -->
-            <div class="mb-3">
-                <label class="form-label-custom">Alamat Domisili</label>
-                <textarea name="address" id="regAddress" class="form-control form-control-custom" rows="3"
-                    placeholder="Masukkan alamat domisili lengkap..." required></textarea>
-            </div>
-
-            <!-- 4. Alasan -->
-            <div class="mb-3">
-                <label class="form-label-custom">Alasan</label>
-                <textarea name="reason" id="regReason" class="form-control form-control-custom" rows="2"
-                    placeholder="Alasan kamu menjadi penjual..." required></textarea>
-            </div>
-
-            <!-- 5. Contoh Aset -->
-            <div class="mb-3">
-                <label class="form-label-custom">Contoh Aset</label>
-                <input type="file" name="sample_asset" id="regAssetFile" class="form-control form-control-custom" accept=".unitypackage,.zip,.rar,.fbx" required>
-            </div>
-
-            <!-- 6. Deskripsi Aset -->
-            <div class="mb-3">
-                <label class="form-label-custom">Deskripsi Aset</label>
-                <textarea name="sample_asset_desc" id="regAssetDesc" class="form-control form-control-custom" rows="3"
-                    placeholder="Deskripsi singkat contoh aset..." required></textarea>
-            </div>
-
-            <!-- 7. URL Portofolio (Opsional) -->
-            <div class="mb-3">
-                <label class="form-label-custom">URL Portofolio (Opsional)</label>
-                <input type="url" name="portofolio_url" id="regPortfolio" class="form-control form-control-custom"
-                    placeholder="https://www.argastudio.com">
-            </div>
-
-            <!-- 8. Password (hanya wajib jika belum login) -->
-            <?php if (!$isLoggedIn): ?>
-                <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label-custom">Buat Kata Sandi</label>
-                        <input type="password" name="password" id="regPassword" class="form-control form-control-custom" required>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label-custom">Ulangi Kata Sandi</label>
-                        <input type="password" name="password_confirm" id="regPasswordConfirm" class="form-control form-control-custom" required>
-                    </div>
+            <!-- Status Pengajuan dari Database (seller_profiles) -->
+            <?php if ($isPending): ?>
+                <div class="pending-status-banner mb-3">
+                    <div class="fw-bold mb-1"><i class="bi bi-hourglass-split me-1"></i> Pengajuan Anda Sedang Ditinjau Admin</div>
+                    <div>Data pendaftaran untuk <strong><?= htmlspecialchars($existingRequest['store_name'] ?? $userName, ENT_QUOTES, 'UTF-8') ?></strong> sudah masuk ke antrean verifikasi. Anda akan mendapatkan akses ke Dashboard Penjual setelah disetujui oleh Administrator.</div>
+                </div>
+            <?php elseif ($reqStatus === 'rejected'): ?>
+                <div class="rejected-status-banner mb-3">
+                    <div class="fw-bold mb-1"><i class="bi bi-x-circle-fill me-1"></i> Pengajuan Sebelumnya Ditolak</div>
+                    <div class="mb-1"><strong>Catatan Admin:</strong> <?= htmlspecialchars($existingRequest['reject_reason'] ?? 'Silakan perbaiki data portofolio Anda.', ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="small">Anda dapat mengisi ulang formulir di bawah ini untuk mengajukan kembali.</div>
                 </div>
             <?php endif; ?>
 
-                <!-- 7. Checkbox Syarat & Ketentuan -->
+            <form id="formRegisterSeller" action="/seller/register" method="POST" enctype="multipart/form-data">
+                <!-- 1. Nama Toko / Lengkap -->
+                <div class="mb-3">
+                    <label class="form-label-custom" for="regName">Nama Toko / Kreator</label>
+                    <input type="text" name="store_name" id="regName" class="form-control form-control-custom"
+                        value="<?= htmlspecialchars($existingRequest['store_name'] ?? $userName, ENT_QUOTES, 'UTF-8') ?>"
+                        placeholder="Arga Studio" required <?= $isPending ? 'disabled' : '' ?>>
+                </div>
+
+                <!-- 2. Alamat Email (mengikuti akun login) -->
+                <div class="mb-3">
+                    <label class="form-label-custom" for="regEmail">Alamat Email</label>
+                    <input type="email" id="regEmail" class="form-control form-control-custom"
+                        value="<?= htmlspecialchars($userEmail, ENT_QUOTES, 'UTF-8') ?>"
+                        readonly style="background-color: #faf5f0;">
+                </div>
+
+                <!-- 3. Alamat Domisili -->
+                <div class="mb-3">
+                    <label class="form-label-custom" for="regAddress">Alamat Domisili</label>
+                    <textarea name="address" id="regAddress" class="form-control form-control-custom" rows="3"
+                        placeholder="Masukkan alamat domisili lengkap..." required <?= $isPending ? 'disabled' : '' ?>></textarea>
+                </div>
+
+                <!-- 4. Alasan -->
+                <div class="mb-3">
+                    <label class="form-label-custom" for="regReason">Alasan</label>
+                    <textarea name="reason" id="regReason" class="form-control form-control-custom" rows="2"
+                        placeholder="Alasan kamu menjadi penjual..." required <?= $isPending ? 'disabled' : '' ?>></textarea>
+                </div>
+
+                <!-- 5. Contoh Aset -->
+                <div class="mb-3">
+                    <label class="form-label-custom" for="regAssetFile">Contoh Aset</label>
+                    <input type="file" name="sample_asset" id="regAssetFile" class="form-control form-control-custom"
+                        accept=".unitypackage,.zip,.rar,.fbx" required <?= $isPending ? 'disabled' : '' ?>>
+                </div>
+
+                <!-- 6. Deskripsi Aset -->
+                <div class="mb-3">
+                    <label class="form-label-custom" for="regAssetDesc">Deskripsi Aset</label>
+                    <textarea name="sample_asset_desc" id="regAssetDesc" class="form-control form-control-custom" rows="3"
+                        placeholder="Deskripsi singkat contoh aset..." required <?= $isPending ? 'disabled' : '' ?>></textarea>
+                </div>
+
+                <!-- 7. URL Portofolio (Opsional) -->
+                <div class="mb-3">
+                    <label class="form-label-custom" for="regPortfolio">URL Portofolio (Opsional)</label>
+                    <input type="url" name="portfolio_url" id="regPortfolio" class="form-control form-control-custom"
+                        placeholder="https://www.argastudio.com" <?= $isPending ? 'disabled' : '' ?>>
+                </div>
+
+                <!-- 8. Checkbox Syarat & Ketentuan -->
                 <div class="mb-3 form-check-terms">
-                    <input class="form-check-input" type="checkbox" name="agree_terms" id="checkTerms" value="1" required>
+                    <input class="form-check-input" type="checkbox" name="agree_terms" id="checkTerms" value="1" required <?= $isPending ? 'disabled' : '' ?>>
                     <label class="form-check-label" for="checkTerms">
                         Saya telah menyetujui <span class="link-terms" onclick="openTermsModal()">Syarat dan Ketentuan</span>
                     </label>
                 </div>
 
-                <!-- 8. Tombol Daftar Oranye -->
-                <button type="submit" id="btnRegisterSellerSubmit" class="btn-register-submit mb-2">Daftar</button>
-
-            <?php if (!$isLoggedIn): ?>
-                <div>
-                    <small class="text-muted">Sudah punya akun? <a href="/login" class="text-primary text-decoration-none fw-bold">Login</a></small>
-                </div>
-            <?php endif; ?>
-        </form>
-    </div>
+                <!-- 9. Tombol Daftar Oranye -->
+                <button type="submit" id="btnRegisterSellerSubmit" class="btn-register-submit mb-2" <?= $isPending ? 'disabled' : '' ?>>
+                    <?= $isPending ? 'Menunggu Verifikasi Admin' : 'Daftar' ?>
+                </button>
+            </form>
+        </div>
+    </main>
 
     <!-- MODAL POPUP: SYARAT DAN KETENTUAN -->
     <div class="modal fade" id="modalTerms" tabindex="-1" aria-hidden="true">
@@ -184,26 +197,7 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
-        const currentUserKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
-        const currentUserName = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
-        const currentUserEmail = <?= json_encode($userEmail, JSON_UNESCAPED_UNICODE) ?>;
         let modalTermsInstance = null;
-
-        function resolveAccountEmail() {
-            if (currentUserEmail && currentUserEmail.trim() !== '') {
-                return currentUserEmail.trim();
-            }
-            try {
-                const adminUsers = JSON.parse(localStorage.getItem('indofx_admin_users')) || [];
-                const matched = adminUsers.find(u =>
-                    (currentUserKey && String(u.id) === String(currentUserKey)) ||
-                    (currentUserName && u.name && u.name.toLowerCase() === currentUserName.toLowerCase())
-                );
-                if (matched && matched.email) return matched.email;
-            } catch (e) {}
-            const slug = (currentUserName || 'kreator').toLowerCase().replace(/[^a-z0-9]/g, '') || 'kreator';
-            return `${slug}@gmail.com`;
-        }
 
         function openTermsModal() {
             if (!modalTermsInstance) {
@@ -211,62 +205,6 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
             }
             modalTermsInstance.show();
         }
-
-        function checkExistingSellerRequest() {
-            const noticeEl = document.getElementById('existingRequestNotice');
-            const submitBtn = document.getElementById('btnRegisterSellerSubmit');
-            if (!noticeEl) return;
-
-            const resolvedEmail = resolveAccountEmail();
-            let requests = [];
-            try {
-                requests = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
-            } catch (e) {}
-
-            const existing = requests.find(r =>
-                (currentUserKey && String(r.user_key) === String(currentUserKey)) ||
-                (resolvedEmail && r.email && r.email.toLowerCase() === resolvedEmail.toLowerCase())
-            );
-
-            if (!existing) return;
-
-            if (existing.status === 'Menunggu') {
-                noticeEl.innerHTML = `
-                    <div class="pending-status-banner">
-                        <div class="fw-bold mb-1"><i class="bi bi-hourglass-split me-1"></i> Pengajuan Anda Sedang Ditinjau Admin</div>
-                        <div>Data pendaftaran untuk <strong>${existing.name || existing.full_name}</strong> sudah masuk ke antrean verifikasi. Anda akan mendapatkan akses ke Dashboard Penjual setelah disetujui oleh Administrator.</div>
-                    </div>
-                `;
-                if (submitBtn) {
-                    submitBtn.disabled = true;
-                    submitBtn.innerText = 'Menunggu Verifikasi Admin';
-                }
-            } else if (existing.status === 'Ditolak') {
-                noticeEl.innerHTML = `
-                    <div class="rejected-status-banner">
-                        <div class="fw-bold mb-1"><i class="bi bi-x-circle-fill me-1"></i> Pengajuan Sebelumnya Ditolak</div>
-                        <div class="mb-1"><strong>Catatan Admin:</strong> ${existing.reject_reason || 'Silakan perbaiki data portofolio Anda.'}</div>
-                        <div class="small">Anda dapat mengisi ulang formulir di bawah ini untuk mengajukan kembali.</div>
-                    </div>
-                `;
-            } else if (existing.status === 'Diterima' || existing.status === 'Aktif') {
-                window.location.href = '/dashboard';
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', function() {
-            modalTermsInstance = new bootstrap.Modal(document.getElementById('modalTerms'));
-            checkExistingSellerRequest();
-
-            document.getElementById('formRegisterSeller').addEventListener('submit', function(e) {
-                const pass = document.getElementById('regPassword');
-                const passConfirm = document.getElementById('regPasswordConfirm');
-                if (pass && passConfirm && pass.value !== passConfirm.value) {
-                    e.preventDefault();
-                    alert('Konfirmasi Kata Sandi tidak cocok!');
-                }
-            });
-        });
     </script>
 </body>
 

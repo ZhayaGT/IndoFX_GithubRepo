@@ -20,14 +20,14 @@ class CatalogController extends Controller {
     
         // Tangkap parameter URL
         $filters = [
-            'q'             => $_GET['q'] ?? '',
-            'category'      => $_GET['category'] ?? [],
-            'min_price'     => $_GET['min_price'] ?? '',
-            'max_price'     => $_GET['max_price'] ?? '',
+            'q'             => is_string($_GET['q'] ?? '') ? trim($_GET['q']) : '',
+            'category'      => is_array($_GET['category'] ?? null) ? $_GET['category'] : [],
+            'min_price'     => is_numeric($_GET['min_price'] ?? null) ? (int) $_GET['min_price'] : '',
+            'max_price'     => is_numeric($_GET['max_price'] ?? null) ? (int) $_GET['max_price'] : '',
             'is_free'       => $isFree,
-            'pipeline'      => $_GET['pipeline'] ?? [],
-            'unity_version' => $_GET['unity_version'] ?? '',
-            'sort'          => $_GET['sort'] ?? 'terbaru',
+            'pipeline'      => is_array($_GET['pipeline'] ?? null) ? $_GET['pipeline'] : [],
+            'unity_version' => is_string($_GET['unity_version'] ?? '') ? $_GET['unity_version'] : '',
+            'sort'          => is_string($_GET['sort'] ?? '') ? $_GET['sort'] : 'terbaru',
             'limit'         => $limit,
             'offset'        => ($page - 1) * $limit
         ];
@@ -39,7 +39,7 @@ class CatalogController extends Controller {
         $this->view('catalog/explore', [
             'title'       => 'Jelajahi Katalog IndoFX',
             'assets'      => $filteredAssets,
-            'totalAssets' => count($filteredAssets),
+            'totalAssets' => $totalAssetsCount,
             'filters'     => $filters,
             'page'        => $page,
             'totalPages'  => $totalPages

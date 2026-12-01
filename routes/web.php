@@ -24,9 +24,7 @@ $router->add('POST', '/register', 'AuthController', 'processRegister');
 $router->add('GET', '/logout', 'AuthController', 'logout');
 
 // Registrasi Penjual
-$router->get('/seller/register', function () {
-    require BASE_PATH . '/resources/views/auth/seller_register.php';
-});
+$router->add('GET', '/seller/register', 'AuthController', 'sellerRegister');
 $router->add('POST', '/seller/register', 'AuthController', 'processSellerRegister');
 
 // ==========================================
@@ -198,3 +196,5 @@ $router->add('GET', '/admin/service-fees', function () use ($checkAdminAccess) {
     $checkAdminAccess();
     require __DIR__ . '/../resources/views/admin/service_fees.php';
 });
+
+$router->add('GET', '/admin/seller-sample/download', 'AdminController', 'downloadSellerSample');

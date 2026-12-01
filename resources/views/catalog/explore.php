@@ -235,18 +235,25 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
 
                         <div class="d-flex align-items-center gap-2">
                             <span class="small" style="color: #2b2623; font-weight: 500;">Urutkan:</span>
-                            <!-- Form Pengurutan terpisah agar onChange bisa langsung eksekusi GET request ke Controller -->
                             <form id="sortForm" action="/catalog/explore" method="GET">
-                                <!-- Sertakan parameter filter sebelumnya agar tidak mereset filter saat kita urutkan data -->
-                                <?php foreach($_GET as $key => $val): if($key !== 'sort'): ?>
-                                    <?php if(is_array($val)): ?>
-                                        <?php foreach($val as $v): ?>
-                                            <input type="hidden" name="<?= $key ?>[]" value="<?= htmlspecialchars($v) ?>">
-                                        <?php endforeach; ?>
-                                    <?php else: ?>
-                                        <input type="hidden" name="<?= $key ?>" value="<?= htmlspecialchars($val) ?>">
-                                    <?php endif; ?>
-                                <?php endif; endforeach; ?>
+                                <?php
+                                    $allowedSingle = ['q', 'min_price', 'max_price', 'price_filter_radio', 'is_free', 'unity_version'];
+                                    foreach ($allowedSingle as $field) {
+                                        if (isset($_GET[$field]) && is_string($_GET[$field]) && $_GET[$field] !== '') {
+                                            echo '<input type="hidden" name="' . $field . '" value="' . htmlspecialchars($_GET[$field], ENT_QUOTES, 'UTF-8') . '">';
+                                        }
+                                    }
+                                    $allowedArray = ['category', 'pipeline'];
+                                    foreach ($allowedArray as $field) {
+                                        if (!empty($_GET[$field]) && is_array($_GET[$field])) {
+                                            foreach ($_GET[$field] as $v) {
+                                                if (is_string($v)) {
+                                                    echo '<input type="hidden" name="' . $field . '[]" value="' . htmlspecialchars($v, ENT_QUOTES, 'UTF-8') . '">';
+                                                }
+                                            }
+                                        }
+                                    }
+                                ?>
 
                                 <select name="sort" class="form-select form-select-sm sort-select-figma sort-select" onchange="document.getElementById('sortForm').submit()">
                                     <option value="terbaru" <?= (!isset($filters['sort']) || $filters['sort'] === 'terbaru') ? 'selected' : '' ?>>Terbaru</option>
@@ -267,15 +274,15 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                     <!-- Thumbnail -->
                                     <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
                                         <?php 
-                                        $thumbnailFile = $asset['thumbnail'] ?? ''; 
+                                            $thumbnailFile = $asset['thumbnail'] ?? ''; 
                                         
-                                        if (empty($thumbnailFile)) {
-                                            $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                        } elseif (strpos($thumbnailFile, 'http') === 0) {
-                                            $imageUrl = $thumbnailFile; 
-                                        } else {
-                                            $imageUrl = $storageBasePath . $thumbnailFile;
-                                        }
+                                            if (empty($thumbnailFile)) {
+                                                $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
+                                            } elseif (strpos($thumbnailFile, 'http') === 0 || strpos($thumbnailFile, '/') === 0) {
+                                                $imageUrl = $thumbnailFile;
+                                            } else {
+                                                $imageUrl = $storageBasePath . $thumbnailFile;
+                                            }
                                         ?>
                                         <img src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($asset['title'] ?? 'Aset IndoFX') ?>" style="width: 100%; height: 175px; object-fit: cover;">
                                     </a>
@@ -310,13 +317,12 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                                 }
                                                 ?>
                                             </div>
-                                        </div>
                                         
-                                        <div class="d-flex justify-content-between align-items-center pt-1">
-                                            <span class="asset-price">
-                                                <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
-                                            </span>
-                                            <i class="bi bi-download asset-dl-icon"></i>
+                                            <div class="d-flex justify-content-between align-items-center pt-1">
+                                                <span class="asset-price">
+                                                    <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -324,11 +330,10 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                         <?php endforeach; ?>
                     </div>
                     
-                    </div> 
                     <?php 
                         // Default nilai (Nantinya variabel ini dikirim dari CatalogController)
                         $currentPage = $page ?? (isset($_GET['page']) ? (int)$_GET['page'] : 1);
-                        $totalPages = $totalPages ?? 3; // Contoh statis: pastikan Controller mengirimkan $totalPages
+                        $totalPages = $totalPages ?? 1; 
                     ?>
                     <?php if ($totalPages > 1): ?>
                         <div class="d-flex justify-content-center align-items-center gap-3 mt-5 mb-3 explore-pagination">
@@ -364,7 +369,6 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>
-                    </div>
                 </div>
             </div>
         </div>

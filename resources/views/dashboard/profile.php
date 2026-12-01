@@ -158,9 +158,9 @@ if ($initials === '') {
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="contact_email" class="form-label form-field-label">Email Kontak*</label>
-                            <input type="email" class="form-control form-field-input" id="contact_email" name="contact_email"
-                                value="<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>" readonly>
-                        </div>
+                            <input type="email" class="form-control form-field-input bg-light" id="contact_email"
+                                value="<?= htmlspecialchars($sellerProfile['contact_email'] ?? '', ENT_QUOTES, 'UTF-8') ?>" readonly>
+                            <div class="form-text text-muted small">Email kontak mengikuti alamat email akun Anda.</div>
                     </div>
 
                     <div class="mb-3">

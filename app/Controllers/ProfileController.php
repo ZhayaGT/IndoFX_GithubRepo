@@ -9,10 +9,7 @@ use IndoFX\Models\Library;
 
 class ProfileController extends Controller {
     // 1. Profil Publik & Profil Pribadi Pembeli
-    public function publicProfile() {
-        ini_set('display_errors', 1);
-        error_reporting(E_ALL);
-    
+    public function publicProfile() {    
         $userModel  = new User();
         $assetModel = new Asset();
 
@@ -21,14 +18,15 @@ class ProfileController extends Controller {
         
         // Cek apakah ini profil milik sendiri atau orang lain
         if ($publicId !== '') {
+            if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $publicId)) {
+                http_response_code(404);
+                echo "<h2 style='text-align:center; padding:50px;'>Profil tidak ditemukan!</h2>";
+                return;
+            }
             $user = $userModel->getUserByPublicId($publicId);
             if (isset($_SESSION['public_id']) && $_SESSION['public_id'] === $publicId) {
                 $isOwnProfile = true;
             }
-        } else {
-            if (!isset($_SESSION['user_id'])) $this->redirect('/login');
-            $user = $userModel->getUserById($_SESSION['user_id']);
-            $isOwnProfile = true;
         }
 
         if (!$user) {
@@ -142,9 +140,9 @@ class ProfileController extends Controller {
 
     // 5. Memproses Form Edit Profil Penjual (/dashboard/ubah-profil-toko)
     public function updateSeller() {
-        if (!isset($_SESSION['user_id'])) $this->redirect('/login');
+        if (!isset($_SESSION['user_id']))$this->redirect('/login');
 
-        $userId      = (int) $_SESSION['user_id'];
+        $userId      = (int)$_SESSION['user_id'];
         $storeName   = trim($_POST['store_name'] ?? '');
         $bio         = trim($_POST['bio'] ?? '');
         $portfolio   = trim($_POST['portfolio_url'] ?? '');
@@ -152,14 +150,24 @@ class ProfileController extends Controller {
         $danaNumber  = trim($_POST['dana_number'] ?? '');
         $danaName    = trim($_POST['dana_account_name'] ?? '');
 
+        // TARUH DI SINI:
+        $sanitizeUrl = function (string$url): ?string {
+            if ($url === '') return null;
+            if (!preg_match('#^https?://#i', $url)) {
+                $url = 'https://' .$url;
+            }
+            return filter_var($url, FILTER_VALIDATE_URL) ?$url : null;
+        };
+        $portfolio =$sanitizeUrl($portfolio);$website   = $sanitizeUrl($website);
+
         $db = \IndoFX\Core\Database::getInstance()->getConnection();
 
         // 1. Update bio di user_profiles
-        $stmtBio = $db->prepare("UPDATE user_profiles SET bio = :bio, updated_at = NOW() WHERE user_id = :id");
-        $stmtBio->execute([':bio' => $bio, ':id' => $userId]);
+        $stmtBio =$db->prepare("UPDATE user_profiles SET bio = :bio, updated_at = NOW() WHERE user_id = :id");
+        $stmtBio->execute([':bio' => $bio, ':id' =>$userId]);
 
         // 2. Update data toko & pencairan dana di seller_profiles
-        $stmtSeller = $db->prepare("
+        $stmtSeller =$db->prepare("
             UPDATE seller_profiles SET 
                 store_name = :store_name,
                 portfolio_url = :portfolio_url,
@@ -171,15 +179,15 @@ class ProfileController extends Controller {
         ");
         $stmtSeller->execute([
             ':store_name'          => $storeName,
-            ':portfolio_url'       => $portfolio !== '' ? $portfolio : null,
-            ':website_url'         => $website !== '' ? $website : null,
-            ':payout_number'       => $danaNumber !== '' ? $danaNumber : null,
-            ':payout_account_name' => $danaName !== '' ? $danaName : null,
+            ':portfolio_url'       => $portfolio,
+            ':website_url'         => $website,
+            ':payout_number'       => $danaNumber !== '' ?$danaNumber : null,
+            ':payout_account_name' => $danaName !== '' ?$danaName : null,
             ':id'                  => $userId
         ]);
 
-        $_SESSION['store_name']  = $storeName;
-        $_SESSION['bio']         = $bio;
+        $_SESSION['store_name']  =$storeName;
+        $_SESSION['bio']         =$bio;
         $_SESSION['success_msg'] = "Profil toko penjual berhasil diperbarui!";
 
         $this->redirect('/dashboard/profile');

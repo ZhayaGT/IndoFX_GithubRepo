@@ -9,12 +9,19 @@ class Asset extends Model {
     // Halaman beranda
     // Mengambil 4 aset terbaru untuk section "Aset CG & VFX Terbaru"
     public function getLatestAssets($limit = 4) {
-        $sql = "SELECT a.*, ai.image_path as thumbnail, p.name as seller_name, u.public_id as seller_public_id
-                FROM assets a 
-                LEFT JOIN asset_images ai ON a.id = ai.asset_id AND ai.sort_order = 1 
+        $sql = "SELECT a.*,
+                       (SELECT ai.image_path FROM asset_images ai WHERE ai.asset_id = a.id ORDER BY ai.sort_order ASC, ai.id ASC LIMIT 1) AS thumbnail,
+                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
+                       u.public_id AS seller_public_id
+                FROM assets a
                 LEFT JOIN user_profiles p ON a.seller_id = p.user_id
                 LEFT JOIN users u ON a.seller_id = u.id
-                ORDER BY a.created_at DESC LIMIT :limit";
+                LEFT JOIN seller_profiles s ON a.seller_id = s.user_id
+                WHERE LOWER(a.status) IN ('published', 'approved')
+                  AND a.deleted_at IS NULL
+                  AND (u.is_active IS NULL OR u.is_active = TRUE)
+                ORDER BY a.created_at DESC
+                LIMIT :limit";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
@@ -23,13 +30,24 @@ class Asset extends Model {
 
     // Mengambil 4 aset gratis untuk section "Aset Gratis Unggulan"
     public function getFreeAssets($limit = 4) {
-        $sql = "SELECT a.*, ai.image_path as thumbnail, p.name as seller_name, u.public_id as seller_public_id
-                FROM assets a 
-                LEFT JOIN asset_images ai ON a.id = ai.asset_id AND ai.sort_order = 1 
+        $sql = "SELECT a.*,
+                       (SELECT ai.image_path
+                        FROM asset_images ai
+                        WHERE ai.asset_id = a.id
+                        ORDER BY ai.sort_order ASC, ai.id ASC
+                        LIMIT 1) AS thumbnail,
+                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
+                       u.public_id AS seller_public_id
+                FROM assets a
                 LEFT JOIN user_profiles p ON a.seller_id = p.user_id
                 LEFT JOIN users u ON a.seller_id = u.id
-                WHERE a.price = 0 
-                ORDER BY a.created_at DESC LIMIT :limit";
+                LEFT JOIN seller_profiles s ON a.seller_id = s.user_id
+                WHERE a.price = 0
+                  AND LOWER(a.status) IN ('published', 'approved')
+                  AND a.deleted_at IS NULL
+                  AND (u.is_active IS NULL OR u.is_active = TRUE)
+                ORDER BY a.created_at DESC
+                LIMIT :limit";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
@@ -52,13 +70,24 @@ class Asset extends Model {
 
     public function getFilteredAssets($filters = []) {
         // Melakukan JOIN dengan tabel categories, asset_images, DAN users
-        $sql = "SELECT a.*, c.name as category_name, c.slug as category_slug, ai.image_path as thumbnail, p.name as seller_name, u.public_id as seller_public_id 
-                FROM assets a 
-                LEFT JOIN categories c ON a.category_id = c.id 
-                LEFT JOIN asset_images ai ON a.id = ai.asset_id AND ai.sort_order = 1 
+        $sql = "SELECT a.*,
+                       c.name AS category_name,
+                       c.slug AS category_slug,
+                       (SELECT ai.image_path
+                        FROM asset_images ai
+                        WHERE ai.asset_id = a.id
+                        ORDER BY ai.sort_order ASC, ai.id ASC
+                        LIMIT 1) AS thumbnail,
+                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
+                       u.public_id AS seller_public_id
+                FROM assets a
+                LEFT JOIN categories c ON a.category_id = c.id
                 LEFT JOIN user_profiles p ON a.seller_id = p.user_id
                 LEFT JOIN users u ON a.seller_id = u.id
-                WHERE 1=1";
+                LEFT JOIN seller_profiles s ON a.seller_id = s.user_id
+                WHERE LOWER(a.status) IN ('published', 'approved')
+                  AND a.deleted_at IS NULL
+                  AND (u.is_active IS NULL OR u.is_active = TRUE)";
                 
         $params = [];
 
@@ -146,7 +175,10 @@ class Asset extends Model {
         $sql = "SELECT COUNT(a.id) as total
                 FROM assets a 
                 LEFT JOIN categories c ON a.category_id = c.id 
-                WHERE 1=1";
+                LEFT JOIN users u ON a.seller_id = u.id
+                WHERE LOWER(a.status) IN ('published', 'approved')
+                  AND a.deleted_at IS NULL
+                  AND (u.is_active IS NULL OR u.is_active = TRUE)";
                 
         $params = [];
 
@@ -286,6 +318,7 @@ class Asset extends Model {
                 LEFT JOIN seller_profiles sp ON a.seller_id = sp.user_id
                 LEFT JOIN user_profiles up ON a.seller_id = up.user_id
                 WHERE a.seller_id = :seller_id 
+                  AND LOWER(a.status) IN ('published', 'approved')
                   AND a.deleted_at IS NULL
                 ORDER BY a.created_at DESC";
 

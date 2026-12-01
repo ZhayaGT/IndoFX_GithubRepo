@@ -120,8 +120,6 @@ if ($initials === '') {
                 <?php endif; ?>
 
                 <a href="/invoice" class="navbar-menu-item">Histori Pembelian</a>
-                <a href="/cart" class="navbar-menu-item">Keranjang</a>
-                <a href="/#tentang" class="navbar-menu-item">Dukungan</a>
                 <a href="/logout" class="navbar-menu-item text-danger">Keluar</a>
             </div>
         </div>
