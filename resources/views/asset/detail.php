@@ -1,29 +1,24 @@
 <?php
-// Menangkap SUPABASE_URL dari .env untuk adaptasi gambar saat pindah ke database
-$supabaseUrl = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
+$supabaseUrl     = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
 $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
 
-// Fungsi pintar untuk menentukan apakah gambar dari lokal (dummy) atau Supabase (DB)
 function getDetailImageUrl($path, $basePath) {
     if (empty($path)) {
         return "https://via.placeholder.com/700x420/2C3A47/FFFFFF?text=Gambar+Kosong";
     }
-    // Jika path adalah URL utuh atau file lokal bawaan
-    if (strpos($path, 'http') === 0 || strpos($path, '/assets/') === 0) {
+    if (strpos($path, 'http') === 0 || strpos($path, '/') === 0) {
         return $path;
     }
-    // Jika path hanya nama file (dari database), gabungkan dengan Supabase
     return $basePath . $path;
 }
 
-// Menyiapkan array galeri (cegah error jika kosong)
-$gallery = $detail['gallery'] ?? [];
-if (empty($gallery)) $gallery = [''];
-
-// Logika status gratis untuk penyesuaian tombol dinamis
-$numericPrice = (float)($asset['price'] ?? 0);
-$isGratis = ($numericPrice <= 0);
-$isLoggedIn = isset($_SESSION['user_id']);
+$gallery      = !empty($detail['gallery']) ? $detail['gallery'] : [''];
+$numericPrice = (float) ($asset['price'] ?? 0);
+$isGratis     = ($numericPrice <= 0);
+$isLoggedIn   = isset($_SESSION['user_id']);
+$isSellerSelf = $isLoggedIn && isset($asset['seller_id']) && ((int) $_SESSION['user_id'] === (int) $asset['seller_id']);
+$assetLicense = (string) ($asset['lisensi'] ?? ($detail['license'] ?? 'Standard Commercial'));
+$fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -86,6 +81,17 @@ $isLoggedIn = isset($_SESSION['user_id']);
             flex-wrap: wrap;
         }
 
+        .thumb-card {
+            position: relative;
+            height: 68px;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1.5px solid #c9b8ac;
+            cursor: pointer;
+            background-color: #2b2129;
+            transition: all 0.15s ease;
+        }
+
         .thumb-card-item {
             position: relative;
             width: 84px;
@@ -97,6 +103,11 @@ $isLoggedIn = isset($_SESSION['user_id']);
             background-color: #2b2129;
             transition: all 0.15s ease;
             flex-shrink: 0;
+        }
+
+        .thumb-card.active {
+            border: 2.5px solid var(--indofx-orange);
+            box-shadow: 0 0 0 2px rgba(237, 107, 29, 0.25);
         }
 
         .thumb-card-item.active {
@@ -135,16 +146,17 @@ $isLoggedIn = isset($_SESSION['user_id']);
         .detail-nav-tabs {
             display: flex;
             align-items: center;
-            gap: 28px;
-            margin-bottom: 16px;
+            gap: 24px;
+            margin-bottom: 14px;
         }
 
         .detail-nav-tabs .tab-link {
-            font-size: 0.95rem;
-            font-weight: 600;
+            font-size: 0.92rem;
+            font-weight: 500;
             color: var(--indofx-text-muted);
-            text-decoration: none;
-            padding-bottom: 6px;
+            text-decoration: underline;
+            text-underline-offset: 4px;
+            padding-bottom: 4px;
             border-bottom: 2px solid transparent;
             transition: all 0.15s ease;
         }
@@ -152,7 +164,8 @@ $isLoggedIn = isset($_SESSION['user_id']);
         .detail-nav-tabs .tab-link.active {
             color: var(--indofx-text-main);
             font-weight: 800;
-            border-bottom: 2.5px solid var(--indofx-orange);
+            text-decoration: none;
+            border-bottom: 2px solid var(--indofx-text-main);
         }
 
         .detail-content-box {
@@ -199,7 +212,7 @@ $isLoggedIn = isset($_SESSION['user_id']);
 
         .asset-purchase-card {
             background-color: #ffffff;
-            border: 1.5px solid var(--indofx-border);
+            border: 1.2px solid #7A685D;
             border-radius: 8px;
             padding: 24px;
             box-shadow: 0 4px 14px rgba(60, 42, 33, 0.05);
@@ -255,17 +268,17 @@ $isLoggedIn = isset($_SESSION['user_id']);
         }
 
         .specs-table-box {
-            border-top: 1px solid #EBDCD1;
-            margin-bottom: 24px;
+            border-top: none;
+            margin-bottom: 22px;
         }
 
         .spec-item-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 11px 0;
-            border-bottom: 1px solid #EBDCD1;
-            font-size: 0.85rem;
+            padding: 6px 0;
+            border-bottom: none;
+            font-size: 0.84rem;
         }
 
         .spec-item-row .label-col {
@@ -297,10 +310,10 @@ $isLoggedIn = isset($_SESSION['user_id']);
         }
 
         .btn-figma-add-cart-outline {
-            background-color: #FFFDFC;
+            background-color: #FCEEE6;
             color: var(--indofx-text-main) !important;
-            border: 1.5px solid var(--indofx-border);
-            font-weight: 800;
+            border: 1.2px solid var(--indofx-border);
+            font-weight: 700;
             font-size: 0.92rem;
             border-radius: 6px;
             padding: 11px 16px;
@@ -313,7 +326,7 @@ $isLoggedIn = isset($_SESSION['user_id']);
         }
 
         .btn-figma-add-cart-outline:hover {
-            background-color: #F8EFE9;
+            background-color: #F6DFD2;
         }
 
         .btn-figma-free-library {
@@ -471,14 +484,36 @@ $isLoggedIn = isset($_SESSION['user_id']);
             font-weight: 600;
         }
 
-        .badge-owner {
-            background-color: #fef3eb;
+        .rating-stars {
             color: var(--indofx-orange);
-            border: 1px solid #fed7aa;
-            font-size: 0.72rem;
-            font-weight: 700;
-            padding: 2px 8px;
-            border-radius: 4px;
+            font-size: 0.92rem;
+        }
+
+        .rating-progress {
+            height: 6px;
+            background-color: #eeddd2;
+            border-radius: 999px;
+        }
+
+        .bg-orange-rating {
+            background-color: var(--indofx-orange) !important;
+        }
+
+        .rating-bar-count {
+            width: 20px;
+            text-align: right;
+            color: var(--indofx-text-muted);
+            font-weight: 600;
+            font-size: 0.78rem;
+        }
+
+        .badge-owner {
+            background-color: transparent;
+            color: var(--indofx-orange);
+            border: none;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 0;
         }
 
         .review-item-block {
@@ -510,9 +545,11 @@ $isLoggedIn = isset($_SESSION['user_id']);
             </a>
 
             <?php
-                $searchPartial = BASE_PATH . '/resources/views/partials/navbar-search.php';
-                if (file_exists($searchPartial)) {
-                    require $searchPartial;
+                if (empty($_SESSION['user_id'])) {
+                    $searchPartial = BASE_PATH . '/resources/views/partials/navbar-search.php';
+                    if (file_exists($searchPartial)) {
+                        require $searchPartial;
+                    }
                 }
             ?>
 
@@ -573,10 +610,16 @@ $isLoggedIn = isset($_SESSION['user_id']);
                         <div id="tab-deskripsi" class="tab-pane-detail active">
                             <?php if (!empty($detail['description'])): ?>
                                 <?php foreach ($detail['description'] as $descParagraf): ?>
-                                    <p class="mb-3"><?= nl2br(htmlspecialchars($descParagraf)) ?></p>
+                                    <p class="mb-3"><?= nl2br(htmlspecialchars((string) $descParagraf, ENT_QUOTES, 'UTF-8')) ?></p>
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <p class="mb-0 text-muted">Belum ada deskripsi untuk aset ini.</p>
+                            <?php endif; ?>
+
+                            <?php if (!empty($asset['how_to_use'])): ?>
+                                <hr class="section-divider">
+                                <h6 class="section-content-title">Cara Penggunaan</h6>
+                                <div class="section-text-body"><?= nl2br(htmlspecialchars((string) $asset['how_to_use'], ENT_QUOTES, 'UTF-8')) ?></div>
                             <?php endif; ?>
                         </div>
 
@@ -694,86 +737,85 @@ $isLoggedIn = isset($_SESSION['user_id']);
 
                 <div class="col-12 col-lg-4">
                     <div class="asset-purchase-card p-4">
-                        <span class="asset-category-tag d-block mb-1"><?= mb_strtoupper(htmlspecialchars($categoryLabel ?? 'KATEGORI')) ?></span>
-                        <h2 class="asset-detail-title mb-1"><?= htmlspecialchars($asset['title'] ?? 'Judul Aset') ?></h2>
+                        <span class="asset-category-tag d-block mb-1"><?= mb_strtoupper(htmlspecialchars((string) ($categoryLabel ?? 'KATEGORI'), ENT_QUOTES, 'UTF-8')) ?></span>
+                        <h2 class="asset-detail-title mb-1"><?= htmlspecialchars((string) ($asset['title'] ?? 'Judul Aset'), ENT_QUOTES, 'UTF-8') ?></h2>
                         <p class="detail-creator-line mb-3">
-                            Oleh <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="creator-link fw-bold">
-                                <?= htmlspecialchars($asset['seller_name'] ?? 'Studio Kreator', ENT_QUOTES, 'UTF-8') ?>
+                            Oleh <a href="/creator/profile?id=<?= htmlspecialchars((string) ($asset['seller_public_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" class="creator-link fw-bold">
+                                <?= htmlspecialchars((string) ($asset['seller_name'] ?? 'Studio Kreator'), ENT_QUOTES, 'UTF-8') ?>
                             </a>
                         </p>
 
                         <?php if (empty($isOwned)): ?>
                             <span class="price-label-text d-block">Harga Aset</span>
                             <h3 class="price-amount-text">
-                                <?= ($isGratis) ? 'Gratis' : 'Rp' . number_format($numericPrice, 0, ',', '.') ?>
+                                <?= $isGratis ? 'Gratis' : 'Rp' . number_format($numericPrice, 0, ',', '.') ?>
                             </h3>
                         <?php endif; ?>
 
+                        <!-- Urutan spesifikasi sesuai Figma: 4 baris jika belum dimiliki, 3 baris jika sudah dimiliki -->
                         <div class="specs-table-box">
                             <div class="spec-item-row">
                                 <span class="label-col">Versi Unity</span>
                                 <?php $unityVersion = $asset['unity_version'] ?? ($detail['unity_versions'] ?? 'Semua Versi'); ?>
-                                <span class="val-col"><?= htmlspecialchars($unityVersion) ?></span>
+                                <span class="val-col"><?= htmlspecialchars((string) $unityVersion, ENT_QUOTES, 'UTF-8') ?></span>
                             </div>
                             <div class="spec-item-row">
                                 <span class="label-col">Render Pipeline</span>
-                                <?php 
+                                <?php
                                 $pipelineData = $asset['render_pipeline'] ?? ($detail['pipelines'] ?? ['Any']);
-                                $pipelineText = is_array($pipelineData) ? implode(', ', $pipelineData) : $pipelineData;
+                                $pipelineText = is_array($pipelineData) ? implode(', ', $pipelineData) : (string) $pipelineData;
                                 ?>
-                                <span class="val-col"><?= htmlspecialchars($pipelineText) ?></span>
-                            </div>
-                            <div class="spec-item-row">
-                                <span class="label-col">Lisensi</span>
-                                <span class="val-col" id="displayLicense"><?= htmlspecialchars($assetLicense) ?></span>
+                                <span class="val-col"><?= htmlspecialchars($pipelineText, ENT_QUOTES, 'UTF-8') ?></span>
                             </div>
                             <div class="spec-item-row">
                                 <span class="label-col">Format File</span>
-                                <span class="val-col"><?= htmlspecialchars($detail['file_format'] ?? '.unitypackage') ?></span>
+                                <span class="val-col"><?= htmlspecialchars((string) ($detail['file_format'] ?? '.unitypackage'), ENT_QUOTES, 'UTF-8') ?></span>
                             </div>
                             <?php if (empty($isOwned)): ?>
                                 <div class="spec-item-row">
                                     <span class="label-col">Lisensi</span>
-                                    <span class="val-col"><?= htmlspecialchars($asset['lisensi'] ?? 'Standard Commercial') ?></span>
+                                    <span class="val-col" id="displayLicense"><?= htmlspecialchars((string) ($asset['lisensi'] ?? ($detail['license'] ?? 'Standard Commercial')), ENT_QUOTES, 'UTF-8') ?></span>
                                 </div>
                             <?php endif; ?>
                         </div>
 
-                        <!-- Tombol Aksi Sesuai 3 Kondisi Figma -->
+                        <!-- Tombol Aksi Sesuai Figma -->
                         <div id="actionButtonWrapper" class="d-grid gap-2">
-                            <?php if (!empty($isOwned)): ?>
-                                <!-- KONDISI 1: SUDAH DIMILIKI -->
-                                <a href="/library/download?id=<?= urlencode((string)($asset['id'] ?? '')) ?>" class="btn-download-package">
+                            <?php if ($isSellerSelf): ?>
+                                <a href="/dashboard/add-asset?edit_id=<?= (int) ($asset['id'] ?? 0) ?>" class="btn-figma-add-cart-outline">
+                                    Kelola Aset Anda
+                                </a>
+
+                            <?php elseif (!empty($isOwned)): ?>
+                                <a href="/library/download?id=<?= urlencode((string) ($asset['id'] ?? '')) ?>" class="btn-download-package">
                                     <i class="bi bi-download"></i>
                                     <span>Unduh</span>
                                 </a>
 
                             <?php elseif ($isGratis): ?>
-                                <!-- KONDISI 2: ASET GRATIS (BELUM DI LIBRARY) -->
                                 <?php if ($isLoggedIn): ?>
-                                    <button type="button" id="btnDownloadFree" class="btn-download-package" onclick="claimAndDownload(<?= (int)($asset['id'] ?? 0) ?>)">
+                                    <button type="button" id="btnDownloadFree" class="btn-download-package" onclick="claimAndDownload(<?= (int) ($asset['id'] ?? 0) ?>)">
                                         <i class="bi bi-download"></i>
                                         <span>Unduh</span>
                                     </button>
-                                    <button type="button" id="btnClaimLibrary" class="btn-figma-free-library" onclick="claimToLibrary(<?= (int)($asset['id'] ?? 0) ?>)">
+                                    <button type="button" id="btnClaimLibrary" class="btn-figma-free-library" onclick="claimToLibrary(<?= (int) ($asset['id'] ?? 0) ?>)">
                                         Tambahkan ke Library
                                     </button>
                                 <?php else: ?>
                                     <a href="/login" class="btn-figma-guest-login">
-                                        <span class="link-masuk">Masuk</span>&nbsp;untuk mengunduh aset gratis
+                                        <span class="link-masuk">Masuk</span>&nbsp;untuk menambahkan ke Library
                                     </a>
                                 <?php endif; ?>
 
                             <?php else: ?>
-                                <!-- KONDISI 3: ASET BERBAYAR (BELUM DIBELI) -->
                                 <?php $checkoutUrl = '/checkout?' . http_build_query(['asset_id' => $asset['public_id'] ?? '']); ?>
                                 <a href="<?= $isLoggedIn ? htmlspecialchars($checkoutUrl, ENT_QUOTES, 'UTF-8') : '/login' ?>" class="btn-figma-buy-orange" id="btnBuyPrimary">
                                     Beli
                                 </a>
-                                
+
                                 <?php if ($isLoggedIn): ?>
                                     <form action="/cart/add" method="POST" class="d-grid m-0 p-0">
-                                        <input type="hidden" name="asset_id" value="<?= htmlspecialchars($asset['id'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="asset_id" value="<?= (int) ($asset['id'] ?? 0) ?>">
                                         <button type="submit" class="btn-figma-add-cart-outline">
                                             Tambahkan ke Keranjang
                                         </button>
@@ -813,6 +855,7 @@ $isLoggedIn = isset($_SESSION['user_id']);
 
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/assets/js/navbar-auth.js"></script>
     <script>
         // 1. Fungsi Berpindah Tab (Deskripsi, Changelog, Ulasan)
         function switchDetailTab(evt, tabId) {

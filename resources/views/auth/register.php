@@ -141,9 +141,9 @@
 
                 <!-- Checkbox Syarat dan Ketentuan -->
                 <div class="mb-3 form-check-terms">
-                    <input class="form-check-input" type="checkbox" id="agreeTerms" name="agree_terms" required>
+                    <input class="form-check-input" type="checkbox" id="agreeTerms" name="agree_terms" value="1" required>
                     <label class="form-check-label" for="agreeTerms">
-                        Saya telah menyetujui <span class="link-terms" onclick="openUserTermsModal()">Syarat dan Ketentuan</span>
+                        Saya telah menyetujui <a href="#" class="link-terms" onclick="openUserTermsModal(event)">Syarat dan Ketentuan</a>
                     </label>
                 </div>
 
@@ -221,7 +221,11 @@
     <script>
         let userTermsModalInstance = null;
 
-        function openUserTermsModal() {
+        function openUserTermsModal(e) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
             if (!userTermsModalInstance) {
                 userTermsModalInstance = new bootstrap.Modal(document.getElementById('modalUserTerms'));
             }
@@ -232,8 +236,6 @@
             userTermsModalInstance = new bootstrap.Modal(document.getElementById('modalUserTerms'));
 
             const form = document.getElementById('formRegisterUser');
-            const nameInput = document.getElementById('name');
-            const emailInput = document.getElementById('email');
             const passInput = document.getElementById('password');
             const confirmInput = document.getElementById('password_confirmation');
             const matchHint = document.getElementById('passwordMatchHint');
@@ -291,46 +293,7 @@
                     alertBox.textContent = 'Harap centang persetujuan Syarat dan Ketentuan terlebih dahulu.';
                     alertBox.classList.remove('d-none');
                     termsCheck.focus();
-                    return;
                 }
-
-                // Sinkronkan pendaftar baru ke storage lokal agar langsung terpantau di panel Admin
-                try {
-                    const regName = nameInput.value.trim();
-                    const regEmail = emailInput.value.trim();
-                    const todayStr = new Date().toLocaleDateString('id-ID', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric'
-                    });
-
-                    let regUsers = JSON.parse(localStorage.getItem('indofx_registered_users')) || [];
-                    if (!regUsers.some(u => u.email && u.email.toLowerCase() === regEmail.toLowerCase())) {
-                        regUsers.unshift({
-                            id: Date.now(),
-                            name: regName,
-                            email: regEmail,
-                            role: 'Pembeli',
-                            status: 'Aktif',
-                            join_date: todayStr
-                        });
-                        localStorage.setItem('indofx_registered_users', JSON.stringify(regUsers));
-                    }
-
-                    let adminUsers = JSON.parse(localStorage.getItem('indofx_admin_users')) || [];
-                    if (!adminUsers.some(u => u.email && u.email.toLowerCase() === regEmail.toLowerCase())) {
-                        adminUsers.push({
-                            id: Date.now(),
-                            name: regName,
-                            email: regEmail,
-                            role: 'Pembeli',
-                            status: 'Aktif',
-                            join_date: todayStr,
-                            stats: '0 Aset'
-                        });
-                        localStorage.setItem('indofx_admin_users', JSON.stringify(adminUsers));
-                    }
-                } catch (err) {}
             });
         });
     </script>

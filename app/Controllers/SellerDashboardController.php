@@ -286,7 +286,7 @@ class SellerDashboardController extends Controller {
                 }
 
                 $pkgName   = 'asset_' . $assetId . '_' . time() . '.' . $pkgExt;
-                $pkgObject = 'Files/' . $pkgName;
+                $pkgObject = 'Files/published_assets/' . $pkgName;
                 $pkgMime   = $_FILES['package_file']['type'] ?: 'application/octet-stream';
 
                 $storage->upload('game-assets', $pkgObject, $_FILES['package_file']['tmp_name'], $pkgMime);
@@ -442,7 +442,7 @@ class SellerDashboardController extends Controller {
                 }
 
                 $pkgName   = 'asset_' . $assetId . '_' . time() . '.' . $pkgExt;
-                $pkgObject = 'Files/' . $pkgName;
+                $pkgObject = 'Files/published_assets/' . $pkgName;
                 $pkgMime   = $_FILES['package_file']['type'] ?: 'application/octet-stream';
 
                 $storage->upload('game-assets', $pkgObject, $_FILES['package_file']['tmp_name'], $pkgMime);

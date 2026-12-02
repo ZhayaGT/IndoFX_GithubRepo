@@ -3,56 +3,73 @@
 namespace IndoFX\Controllers;
 
 use IndoFX\Core\Controller;
+use IndoFX\Models\Cart;
+use IndoFX\Models\Library;
 use IndoFX\Models\Transaction;
 
 class WebhookController extends Controller {
 
     public function midtransCallback() {
-        // 1. Ambil data JSON yang dikirimkan oleh Midtrans secara otomatis
-        $json = file_get_contents('php://input');
+        $json         = (string) file_get_contents('php://input');
         $notification = json_decode($json);
-        
-        if (!$notification) {
+
+        if (
+            !$notification ||
+            !isset($notification->order_id, $notification->status_code, $notification->gross_amount, $notification->signature_key, $notification->transaction_status)
+        ) {
             http_response_code(400);
-            echo "Invalid JSON";
+            echo 'Invalid Notification Payload';
             return;
         }
 
-        // 2. Verifikasi Keamanan (Signature Key)
-        $serverKey = $_ENV['MIDTRANS_SERVER_KEY'] ?? getenv('MIDTRANS_SERVER_KEY');
-        $orderId = $notification->order_id;
-        $statusCode = $notification->status_code;
-        $grossAmount = $notification->gross_amount;
-    
-        $signatureKey = hash("sha512", $orderId . $statusCode . $grossAmount . $serverKey);
-        
-        if ($signatureKey !== $notification->signature_key) {
+        $serverKey    = (string) ($_ENV['MIDTRANS_SERVER_KEY'] ?? $_SERVER['MIDTRANS_SERVER_KEY'] ?? getenv('MIDTRANS_SERVER_KEY') ?: '');
+        $orderId      = (string) $notification->order_id;
+        $statusCode   = (string) $notification->status_code;
+        $grossAmount  = (string) $notification->gross_amount;
+        $expectedSig  = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
+
+        if (!hash_equals($expectedSig, (string) $notification->signature_key)) {
             http_response_code(403);
-            echo "Invalid Signature";
+            echo 'Invalid Signature';
             return;
         }
-        
-        // 3. Ambil status transaksi dari notifikasi
-        $transactionStatus = $notification->transaction_status;
-        $paymentType = $notification->payment_type ?? 'qris';
-        
-        // 4. Update status di database melalui Model
+
         $txModel = new Transaction();
-        $txModel->updateStatusByInvoice($orderId, $transactionStatus, $paymentType);
-        
-        // 5. Logika Sukses (Beri hak akses aset kepada pembeli)
-        if (in_array(strtolower($transactionStatus), ['settlement', 'capture'])) {
-            $libModel = new \IndoFX\Models\Library();
+        $tx      = $txModel->findByInvoice($orderId);
+        if (!$tx) {
+            http_response_code(404);
+            echo 'Transaction Not Found';
+            return;
+        }
+
+        // Pastikan nominal yang dibayar cocok dengan tagihan di DB
+        if ((int) round((float) $grossAmount) !== (int) $tx['amount']) {
+            http_response_code(400);
+            echo 'Gross Amount Mismatch';
+            return;
+        }
+
+        $transactionStatus = strtolower((string) $notification->transaction_status);
+        $fraudStatus       = strtolower((string) ($notification->fraud_status ?? ''));
+        $paymentType       = (string) ($notification->payment_type ?? 'qris');
+        $midtransTxId      = isset($notification->transaction_id) ? (string) $notification->transaction_id : null;
+
+        $isPaid = ($transactionStatus === 'settlement') ||
+                  ($transactionStatus === 'capture' && ($fraudStatus === '' || $fraudStatus === 'accept'));
+
+        $finalStatus = ($transactionStatus === 'capture' && $fraudStatus === 'challenge') ? 'challenge' : $transactionStatus;
+        $txModel->updateStatusByInvoice($orderId, $finalStatus, $paymentType, $midtransTxId);
+
+        if ($isPaid) {
+            $libModel = new Library();
             $libModel->grantFromInvoice($orderId);
+
+            // Hapus otomatis item yang sudah dibeli dari keranjang pembeli
+            $cartModel = new Cart();
+            $cartModel->clearItemsFromInvoice($orderId);
         }
 
-        // 6. Logika Sukses (Beri hak akses aset kepada pembeli)
-        if ($transactionStatus == 'settlement' || $transactionStatus == 'capture') {
-            // -- Nanti bisa tambahkan insert ke tabel entitlements di sini
-        }
-
-        // 7. Balas dengan status 200 OK ke Midtrans
         http_response_code(200);
-        echo "OK";
+        echo 'OK';
     }
 }

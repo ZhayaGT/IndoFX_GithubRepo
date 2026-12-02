@@ -57,11 +57,21 @@ class Asset extends Model {
     // Halaman Explore
     // Mengambil semua data aset, diurutkan dari yang terbaru untuk ditampilkan pada halaman explore
     public function getAllAssets() {
-        $sql = "SELECT a.*, ai.image_path as thumbnail, p.name as seller_name, u.public_id as seller_public_id
-                FROM assets a 
-                LEFT JOIN asset_images ai ON a.id = ai.asset_id AND ai.sort_order = 1 
+        $sql = "SELECT a.*,
+                       (SELECT ai.image_path
+                        FROM asset_images ai
+                        WHERE ai.asset_id = a.id
+                        ORDER BY ai.sort_order ASC, ai.id ASC
+                        LIMIT 1) AS thumbnail,
+                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
+                       u.public_id AS seller_public_id
+                FROM assets a
                 LEFT JOIN user_profiles p ON a.seller_id = p.user_id
                 LEFT JOIN users u ON a.seller_id = u.id
+                LEFT JOIN seller_profiles s ON a.seller_id = s.user_id
+                WHERE LOWER(a.status) IN ('published', 'approved')
+                  AND a.deleted_at IS NULL
+                  AND (u.is_active IS NULL OR u.is_active = TRUE)
                 ORDER BY a.created_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute();
@@ -237,38 +247,59 @@ class Asset extends Model {
         return $result ? (int) $result['total'] : 0;
     }
 
+
     // Halaman Detail Aset
-    // Mengambil satu aset beserta nama penjual dan nama kategori berdasarkan ID
-    public function getAssetById($publicId) {
-        $sql = "SELECT a.*, p.name as seller_name, u.public_id as seller_public_id, c.name as category_name, c.slug as category_slug
+    // Mengambil satu aset beserta nama toko penjual dan kategori berdasarkan public_id (UUID)
+    public function getAssetById($publicId, ?int $viewerUserId = null, string $viewerRole = '') {
+        if (!is_string($publicId) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $publicId)) {
+            return false;
+        }
+
+        $sql = "SELECT a.*,
+                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
+                       u.public_id AS seller_public_id,
+                       u.is_active AS seller_is_active,
+                       c.name AS category_name,
+                       c.slug AS category_slug
                 FROM assets a
                 LEFT JOIN users u ON a.seller_id = u.id
                 LEFT JOIN user_profiles p ON a.seller_id = p.user_id
                 LEFT JOIN seller_profiles s ON a.seller_id = s.user_id
                 LEFT JOIN categories c ON a.category_id = c.id
-                WHERE a.public_id = :public_id::uuid
+                WHERE a.public_id = CAST(:public_id AS uuid)
+                  AND a.deleted_at IS NULL
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':public_id', $publicId, PDO::PARAM_STR);
         $stmt->execute();
-        return $stmt->fetch();
+        $asset = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$asset) {
+            return false;
+        }
+
+        $isPublished     = in_array(strtolower((string) $asset['status']), ['published', 'approved'], true);
+        $isSellerActive  = !isset($asset['seller_is_active']) || filter_var($asset['seller_is_active'], FILTER_VALIDATE_BOOLEAN);
+        $canPreviewDraft = ($viewerRole === 'admin') || ($viewerUserId !== null && (int) $asset['seller_id'] === $viewerUserId);
+
+        if ((!$isPublished || !$isSellerActive) && !$canPreviewDraft) {
+            return false;
+        }
+
+        return $asset;
     }
 
     // Mengambil semua path gambar untuk galeri berdasarkan ID aset
     public function getAssetGallery($assetId) {
-        $sql = "SELECT image_path 
-                FROM asset_images 
-                WHERE asset_id = :asset_id 
-                ORDER BY sort_order ASC";
+        $sql = "SELECT image_path
+                FROM asset_images
+                WHERE asset_id = :asset_id
+                ORDER BY sort_order ASC, id ASC";
         $stmt = $this->db->prepare($sql);
-        $stmt->bindValue(':asset_id', $assetId, PDO::PARAM_INT); 
+        $stmt->bindValue(':asset_id', $assetId, PDO::PARAM_INT);
         $stmt->execute();
-        
-        $gallery = [];
-        while ($row = $stmt->fetch()) {
-             $gallery[] = $row['image_path'];
-        }
-        return $gallery;
+
+        return $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
     }
 
     // Mengambil semua format/ekstensi file unik dari tabel asset_files
@@ -331,14 +362,15 @@ class Asset extends Model {
     // Mengambil data aset berdasarkan ID internal (angka / INT8)
     // Sangat berguna untuk operasi backend seperti Checkout & Keranjang
     public function getAssetByInternalId($id) {
-        $sql = "SELECT a.*, 
-                       u.public_id as seller_public_id,
-                       u.email as seller_email,
-                       p.name as seller_name, 
+        $sql = "SELECT a.*,
+                       u.public_id AS seller_public_id,
+                       u.email AS seller_email,
+                       u.is_active AS seller_is_active,
+                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
                        s.store_name,
-                       s.payout_number as seller_phone,
-                       c.name as category_name, 
-                       c.slug as category_slug
+                       s.payout_number AS seller_phone,
+                       c.name AS category_name,
+                       c.slug AS category_slug
                 FROM assets a
                 LEFT JOIN users u ON a.seller_id = u.id
                 LEFT JOIN user_profiles p ON u.id = p.user_id
@@ -347,9 +379,8 @@ class Asset extends Model {
                 WHERE a.id = :id
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
-        // Bind sebagai integer
-        $stmt->bindValue(':id', $id, \PDO::PARAM_INT);
+        $stmt->bindValue(':id', (int) $id, PDO::PARAM_INT);
         $stmt->execute();
-        return $stmt->fetch(\PDO::FETCH_ASSOC);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 }

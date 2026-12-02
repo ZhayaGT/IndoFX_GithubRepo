@@ -101,33 +101,55 @@ class AuthController extends Controller {
 
     // 4. Memproses data Register (POST)
     public function processRegister() {
-        $name = trim($_POST['name'] ?? '');
-        $email = strtolower(trim($_POST['email'] ?? ''));
-        $password = $_POST['password'] ?? '';
+        $name                 = trim($_POST['name'] ?? '');
+        $email                = strtolower(trim($_POST['email'] ?? ''));
+        $password             = $_POST['password'] ?? '';
+        $passwordConfirmation = $_POST['password_confirmation'] ?? '';
+        $agreeTerms           = isset($_POST['agree_terms']);
 
-        $userModel = new User();
+        $oldInput = ['name' => $name, 'email' => $email];
+
+        if (!$agreeTerms) {
+            $_SESSION['register_error'] = 'Harap setujui Syarat dan Ketentuan terlebih dahulu.';
+            $_SESSION['register_old']   = $oldInput;
+            $this->redirect('/register');
+        }
 
         if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $_SESSION['register_error'] = 'Nama lengkap dan alamat email yang valid wajib diisi.';
-            $_SESSION['register_old']   = ['name' => $name, 'email' => $email];
+            $_SESSION['register_old']   = $oldInput;
             $this->redirect('/register');
-        }   
+        }
 
         if (strlen($password) < 8) {
             $_SESSION['register_error'] = 'Kata sandi minimal 8 karakter.';
-            $_SESSION['register_old']   = ['name' => $name, 'email' => $email];
+            $_SESSION['register_old']   = $oldInput;
             $this->redirect('/register');
         }
+
+        if ($password !== $passwordConfirmation) {
+            $_SESSION['register_error'] = 'Ulangi Kata Sandi tidak cocok dengan Buat Kata Sandi.';
+            $_SESSION['register_old']   = $oldInput;
+            $this->redirect('/register');
+        }
+
+        $userModel = new User();
 
         if ($userModel->findByEmail($email)) {
             $_SESSION['register_error'] = 'Email sudah terdaftar!';
-            $_SESSION['register_old']   = ['name' => $name, 'email' => $email];
-        
+            $_SESSION['register_old']   = $oldInput;
             $this->redirect('/register');
         }
 
-        $passwordHash = password_hash($password, PASSWORD_BCRYPT);
-        $userModel->create($name, $email, $passwordHash, 'buyer');
+        try {
+            $passwordHash = password_hash($password, PASSWORD_BCRYPT);
+            $userModel->create($name, $email, $passwordHash, 'buyer');
+        } catch (\Exception $e) {
+            error_log('Register Error: ' . $e->getMessage());
+            $_SESSION['register_error'] = 'Terjadi kesalahan saat mendaftar. Silakan coba lagi.';
+            $_SESSION['register_old']   = $oldInput;
+            $this->redirect('/register');
+        }
 
         $_SESSION['login_success'] = 'Registrasi berhasil! Silakan masuk.';
         $_SESSION['login_old']     = ['email' => $email];

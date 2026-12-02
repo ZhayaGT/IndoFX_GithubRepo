@@ -6,23 +6,29 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 // 2. Data Pengguna untuk Header
-$userKey  = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
-$userName = (string)($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
+$userName    = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
+$userRole    = strtolower((string) ($_SESSION['role'] ?? 'buyer'));
+$isSeller    = ($userRole === 'seller' || !empty($_SESSION['is_seller']));
+$storeName   = (string) ($_SESSION['store_name'] ?? $userName);
+$displayName = ($isSeller && $storeName !== '') ? $storeName : $userName;
+$publicId    = (string) ($_SESSION['public_id'] ?? '');
 
 $initials = '';
-$words = preg_split('/\s+/', trim($userName)) ?: [];
+$words = preg_split('/\s+/', trim($displayName)) ?: [];
 foreach (array_slice($words, 0, 2) as $word) {
     $initials .= mb_strtoupper(mb_substr($word, 0, 1));
 }
-if ($initials === '') $initials = 'U';
+if ($initials === '') {
+    $initials = 'U';
+}
 
 // 3. Konfigurasi URL Gambar Supabase (Dinamis dari .env)
-$supabaseUrl = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
+$supabaseUrl     = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
 $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
 
-// 4. Data Keranjang dari Controller (Misal: $cartItems ditarik dari database)
-// Jika $cartItems belum dikirim dari Controller, kita set sebagai array kosong agar tidak error
-$cartData = $cartItems ?? []; 
+// 4. Data Keranjang dari CartController
+$cartData    = $cartItems ?? [];
+$cartCount   = count($cartData);
 $isCartEmpty = empty($cartData);
 ?>
 <!DOCTYPE html>
@@ -70,7 +76,6 @@ $isCartEmpty = empty($cartData);
             z-index: 1030;
         }
 
-        /* Badge Angka Keranjang ala Shopee */
         .cart-icon-wrapper {
             position: relative;
             display: inline-flex;
@@ -390,7 +395,7 @@ $isCartEmpty = empty($cartData);
         }
 
         /* ========================================================
-           MODAL KONFIRMASI HAPUS
+           MODAL KONFIRMASI HAPUS SESUAI FIGMA
            ======================================================== */
         .modal-delete-figma .modal-content {
             border: 1px solid #e0d0c5;
@@ -422,6 +427,14 @@ $isCartEmpty = empty($cartData);
             gap: 10px;
             color: var(--indofx-danger);
             margin-bottom: 24px;
+            font-size: 0.86rem;
+        }
+
+        .delete-modal-actions {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
         }
 
         .btn-cancel-delete {
@@ -484,20 +497,27 @@ $isCartEmpty = empty($cartData);
             <div class="d-flex align-items-center gap-3">
                 <a href="/cart" class="text-white text-decoration-none cart-icon-wrapper" title="Keranjang">
                     <i class="bi bi-cart3 fs-4"></i>
-                    <span id="headerCartBadge" class="cart-badge-count">0</span>
+                    <span id="headerCartBadge" class="cart-badge-count <?= $cartCount > 0 ? 'show' : '' ?>">
+                        <?= $cartCount > 99 ? '99+' : $cartCount ?>
+                    </span>
                 </a>
 
                 <div class="profile-dropdown-wrapper">
                     <button type="button" class="btn-profile-trigger" id="profileDropdownBtn" aria-expanded="false">
                         <span class="avatar-circle-header"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
-                        <span class="fw-bold fs-6"><?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="fw-bold fs-6"><?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?></span>
                     </button>
 
                     <div class="profile-custom-menu" id="profileDropdownMenu">
-                        <a href="/creator/profile?id=<?= $_SESSION['public_id'] ?? '' ?>" class="profile-custom-item fw-bold">
-                            <?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>
+                        <a href="/creator/profile?id=<?= htmlspecialchars($publicId, ENT_QUOTES, 'UTF-8') ?>" class="profile-custom-item fw-bold">
+                            <?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?>
                         </a>
-                        <a href="/dashboard/ubah-profil" class="profile-custom-item">Edit Profile</a>
+                        <?php if ($isSeller): ?>
+                            <a href="/dashboard" class="profile-custom-item">Dashboard Penjual</a>
+                        <?php else: ?>
+                            <a href="/dashboard/ubah-profil" class="profile-custom-item">Edit Profile</a>
+                        <?php endif; ?>
+                        <a href="/library" class="profile-custom-item">Library Saya</a>
                         <a href="/invoice" class="profile-custom-item">Histori Pembelian</a>
                         <a href="/logout" class="profile-custom-item text-danger">Keluar</a>
                     </div>
@@ -506,7 +526,7 @@ $isCartEmpty = empty($cartData);
         </div>
     </nav>
 
-    <!-- Konten Utama Keranjang (Form untuk Submit ke Checkout) -->
+    <!-- Konten Utama Keranjang -->
     <main class="flex-grow-1 py-5">
         <div class="container-figma">
             <div class="mb-4">
@@ -514,9 +534,22 @@ $isCartEmpty = empty($cartData);
                 <p class="cart-page-sub mb-0">Semua aset visual Unity yang Anda Ingin Beli</p>
             </div>
 
-            <!-- Form dibungkus untuk mengirim data Array ID yang dichecklist ke endpoint Checkout -->
+            <?php if (!empty($_SESSION['error_msg'])): ?>
+                <div class="alert alert-danger py-2 small mb-3" role="alert">
+                    <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['error_msg']); ?>
+            <?php endif; ?>
+
+            <?php if (!empty($_SESSION['success_msg'])): ?>
+                <div class="alert alert-success py-2 small mb-3" role="alert">
+                    <?= htmlspecialchars((string) $_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['success_msg']); ?>
+            <?php endif; ?>
+
+            <!-- Form kirim Array ID yang dicentang ke endpoint Checkout -->
             <form action="/checkout" method="POST" id="cartForm">
-                
                 <div id="cartListContainer">
                     <?php if ($isCartEmpty): ?>
                         <div class="empty-cart-card">
@@ -526,47 +559,48 @@ $isCartEmpty = empty($cartData);
                             <a href="/catalog/explore" class="btn btn-hero-orange">Jelajahi Aset</a>
                         </div>
                     <?php else: ?>
-                        <!-- Loop Render Kartu Keranjang dari Database PHP -->
                         <?php foreach ($cartData as $item): ?>
-                            <div class="cart-item-card" id="cart-item-<?= htmlspecialchars($item['id'], ENT_QUOTES, 'UTF-8') ?>">
-                                <div class="cart-item-thumb">
-                                    <?php 
-                                        $thumbPath = $item['thumbnail'] ?? '';
-                                        $finalThumbUrl = empty($thumbPath) 
-                                            ? '' 
-                                            : ((strpos($thumbPath, 'http') === 0) ? $thumbPath : $storageBasePath . $thumbPath);
-                                    ?>
-                                    <?php if ($finalThumbUrl): ?>
-                                        <img src="<?= htmlspecialchars($finalThumbUrl, ENT_QUOTES, 'UTF-8') ?>" 
-                                             style="width: 100%; height: 100%; object-fit: cover;" 
-                                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" alt="Thumb">
+                            <?php
+                            $itemId        = (int) ($item['id'] ?? 0);
+                            $itemPublicId  = (string) ($item['public_id'] ?? '');
+                            $detailUrl     = '/asset/detail?id=' . urlencode($itemPublicId);
+                            $thumbPath     = (string) ($item['thumbnail'] ?? '');
+                            $finalThumbUrl = $thumbPath === ''
+                                ? ''
+                                : ((strpos($thumbPath, 'http') === 0 || strpos($thumbPath, '/') === 0) ? $thumbPath : $storageBasePath . $thumbPath);
+                            $addedDate     = date('d M Y', strtotime((string) ($item['added_at'] ?? 'now')));
+                            ?>
+                            <div class="cart-item-card" id="cart-item-<?= $itemId ?>">
+                                <a href="<?= htmlspecialchars($detailUrl, ENT_QUOTES, 'UTF-8') ?>" class="cart-item-thumb">
+                                    <?php if ($finalThumbUrl !== ''): ?>
+                                        <img src="<?= htmlspecialchars($finalThumbUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+                                             alt="<?= htmlspecialchars((string) ($item['title'] ?? 'Thumbnail'), ENT_QUOTES, 'UTF-8') ?>">
                                         <svg style="display: none; width: 100%; height: 100%;" viewBox="0 0 175 98"><use href="#cart-art-castle" /></svg>
                                     <?php else: ?>
                                         <svg class="w-100 h-100 d-block" viewBox="0 0 175 98"><use href="#cart-art-castle" /></svg>
                                     <?php endif; ?>
-                                </div>
+                                </a>
 
                                 <div class="cart-item-content">
                                     <div class="cart-status-line">
-                                        <!-- Jika belum dibeli (di dalam keranjang), tidak ada label DIBELI, namun karena format Figma meminta label tersebut: -->
-                                        <span class="cart-status-badge">DIBELI</span> 
+                                        <span class="cart-status-badge">DIBELI</span>
                                         <span class="text-muted ms-2">
-                                            Perolehan: <?= htmlspecialchars(date('d M Y', strtotime($item['added_at'] ?? 'now'))) ?>
+                                            Perolehan: <?= htmlspecialchars($addedDate, ENT_QUOTES, 'UTF-8') ?>
                                         </span>
                                     </div>
 
                                     <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
-                                        <h5 class="cart-asset-title m-0">
-                                            <?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?>
-                                        </h5>
-                                        <div class="d-flex gap-1">
-                                            <?php 
-                                                $pipelines = explode(',', $item['render_pipeline'] ?? 'URP');
-                                                foreach ($pipelines as $pipe): 
-                                                    $p = trim($pipe);
-                                                    $cls = 'badge-urp';
-                                                    if (stripos($p, 'HDRP') !== false) $cls = 'badge-hdrp';
-                                                    if (stripos($p, 'Built') !== false) $cls = 'badge-builtin';
+                                        <a href="<?= htmlspecialchars($detailUrl, ENT_QUOTES, 'UTF-8') ?>" class="cart-asset-title m-0">
+                                            <?= htmlspecialchars((string) ($item['title'] ?? 'Aset Unity'), ENT_QUOTES, 'UTF-8') ?>
+                                        </a>
+                                        <div class="d-flex gap-1 flex-wrap">
+                                            <?php
+                                            $pipelines = array_filter(array_map('trim', explode(',', (string) ($item['render_pipeline'] ?? 'URP'))));
+                                            foreach ($pipelines as $p):
+                                                $cls = 'badge-urp';
+                                                if (stripos($p, 'HDRP') !== false) $cls = 'badge-hdrp';
+                                                if (stripos($p, 'Built') !== false) $cls = 'badge-builtin';
                                             ?>
                                                 <span class="badge-tag-custom <?= $cls ?>"><?= htmlspecialchars($p, ENT_QUOTES, 'UTF-8') ?></span>
                                             <?php endforeach; ?>
@@ -574,16 +608,13 @@ $isCartEmpty = empty($cartData);
                                     </div>
 
                                     <p class="cart-asset-creator m-0">
-                                        Oleh <?= htmlspecialchars($item['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
+                                        Oleh <?= htmlspecialchars((string) ($item['seller_name'] ?? 'Kreator IndoFX'), ENT_QUOTES, 'UTF-8') ?>
                                     </p>
                                 </div>
 
-                                <div class="d-flex align-items-center gap-3">
-                                    <!-- Checkbox ini yang akan dikirim ke Checkout (name="selected_items[]") -->
-                                    <input type="checkbox" name="selected_items[]" class="cart-checkbox" checked value="<?= htmlspecialchars($item['id'], ENT_QUOTES, 'UTF-8') ?>">
-                                    
-                                    <!-- Tombol Hapus: Akan membuka Modal Konfirmasi (mengoper ID) -->
-                                    <button type="button" class="btn-cart-delete" onclick="openDeleteModal('<?= htmlspecialchars($item['id'], ENT_QUOTES, 'UTF-8') ?>')">
+                                <div class="d-flex align-items-center gap-3 cart-item-actions">
+                                    <input type="checkbox" name="selected_items[]" class="cart-checkbox" checked value="<?= $itemId ?>" aria-label="Pilih aset">
+                                    <button type="button" class="btn-cart-delete" onclick="openDeleteModal(<?= $itemId ?>)">
                                         Hapus
                                     </button>
                                 </div>
@@ -597,7 +628,6 @@ $isCartEmpty = empty($cartData);
                         <button type="submit" class="btn-cart-checkout">Checkout</button>
                     </div>
                 <?php endif; ?>
-                
             </form>
         </div>
     </main>
@@ -617,10 +647,8 @@ $isCartEmpty = empty($cartData);
                     <span>Anda dapat menambahkannya<br>kembali kapan saja.</span>
                 </div>
 
-                <!-- Form khusus untuk menghapus (Metode POST ke endpoint penghapusan) -->
                 <form action="/cart/remove" method="POST" class="delete-modal-actions w-100">
                     <input type="hidden" name="asset_id" id="deleteTargetId" value="">
-                    
                     <button type="button" class="btn-cancel-delete" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn-confirm-delete">
                         <i class="bi bi-trash3"></i>
@@ -653,33 +681,43 @@ $isCartEmpty = empty($cartData);
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Membuka modal konfirmasi hapus dan menyisipkan ID aset ke input form tersembunyi
+        let deleteModalInstance = null;
+
         function openDeleteModal(assetId) {
-            document.getElementById('deleteTargetId').value = assetId;
+            document.getElementById('deleteTargetId').value = String(assetId);
             const modalEl = document.getElementById('deleteConfirmModal');
-            const modal = new bootstrap.Modal(modalEl);
-            modal.show();
+            if (!deleteModalInstance) {
+                deleteModalInstance = new bootstrap.Modal(modalEl);
+            }
+            deleteModalInstance.show();
         }
 
         document.addEventListener('DOMContentLoaded', function() {
-            // Dropdown Profil Header
             const dropdownBtn = document.getElementById('profileDropdownBtn');
             const dropdownMenu = document.getElementById('profileDropdownMenu');
 
             if (dropdownBtn && dropdownMenu) {
                 dropdownBtn.addEventListener('click', function(e) {
                     e.stopPropagation();
-                    dropdownMenu.classList.toggle('show');
+                    const isShown = dropdownMenu.classList.toggle('show');
+                    dropdownBtn.setAttribute('aria-expanded', isShown ? 'true' : 'false');
                 });
 
                 document.addEventListener('click', function(e) {
                     if (!dropdownMenu.contains(e.target) && !dropdownBtn.contains(e.target)) {
                         dropdownMenu.classList.remove('show');
+                        dropdownBtn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') {
+                        dropdownMenu.classList.remove('show');
+                        dropdownBtn.setAttribute('aria-expanded', 'false');
                     }
                 });
             }
 
-            // Validasi sebelum submit form checkout
             const cartForm = document.getElementById('cartForm');
             if (cartForm) {
                 cartForm.addEventListener('submit', function(e) {
@@ -693,4 +731,5 @@ $isCartEmpty = empty($cartData);
         });
     </script>
 </body>
+
 </html>

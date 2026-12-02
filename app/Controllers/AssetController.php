@@ -13,16 +13,20 @@ class AssetController extends Controller {
         $publicId = isset($_GET['id']) ? trim((string) $_GET['id']) : '';
 
         if ($publicId === '') {
+            http_response_code(400);
             echo "<div style='padding:50px; text-align:center;'><h2>Error: ID Aset tidak ditemukan!</h2><p>Pastikan Anda mengklik aset dari halaman Beranda atau Eksplorasi.</p></div>";
             return;
         }
 
-        // 2. Tarik data aset dari Supabase
-        $assetModel = new Asset();
-        $asset = $assetModel->getAssetById($publicId);
+        // 2. Tarik data aset dari Supabase (termasuk validasi UUID & hak akses draf)
+        $assetModel   = new Asset();
+        $viewerUserId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
+        $viewerRole   = (string) ($_SESSION['role'] ?? '');
+        $asset        = $assetModel->getAssetById($publicId, $viewerUserId, $viewerRole);
 
         if (!$asset) {
-            echo "<div style='padding:50px; text-align:center;'><h2>Error: Aset tidak ditemukan!</h2><p>ID Aset: " . htmlspecialchars($publicId) . "</p></div>";
+            http_response_code(404);
+            echo "<div style='padding:50px; text-align:center;'><h2>Error: Aset tidak ditemukan!</h2><p>ID Aset: " . htmlspecialchars($publicId, ENT_QUOTES, 'UTF-8') . "</p></div>";
             return;
         }
 
@@ -102,7 +106,7 @@ class AssetController extends Controller {
 
         // 8. Kirim ke view detail.php
         $this->view('asset/detail', [
-            'title'         => htmlspecialchars($asset['title'] ?? 'Detail') . ' - IndoFX',
+            'title'         => ($asset['title'] ?? 'Detail') . ' - IndoFX',
             'asset'         => $asset,
             'detail'        => $detail,
             'categoryLabel' => $asset['category_name'] ?? 'Kategori',
