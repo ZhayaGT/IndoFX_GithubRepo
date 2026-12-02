@@ -18,12 +18,18 @@ final class AdminBackendTest extends TestCase
     protected function setUp(): void
     {
         $dsn = getenv('ADMIN_TEST_DSN');
-        if (!$dsn) $this->markTestSkipped('Set ADMIN_TEST_DSN to a disposable local PostgreSQL database.');
+        if (!$dsn) {
+            $this->markTestSkipped('Set ADMIN_TEST_DSN to a disposable local PostgreSQL database.');
+        }
         if (!str_contains($dsn, 'host=127.0.0.1;')) {
             $this->fail('Admin tests only accept a local PostgreSQL connection.');
         }
-        $this->db = new PDO($dsn, getenv('ADMIN_TEST_USER') ?: null, null,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+        $this->db = new PDO(
+            $dsn,
+            getenv('ADMIN_TEST_USER') ?: null,
+            null,
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
+        );
         $this->schema = 'admin_test_' . bin2hex(random_bytes(6));
         $this->db->exec('CREATE SCHEMA ' . $this->schema);
         $this->db->exec('SET search_path TO ' . $this->schema);
@@ -39,7 +45,9 @@ final class AdminBackendTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->schema, $this->db)) {
-            if ($this->db->inTransaction()) $this->db->rollBack();
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
             $this->db->exec('DROP SCHEMA ' . $this->schema . ' CASCADE');
         }
     }

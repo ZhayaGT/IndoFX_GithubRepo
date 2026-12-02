@@ -4,11 +4,13 @@ namespace IndoFX\Controllers;
 
 use IndoFX\Core\Controller;
 use IndoFX\Core\Database;
+use IndoFX\Services\SupabaseStorage;
 use PDO;
 
-class SellerDashboardController extends Controller {
-
-    private function requireSeller() {
+class SellerDashboardController extends Controller
+{
+    private function requireSeller()
+    {
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('/login');
         }
@@ -18,7 +20,8 @@ class SellerDashboardController extends Controller {
     }
 
     // 1. Halaman Dashboard Utama (/dashboard -> dashboard/main.php)
-    public function index() {
+    public function index()
+    {
         $this->requireSeller();
         $db = Database::getInstance()->getConnection();
         $sellerId = (int) $_SESSION['user_id'];
@@ -51,7 +54,7 @@ class SellerDashboardController extends Controller {
 
         // Ambil riwayat transaksi penjualan aset milik penjual ini (status lunas)
         $stmtSales = $db->prepare("
-            SELECT 
+            SELECT
                 t.invoice_number,
                 a.title AS asset_title,
                 td.price,
@@ -98,7 +101,8 @@ class SellerDashboardController extends Controller {
     }
 
     // 2. Halaman Semua Aset Saya (/dashboard/assets -> dashboard/assets.php)
-    public function assets() {
+    public function assets()
+    {
         $this->requireSeller();
         $db = Database::getInstance()->getConnection();
         $sellerId = (int) $_SESSION['user_id'];
@@ -122,7 +126,8 @@ class SellerDashboardController extends Controller {
     }
 
     // 4. Menampilkan Form Tambah / Edit Aset (/dashboard/add-asset)
-    public function addAssetForm() {
+    public function addAssetForm()
+    {
         $this->requireSeller();
         $db = Database::getInstance()->getConnection();
         $sellerId = (int) $_SESSION['user_id'];
@@ -149,8 +154,8 @@ class SellerDashboardController extends Controller {
 
         if ($editId > 0) {
             $stmtAsset = $db->prepare("
-                SELECT * FROM assets 
-                WHERE id = :id AND seller_id = :seller_id AND deleted_at IS NULL 
+                SELECT * FROM assets
+                WHERE id = :id AND seller_id = :seller_id AND deleted_at IS NULL
                 LIMIT 1
             ");
             $stmtAsset->execute([':id' => $editId, ':seller_id' => $sellerId]);
@@ -182,7 +187,14 @@ class SellerDashboardController extends Controller {
     }
 
     // 3. Memproses Tambah Aset Baru (POST /dashboard/add-asset)
-    public function storeAsset() {
+    public function withdrawals(): void
+    {
+        $this->requireSeller();
+        $this->view('dashboard/withdrawals');
+    }
+
+    public function storeAsset()
+    {
         $this->requireSeller();
         $db = Database::getInstance()->getConnection();
         $sellerId = (int) $_SESSION['user_id'];
@@ -212,6 +224,10 @@ class SellerDashboardController extends Controller {
         }
 
         $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $title), '-')) . '-' . time();
+
+        $uploadedObjects = [];
+        $storage         = new SupabaseStorage();
+        $maxFileSize     = 50 * 1024 * 1024; // 50MB
 
         try {
             $db->beginTransaction();
@@ -243,62 +259,86 @@ class SellerDashboardController extends Controller {
             ]);
             $assetId = (int) $stmt->fetchColumn();
 
-            // 2. Upload Gambar Pratinjau (jika ada)
+            // 2. Upload Gambar Pratinjau ke bucket 'asset-previews' folder 'catalog/'
             if (isset($_FILES['preview_image']) && $_FILES['preview_image']['error'] === UPLOAD_ERR_OK) {
-                $imgDir = BASE_PATH . '/public/uploads/asset_previews/';
-                if (!is_dir($imgDir)) mkdir($imgDir, 0777, true);
-
                 $imgExt = strtolower(pathinfo($_FILES['preview_image']['name'], PATHINFO_EXTENSION));
-                $imgName = 'preview_' . $assetId . '_' . time() . '.' . $imgExt;
-                if (move_uploaded_file($_FILES['preview_image']['tmp_name'], $imgDir . $imgName)) {
-                    $db->prepare("
-                        INSERT INTO asset_images (asset_id, image_path, sort_order, created_at, updated_at)
-                        VALUES (:asset_id, :image_path, 1, NOW(), NOW())
-                    ")->execute([
-                        ':asset_id'   => $assetId,
-                        ':image_path' => '/uploads/asset_previews/' . $imgName
-                    ]);
+                if (!in_array($imgExt, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                    throw new \RuntimeException('Format gambar pratinjau harus JPG, PNG, atau WEBP.');
                 }
+                if ($_FILES['preview_image']['size'] > 10 * 1024 * 1024) {
+                    throw new \RuntimeException('Ukuran gambar pratinjau maksimal 10MB.');
+                }
+
+                $imgName   = 'preview_' . $assetId . '_' . time() . '.' . $imgExt;
+                $imgObject = 'catalog/' . $imgName;
+                $imgMime   = $_FILES['preview_image']['type'] ?: 'image/jpeg';
+
+                $storage->upload('asset-previews', $imgObject, $_FILES['preview_image']['tmp_name'], $imgMime);
+                $uploadedObjects[] = ['bucket' => 'asset-previews', 'path' => $imgObject];
+
+                $db->prepare("
+                    INSERT INTO asset_images (asset_id, image_path, sort_order, created_at, updated_at)
+                    VALUES (:asset_id, :image_path, 1, NOW(), NOW())
+                ")->execute([
+                    ':asset_id'   => $assetId,
+                    ':image_path' => $storage->storedPath('asset-previews', $imgObject)
+                ]);
             }
 
-            // 3. Upload Berkas Aset (.unitypackage / .zip / .rar)
+            // 3. Upload Berkas Paket Aset ke bucket 'game-assets' folder 'Files/'
             if (isset($_FILES['package_file']) && $_FILES['package_file']['error'] === UPLOAD_ERR_OK) {
-                $pkgDir = BASE_PATH . '/public/uploads/asset_files/';
-                if (!is_dir($pkgDir)) mkdir($pkgDir, 0777, true);
-
                 $origName = $_FILES['package_file']['name'];
                 $pkgExt   = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                $pkgName  = 'asset_' . $assetId . '_' . time() . '.' . $pkgExt;
-                if (move_uploaded_file($_FILES['package_file']['tmp_name'], $pkgDir . $pkgName)) {
-                    $db->prepare("
-                        INSERT INTO asset_files (
-                            asset_id, file_path, original_name, mime_type, extension, file_size, version, created_at, updated_at
-                        ) VALUES (
-                            :asset_id, :file_path, :original_name, :mime_type, :extension, :file_size, '1.0', NOW(), NOW()
-                        )
-                    ")->execute([
-                        ':asset_id'      => $assetId,
-                        ':file_path'     => '/uploads/asset_files/' . $pkgName,
-                        ':original_name' => $origName,
-                        ':mime_type'     => $_FILES['package_file']['type'] ?: 'application/octet-stream',
-                        ':extension'     => $pkgExt,
-                        ':file_size'     => (int) $_FILES['package_file']['size']
-                    ]);
+                if (!in_array($pkgExt, ['unitypackage', 'zip', 'rar', 'fbx'], true)) {
+                    throw new \RuntimeException('Format berkas paket harus .unitypackage, .zip, .rar, atau .fbx.');
                 }
+                if ($_FILES['package_file']['size'] > $maxFileSize) {
+                    throw new \RuntimeException('Ukuran berkas paket maksimal 50MB.');
+                }
+
+                $pkgName   = 'asset_' . $assetId . '_' . time() . '.' . $pkgExt;
+                $pkgObject = 'Files/published_assets/' . $pkgName;
+                $pkgMime   = $_FILES['package_file']['type'] ?: 'application/octet-stream';
+
+                $storage->upload('game-assets', $pkgObject, $_FILES['package_file']['tmp_name'], $pkgMime);
+                $uploadedObjects[] = ['bucket' => 'game-assets', 'path' => $pkgObject];
+
+                $db->prepare("
+                    INSERT INTO asset_files (
+                        asset_id, file_path, original_name, mime_type, extension, file_size, version, created_at, updated_at
+                    ) VALUES (
+                        :asset_id, :file_path, :original_name, :mime_type, :extension, :file_size, '1.0', NOW(), NOW()
+                    )
+                ")->execute([
+                    ':asset_id'      => $assetId,
+                    ':file_path'     => $storage->storedPath('game-assets', $pkgObject),
+                    ':original_name' => $origName,
+                    ':mime_type'     => $pkgMime,
+                    ':extension'     => $pkgExt,
+                    ':file_size'     => (int) $_FILES['package_file']['size']
+                ]);
             }
 
             $db->commit();
             $_SESSION['success_msg'] = 'Aset baru berhasil diajukan dan sedang menunggu moderasi Admin.';
             $this->redirect('/dashboard/assets');
         } catch (\Exception $e) {
-            $db->rollBack();
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            // Rollback file yang telanjur terunggah ke Supabase
+            foreach ($uploadedObjects as $obj) {
+                $storage->delete($obj['bucket'], $obj['path']);
+            }
+            error_log('Store Asset Error: ' . $e->getMessage());
             $_SESSION['error_msg'] = 'Gagal menyimpan aset: ' . $e->getMessage();
             $this->redirect('/dashboard/add-asset');
         }
     }
 
     // 4. Memproses Edit & Perbarui Aset (POST /dashboard/edit-asset)
-    public function updateAsset() {
+    public function updateAsset()
+    {
         $this->requireSeller();
         $db = Database::getInstance()->getConnection();
         $sellerId = (int) $_SESSION['user_id'];
@@ -338,6 +378,10 @@ class SellerDashboardController extends Controller {
         $priceChanged  = ((int) $oldAsset['price'] !== $newPrice);
         $newStatus     = ($hasNewPackage || $priceChanged) ? 'pending' : $oldAsset['status'];
 
+        $uploadedObjects = [];
+        $storage         = new SupabaseStorage();
+        $maxFileSize     = 50 * 1024 * 1024; // 50MB
+
         try {
             $db->beginTransaction();
 
@@ -371,65 +415,88 @@ class SellerDashboardController extends Controller {
                 ':seller_id'         => $sellerId
             ]);
 
-            // Jika upload gambar pratinjau baru
+            // Jika upload gambar pratinjau baru ke 'asset-previews/catalog/'
             if (isset($_FILES['preview_image']) && $_FILES['preview_image']['error'] === UPLOAD_ERR_OK) {
-                $imgDir = BASE_PATH . '/public/uploads/asset_previews/';
-                if (!is_dir($imgDir)) mkdir($imgDir, 0777, true);
-
-                $imgExt  = strtolower(pathinfo($_FILES['preview_image']['name'], PATHINFO_EXTENSION));
-                $imgName = 'preview_' . $assetId . '_' . time() . '.' . $imgExt;
-                if (move_uploaded_file($_FILES['preview_image']['tmp_name'], $imgDir . $imgName)) {
-                    $db->prepare("DELETE FROM asset_images WHERE asset_id = :id AND sort_order = 1")->execute([':id' => $assetId]);
-                    $db->prepare("
-                        INSERT INTO asset_images (asset_id, image_path, sort_order, created_at, updated_at)
-                        VALUES (:asset_id, :image_path, 1, NOW(), NOW())
-                    ")->execute([
-                        ':asset_id'   => $assetId,
-                        ':image_path' => '/uploads/asset_previews/' . $imgName
-                    ]);
+                $imgExt = strtolower(pathinfo($_FILES['preview_image']['name'], PATHINFO_EXTENSION));
+                if (!in_array($imgExt, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                    throw new \RuntimeException('Format gambar pratinjau harus JPG, PNG, atau WEBP.');
                 }
+                if ($_FILES['preview_image']['size'] > 10 * 1024 * 1024) {
+                    throw new \RuntimeException('Ukuran gambar pratinjau maksimal 10MB.');
+                }
+
+                $imgName   = 'preview_' . $assetId . '_' . time() . '.' . $imgExt;
+                $imgObject = 'catalog/' . $imgName;
+                $imgMime   = $_FILES['preview_image']['type'] ?: 'image/jpeg';
+
+                $storage->upload('asset-previews', $imgObject, $_FILES['preview_image']['tmp_name'], $imgMime);
+                $uploadedObjects[] = ['bucket' => 'asset-previews', 'path' => $imgObject];
+
+                $db->prepare("DELETE FROM asset_images WHERE asset_id = :id AND sort_order = 1")->execute([':id' => $assetId]);
+                $db->prepare("
+                    INSERT INTO asset_images (asset_id, image_path, sort_order, created_at, updated_at)
+                    VALUES (:asset_id, :image_path, 1, NOW(), NOW())
+                ")->execute([
+                    ':asset_id'   => $assetId,
+                    ':image_path' => $storage->storedPath('asset-previews', $imgObject)
+                ]);
             }
 
-            // Jika upload berkas paket versi baru
+            // Jika upload berkas paket versi baru ke 'game-assets/Files/'
             if ($hasNewPackage) {
-                $pkgDir = BASE_PATH . '/public/uploads/asset_files/';
-                if (!is_dir($pkgDir)) mkdir($pkgDir, 0777, true);
-
                 $origName = $_FILES['package_file']['name'];
                 $pkgExt   = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                $pkgName  = 'asset_' . $assetId . '_' . time() . '.' . $pkgExt;
-                if (move_uploaded_file($_FILES['package_file']['tmp_name'], $pkgDir . $pkgName)) {
-                    $db->prepare("
-                        INSERT INTO asset_files (
-                            asset_id, file_path, original_name, mime_type, extension, file_size, version, created_at, updated_at
-                        ) VALUES (
-                            :asset_id, :file_path, :original_name, :mime_type, :extension, :file_size, '1.1', NOW(), NOW()
-                        )
-                    ")->execute([
-                        ':asset_id'      => $assetId,
-                        ':file_path'     => '/uploads/asset_files/' . $pkgName,
-                        ':original_name' => $origName,
-                        ':mime_type'     => $_FILES['package_file']['type'] ?: 'application/octet-stream',
-                        ':extension'     => $pkgExt,
-                        ':file_size'     => (int) $_FILES['package_file']['size']
-                    ]);
+                if (!in_array($pkgExt, ['unitypackage', 'zip', 'rar', 'fbx'], true)) {
+                    throw new \RuntimeException('Format berkas paket harus .unitypackage, .zip, .rar, atau .fbx.');
                 }
+                if ($_FILES['package_file']['size'] > $maxFileSize) {
+                    throw new \RuntimeException('Ukuran berkas paket maksimal 50MB.');
+                }
+
+                $pkgName   = 'asset_' . $assetId . '_' . time() . '.' . $pkgExt;
+                $pkgObject = 'Files/published_assets/' . $pkgName;
+                $pkgMime   = $_FILES['package_file']['type'] ?: 'application/octet-stream';
+
+                $storage->upload('game-assets', $pkgObject, $_FILES['package_file']['tmp_name'], $pkgMime);
+                $uploadedObjects[] = ['bucket' => 'game-assets', 'path' => $pkgObject];
+
+                $db->prepare("
+                    INSERT INTO asset_files (
+                        asset_id, file_path, original_name, mime_type, extension, file_size, version, created_at, updated_at
+                    ) VALUES (
+                        :asset_id, :file_path, :original_name, :mime_type, :extension, :file_size, '1.1', NOW(), NOW()
+                    )
+                ")->execute([
+                    ':asset_id'      => $assetId,
+                    ':file_path'     => $storage->storedPath('game-assets', $pkgObject),
+                    ':original_name' => $origName,
+                    ':mime_type'     => $pkgMime,
+                    ':extension'     => $pkgExt,
+                    ':file_size'     => (int) $_FILES['package_file']['size']
+                ]);
             }
 
             $db->commit();
             $_SESSION['success_msg'] = 'Perubahan aset berhasil disimpan!';
             $this->redirect('/dashboard/assets');
         } catch (\Exception $e) {
-            $db->rollBack();
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            foreach ($uploadedObjects as $obj) {
+                $storage->delete($obj['bucket'], $obj['path']);
+            }
+            error_log('Update Asset Error: ' . $e->getMessage());
             $_SESSION['error_msg'] = 'Gagal memperbarui aset: ' . $e->getMessage();
             $this->redirect('/dashboard/add-asset?edit_id=' . $assetId);
         }
     }
 
     // Helper: Tarik daftar aset penjual beserta jumlah terjual & unduhan
-    private function fetchSellerAssets(PDO $db, int $sellerId): array {
+    private function fetchSellerAssets(PDO $db, int $sellerId): array
+    {
         $sql = "
-            SELECT 
+            SELECT
                 a.id,
                 a.public_id,
                 a.title,
@@ -492,7 +559,8 @@ class SellerDashboardController extends Controller {
     }
 
     // 5. Halaman Riwayat Transaksi Penjualan (/dashboard/transactions)
-    public function transactions() {
+    public function transactions()
+    {
         $this->requireSeller();
         $db = Database::getInstance()->getConnection();
         $sellerId = (int) $_SESSION['user_id'];
@@ -510,7 +578,7 @@ class SellerDashboardController extends Controller {
 
         // Ambil seluruh transaksi penjualan aset milik penjual ini
         $stmt = $db->prepare("
-            SELECT 
+            SELECT
                 t.invoice_number,
                 t.midtrans_transaction_id,
                 a.title AS asset_title,
@@ -550,6 +618,7 @@ class SellerDashboardController extends Controller {
 
         $this->view('dashboard/transactions', [
             'storeName'    => $storeName,
+            'sellerAssets' => $this->fetchSellerAssets($db, $sellerId),
             'transactions' => $transactions
         ]);
     }

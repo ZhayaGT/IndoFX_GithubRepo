@@ -168,21 +168,21 @@ $storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''),
 
                 <div class="row g-3">
                     <?php foreach ($latestAssets as $asset): ?>
-                        <div class="col-12 col-sm-6 col-lg-3"> 
+                        <div class="col-12 col-sm-6 col-lg-3">
                             <div class="asset-card-figma h-100 d-flex flex-column">
-                                
+
                                 <!-- 1. Perbaikan URL Gambar & htmlspecialchars -->
                                 <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
-                                    <?php 
-                                    $thumbnailFile = $asset['thumbnail'] ?? ''; 
-                                    
-                                    if (empty($thumbnailFile)) {
-                                        $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                    } elseif (strpos($thumbnailFile, 'http') === 0) {
-                                        $imageUrl = $thumbnailFile; 
-                                    } else {
-                                        $imageUrl = $storageBasePath . $thumbnailFile;
-                                    }
+                                    <?php
+                                        $thumbnailFile = $asset['thumbnail'] ?? '';
+
+                                        if (empty($thumbnailFile)) {
+                                            $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
+                                        } elseif (strpos($thumbnailFile, 'http') === 0 || strpos($thumbnailFile, '/') === 0) {
+                                            $imageUrl = $thumbnailFile;
+                                        } else {
+                                            $imageUrl = $storageBasePath . $thumbnailFile;
+                                        }
                                     ?>
                                     <img src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($asset['title'] ?? 'Aset IndoFX') ?>" style="width: 100%; height: 175px; object-fit: cover;">
                                 </a>
@@ -193,16 +193,16 @@ $storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''),
                                         <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="text-decoration-none text-muted small seller-link-hover">
                                             <?= htmlspecialchars($asset['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
                                         </a>
-                                        
+
                                         <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="text-decoration-none d-block">
                                             <h6 class="asset-name"><?= htmlspecialchars($asset['title'] ?? '') ?></h6>
                                         </a>
 
                                         <!-- 3. Badge Pipeline Dinamis -->
                                         <div class="d-flex gap-1 mb-2 flex-wrap">
-                                            <?php 
+                                            <?php
                                             $pipeline = $asset['render_pipeline'] ?? '';
-                                            
+
                                             // Perhatikan penambahan kata -pipeline- pada nama class
                                             if (stripos($pipeline, 'Built-in') !== false) {
                                                 echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
@@ -219,13 +219,12 @@ $storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''),
                                             ?>
                                         </div>
                                     </div>
-                                    
+
                                     <!-- 4. Format Harga Dinamis (Mencegah "Rp0") -->
                                     <div class="d-flex justify-content-between align-items-center pt-1">
                                         <span class="asset-price">
                                             <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
                                         </span>
-                                        <i class="bi bi-download asset-dl-icon"></i>
                                     </div>
                                 </div>
                             </div>
@@ -246,18 +245,18 @@ $storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''),
 
                 <div class="row g-3">
                     <?php foreach ($freeAssets as $asset): ?>
-                        <div class="col-12 col-sm-6 col-lg-3"> 
+                        <div class="col-12 col-sm-6 col-lg-3">
                             <div class="asset-card-figma h-100 d-flex flex-column">
-                                
+
                                 <!-- 1. Perbaikan URL Gambar & htmlspecialchars -->
                                 <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
-                                    <?php 
-                                    $thumbnailFile = $asset['thumbnail'] ?? ''; 
-                                    
+                                    <?php
+                                    $thumbnailFile = $asset['thumbnail'] ?? '';
+
                                     if (empty($thumbnailFile)) {
                                         $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
                                     } elseif (strpos($thumbnailFile, 'http') === 0) {
-                                        $imageUrl = $thumbnailFile; 
+                                        $imageUrl = $thumbnailFile;
                                     } else {
                                         $imageUrl = $storageBasePath . $thumbnailFile;
                                     }
@@ -271,16 +270,16 @@ $storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''),
                                         <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="text-decoration-none text-muted small seller-link-hover">
                                             <?= htmlspecialchars($asset['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
                                         </a>
-                                        
+
                                         <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="text-decoration-none d-block">
                                             <h6 class="asset-name"><?= htmlspecialchars($asset['title'] ?? '') ?></h6>
                                         </a>
-                                        
+
                                         <!-- 3. Badge Pipeline Dinamis -->
                                         <div class="d-flex gap-1 mb-2 flex-wrap">
-                                            <?php 
+                                            <?php
                                             $pipeline = $asset['render_pipeline'] ?? '';
-                                            
+
                                             // Perhatikan penambahan kata -pipeline- pada nama class
                                             if (stripos($pipeline, 'Built-in') !== false) {
                                                 echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
@@ -297,13 +296,12 @@ $storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''),
                                             ?>
                                         </div>
                                     </div>
-                                    
+
                                     <!-- 4. Format Harga Dinamis (Mencegah "Rp0") -->
                                     <div class="d-flex justify-content-between align-items-center pt-1">
                                         <span class="asset-price">
                                             <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
                                         </span>
-                                        <i class="bi bi-download asset-dl-icon"></i>
                                     </div>
                                 </div>
                             </div>

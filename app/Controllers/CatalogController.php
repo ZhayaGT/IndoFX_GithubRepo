@@ -5,48 +5,48 @@ namespace IndoFX\Controllers;
 use IndoFX\Core\Controller;
 use IndoFX\Models\Asset;
 
-class CatalogController extends Controller {
-    // Jumlah aset per halaman katalog.
-    private const PER_PAGE = 6;
+class CatalogController extends Controller
+{
+    public function explore()
+    {
+        $assetModel = new Asset();
 
-    public function explore() {
-        $assetModel = new \IndoFX\Models\Asset();
-        
-        // Pengecekan status gratis dari URL (?is_free=1) maupun Form Radio (?price_filter_radio=free)
-        $isFree = (isset($_GET['is_free']) && $_GET['is_free'] == '1') || 
-                  (isset($_GET['price_filter_radio']) && $_GET['price_filter_radio'] === 'free') 
+        $isFree = (isset($_GET['is_free']) && $_GET['is_free'] == '1') ||
+                  (isset($_GET['price_filter_radio']) && $_GET['price_filter_radio'] === 'free')
                   ? '1' : '0';
 
-        // Tangkap parameter URL
+        $page  = max(1, (int) ($_GET['page'] ?? 1));
+        $limit = 9;
+
+        $allowedSorts = ['terbaru', 'populer', 'harga_rendah', 'harga_tinggi'];
+        $sort         = is_string($_GET['sort'] ?? '') && in_array($_GET['sort'] ?? '', $allowedSorts, true)
+            ? $_GET['sort']
+            : 'terbaru';
+
         $filters = [
-            'q'             => $_GET['q'] ?? '',
-            'category'      => $_GET['category'] ?? [],
-            'min_price'     => $_GET['min_price'] ?? '',
-            'max_price'     => $_GET['max_price'] ?? '',
+            'q'             => is_string($_GET['q'] ?? '') ? trim($_GET['q'] ?? '') : '',
+            'category'      => is_array($_GET['category'] ?? null) ? array_values(array_filter($_GET['category'], 'is_string')) : [],
+            'min_price'     => is_numeric($_GET['min_price'] ?? null) ? max(0, (int) $_GET['min_price']) : '',
+            'max_price'     => is_numeric($_GET['max_price'] ?? null) ? max(0, (int) $_GET['max_price']) : '',
             'is_free'       => $isFree,
-            'pipeline'      => $_GET['pipeline'] ?? [],
-            'unity_version' => $_GET['unity_version'] ?? '',
-            'sort'          => $_GET['sort'] ?? 'terbaru',
+            'pipeline'      => is_array($_GET['pipeline'] ?? null) ? array_values(array_filter($_GET['pipeline'], 'is_string')) : [],
+            'unity_version' => is_string($_GET['unity_version'] ?? '') ? ($_GET['unity_version'] ?? '') : '',
+            'sort'          => $sort,
+            'limit'         => $limit,
+            'offset'        => ($page - 1) * $limit
         ];
 
-        $page = max(1, (int) ($_GET['page'] ?? 1));
-
-        $total = $assetModel->countFilteredAssets($filters);
-        $totalPages = max(1, (int) ceil($total / self::PER_PAGE));
-        $page = min($page, $totalPages);
-
-        $filteredAssets = $assetModel->getFilteredAssets($filters + [
-            'limit'  => self::PER_PAGE,
-            'offset' => ($page - 1) * self::PER_PAGE,
-        ]);
+        $filteredAssets   = $assetModel->getFilteredAssets($filters);
+        $totalAssetsCount = $assetModel->getTotalFilteredAssetsCount($filters);
+        $totalPages       = (int) ceil($totalAssetsCount / $limit);
 
         $this->view('catalog/explore', [
             'title'       => 'Jelajahi Katalog IndoFX',
             'assets'      => $filteredAssets,
-            'totalAssets' => $total,
-            'filters'     => $filters, // Kirim kembali ke view agar filter tetap tercentang
+            'totalAssets' => $totalAssetsCount,
+            'filters'     => $filters,
             'page'        => $page,
-            'totalPages'  => $totalPages,
+            'totalPages'  => $totalPages
         ]);
     }
 }

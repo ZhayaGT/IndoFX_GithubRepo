@@ -10,8 +10,11 @@ class Admin extends Model
 {
     public function __construct(?PDO $connection = null)
     {
-        if ($connection !== null) $this->db = $connection;
-        else parent::__construct();
+        if ($connection !== null) {
+            $this->db = $connection;
+        } else {
+            parent::__construct();
+        }
     }
 
     public function users(): array
@@ -91,7 +94,9 @@ class Admin extends Model
                 VALUES (:name, :slug, :icon, :description)');
         }
         $stmt->execute($params);
-        if ($stmt->rowCount() === 0) throw new DomainException('Kategori tidak ditemukan.');
+        if ($stmt->rowCount() === 0) {
+            throw new DomainException('Kategori tidak ditemukan.');
+        }
     }
 
     public function deleteCategory(mixed $id): void
@@ -100,7 +105,9 @@ class Admin extends Model
         $stmt = $this->db->prepare('DELETE FROM categories c WHERE c.id=:id
             AND NOT EXISTS (SELECT 1 FROM assets a WHERE a.category_id=c.id)');
         $stmt->execute(['id' => $this->id($id)]);
-        if (!$stmt->rowCount()) throw new DomainException('Kategori tidak ditemukan atau masih digunakan oleh aset.');
+        if (!$stmt->rowCount()) {
+            throw new DomainException('Kategori tidak ditemukan atau masih digunakan oleh aset.');
+        }
     }
 
     public function review(string $type, array $data, int $adminId): void
@@ -120,7 +127,9 @@ class Admin extends Model
             $stmt = $this->db->prepare("SELECT * FROM $table WHERE $key=:id $extra FOR UPDATE");
             $stmt->execute(['id' => $id]);
             $submission = $stmt->fetch();
-            if (!$submission || $submission['status'] !== 'pending') throw new DomainException('Pengajuan tidak ditemukan atau sudah diproses. Muat ulang halaman.');
+            if (!$submission || $submission['status'] !== 'pending') {
+                throw new DomainException('Pengajuan tidak ditemukan atau sudah diproses. Muat ulang halaman.');
+            }
             if ($type === 'seller') {
                 $stmt = $this->db->prepare('SELECT role, is_active FROM users WHERE id=:id FOR UPDATE');
                 $stmt->execute(['id' => $id]);
@@ -162,13 +171,17 @@ class Admin extends Model
         $stmt->bindValue(':active', $status === 'active', PDO::PARAM_BOOL);
         $stmt->bindValue(':id', $id, PDO::PARAM_INT);
         $stmt->execute();
-        if (!$stmt->rowCount()) throw new DomainException('Akun tidak ditemukan, merupakan admin, atau belum mendapat persetujuan penjual.');
+        if (!$stmt->rowCount()) {
+            throw new DomainException('Akun tidak ditemukan, merupakan admin, atau belum mendapat persetujuan penjual.');
+        }
     }
 
     private function id(mixed $value): int
     {
         $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($id === false) throw new DomainException('ID tidak valid.');
+        if ($id === false) {
+            throw new DomainException('ID tidak valid.');
+        }
         return $id;
     }
 }

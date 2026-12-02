@@ -5,18 +5,19 @@ namespace IndoFX\Controllers;
 use IndoFX\Core\Controller;
 use IndoFX\Models\Transaction;
 
-class UserController extends Controller {
-
-    public function invoiceHistory() {
+class UserController extends Controller
+{
+    public function invoiceHistory()
+    {
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('/login');
         }
 
         $txModel = new Transaction();
-        
+
         // Menarik semua induk transaksi
         $rawTransactions = $txModel->getUserTransactions($_SESSION['user_id']);
-        
+
         // Konfigurasi Midtrans untuk cek status transaksi pending di localhost
         \Midtrans\Config::$serverKey = $_ENV['MIDTRANS_SERVER_KEY'] ?? getenv('MIDTRANS_SERVER_KEY');
         \Midtrans\Config::$isProduction = ($_ENV['MIDTRANS_IS_PRODUCTION'] ?? getenv('MIDTRANS_IS_PRODUCTION')) === 'true';
@@ -54,7 +55,7 @@ class UserController extends Controller {
             // Menarik detail barang untuk setiap transaksi berdasarkan ID
             $rawItems = $txModel->getTransactionDetails($tx['id']);
             $items = [];
-            
+
             foreach ($rawItems as $item) {
                 $items[] = [
                     'title' => $item['title'] ?? 'Aset Terhapus',
@@ -65,8 +66,11 @@ class UserController extends Controller {
             // Format status Midtrans
             $statusDb = strtolower($tx['status']);
             $status = 'Tertunda';
-            if (in_array($statusDb, ['settlement', 'capture', 'success'])) $status = 'Berhasil';
-            elseif (in_array($statusDb, ['cancel', 'expire', 'deny', 'failed'])) $status = 'Gagal';
+            if (in_array($statusDb, ['settlement', 'capture', 'success'])) {
+                $status = 'Berhasil';
+            } elseif (in_array($statusDb, ['cancel', 'expire', 'deny', 'failed'])) {
+                $status = 'Gagal';
+            }
 
             // Masukkan ke array
             $formattedTransactions[] = [

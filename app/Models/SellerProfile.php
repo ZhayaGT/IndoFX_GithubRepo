@@ -5,9 +5,11 @@ namespace IndoFX\Models;
 use IndoFX\Core\Model;
 use PDO;
 
-class SellerProfile extends Model {
+class SellerProfile extends Model
+{
     // Profil toko satu penjual; null bila belum pernah disimpan.
-    public function find(int $userId): ?array {
+    public function find(int $userId): ?array
+    {
         $stmt = $this->db->prepare("SELECT * FROM seller_profiles WHERE user_id = :id");
         $stmt->bindValue(':id', $userId, PDO::PARAM_INT);
         $stmt->execute();
@@ -18,7 +20,8 @@ class SellerProfile extends Model {
     }
 
     // Simpan atau perbarui profil toko dalam satu pernyataan.
-    public function upsert(int $userId, array $data): void {
+    public function upsert(int $userId, array $data): void
+    {
         $stmt = $this->db->prepare(
             "INSERT INTO seller_profiles
                 (user_id, store_name, address, reason, portfolio_url, website_url, payout_number, payout_account_name)

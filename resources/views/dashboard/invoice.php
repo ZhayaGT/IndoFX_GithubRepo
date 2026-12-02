@@ -4,17 +4,8 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$userName = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
-$userKey  = (string) ($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
-
-$initials = '';
-$words = preg_split('/\s+/', trim($userName)) ?: [];
-foreach (array_slice($words, 0, 2) as $word) {
-    $initials .= mb_strtoupper(mb_substr($word, 0, 1));
-}
-if ($initials === '') {
-    $initials = 'U';
-}
+$userName  = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
+$userEmail = (string) ($_SESSION['email'] ?? '');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -24,7 +15,6 @@ if ($initials === '') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Riwayat Transaksi - IndoFX</title>
 
-    <!-- Google Fonts & Bootstrap Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -39,21 +29,23 @@ if ($initials === '') {
             display: flex;
             flex-direction: column;
             font-family: 'Inter', sans-serif;
+            color: #1A1A1A;
         }
 
         .page-title {
-            font-size: 2rem;
+            font-size: 1.95rem;
             font-weight: 800;
             color: #1A1A1A;
-            margin-bottom: 24px;
+            margin-bottom: 22px;
         }
 
+        /* Tabel Riwayat Sesuai Figma */
         .table-custom-container {
             background-color: #ffffff;
-            border: 1.5px solid #2B2129;
-            border-radius: 8px;
+            border: 1px solid #DFD5CC;
+            border-radius: 10px;
             overflow: hidden;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+            box-shadow: 0 3px 12px rgba(43, 33, 41, 0.04);
         }
 
         .table-custom {
@@ -62,77 +54,86 @@ if ($initials === '') {
             border-collapse: collapse;
         }
 
-        .table-custom th {
-            background-color: #ffffff;
-            font-size: 0.85rem;
+        .table-custom thead th {
+            background-color: #F3F4F6;
+            font-size: 0.82rem;
             font-weight: 700;
-            color: #2b2129;
-            padding: 16px;
-            border-bottom: 1.5px solid #2B2129;
+            color: #4B5563;
+            padding: 14px 16px;
+            border-bottom: 1px solid #E5E7EB;
+            white-space: nowrap;
         }
 
-        .table-custom td {
+        .table-custom tbody td {
             padding: 16px;
-            font-size: 0.88rem;
+            font-size: 0.85rem;
             vertical-align: middle;
-            border-bottom: 1px solid #efe0d5;
+            border-bottom: 1px solid #F1EAE4;
+            color: #1F2937;
         }
 
-        .table-custom tr:last-child td {
+        .table-custom tbody tr:last-child td {
             border-bottom: none;
         }
 
+        .table-custom tbody tr.tx-row-active {
+            background-color: #FDF7F2;
+        }
+
         .badge-status-berhasil {
-            background-color: #2e7d32;
+            background-color: #1B7F3A;
             color: #ffffff;
             font-weight: 700;
             font-size: 0.72rem;
-            padding: 4px 12px;
-            border-radius: 4px;
+            padding: 4px 14px;
+            border-radius: 999px;
             display: inline-block;
+            white-space: nowrap;
         }
 
         .badge-status-tertunda {
-            background-color: #ed6c02;
+            background-color: #D97706;
             color: #ffffff;
             font-weight: 700;
             font-size: 0.72rem;
-            padding: 4px 12px;
-            border-radius: 4px;
+            padding: 4px 14px;
+            border-radius: 999px;
             display: inline-block;
+            white-space: nowrap;
         }
 
         .badge-status-gagal {
-            background-color: #d32f2f;
+            background-color: #A3161C;
             color: #ffffff;
             font-weight: 700;
             font-size: 0.72rem;
-            padding: 4px 12px;
-            border-radius: 4px;
+            padding: 4px 14px;
+            border-radius: 999px;
             display: inline-block;
+            white-space: nowrap;
         }
 
         .btn-view-invoice {
-            color: #0d6efd;
+            color: #0D6EFD;
             font-weight: 700;
-            text-decoration: none;
+            text-decoration: underline;
+            text-underline-offset: 2px;
             cursor: pointer;
-            font-size: 0.86rem;
-            line-height: 1.2;
-            display: inline-block;
+            font-size: 0.84rem;
+            white-space: nowrap;
         }
 
         .btn-view-invoice:hover {
-            text-decoration: underline;
+            color: #0A58CA;
         }
 
-        /* Kartu Preview Invoice Kanan */
+        /* Kartu Preview Invoice Kanan Sesuai Figma */
         .invoice-preview-card {
             background-color: #ffffff;
-            border: 1.5px solid #2B2129;
-            border-radius: 8px;
-            padding: 24px;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+            border: 1px solid #DFD5CC;
+            border-radius: 10px;
+            padding: 26px;
+            box-shadow: 0 4px 14px rgba(43, 33, 41, 0.05);
             position: sticky;
             top: 90px;
         }
@@ -140,102 +141,108 @@ if ($initials === '') {
         .invoice-card-header {
             display: flex;
             justify-content: space-between;
-            align-items: flex-start;
-            margin-bottom: 8px;
+            align-items: center;
+            margin-bottom: 10px;
         }
 
         .invoice-card-title {
-            font-size: 1.35rem;
+            font-size: 1.3rem;
             font-weight: 800;
-            color: #1a1a1a;
-            margin-bottom: 2px;
+            color: #1A1A1A;
+            margin: 0;
         }
 
         .invoice-no-text {
-            font-size: 1.05rem;
+            font-size: 0.96rem;
             font-weight: 800;
-            color: #1a1a1a;
+            color: #1A1A1A;
             margin-bottom: 2px;
         }
 
         .invoice-date-text {
             font-size: 0.8rem;
-            color: #736b66;
-            margin-bottom: 20px;
+            color: #736B66;
+            margin-bottom: 18px;
             padding-bottom: 16px;
-            border-bottom: 1px solid #efe0d5;
+            border-bottom: 1px solid #EFE4DC;
         }
 
         .invoice-section-label {
-            font-size: 0.72rem;
-            font-weight: 800;
-            color: #736b66;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #8C827B;
             letter-spacing: 0.5px;
             text-transform: uppercase;
             margin-bottom: 3px;
         }
 
         .invoice-section-value {
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             font-weight: 700;
-            color: #1a1a1a;
+            color: #1A1A1A;
             margin-bottom: 2px;
         }
 
         .invoice-section-sub {
             font-size: 0.8rem;
-            color: #736b66;
-            margin-bottom: 16px;
+            color: #736B66;
+            margin-bottom: 14px;
+        }
+
+        .invoice-meta-divider {
+            border: none;
+            border-top: 1px solid #EFE4DC;
+            margin: 16px 0;
         }
 
         .invoice-items-table {
             width: 100%;
-            margin-top: 14px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
 
         .invoice-items-table th {
-            font-size: 0.8rem;
-            font-weight: 700;
-            color: #736b66;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #736B66;
             padding-bottom: 8px;
         }
 
         .invoice-items-table td {
-            font-size: 0.88rem;
-            color: #1a1a1a;
+            font-size: 0.86rem;
+            color: #1A1A1A;
             padding: 6px 0;
+            vertical-align: top;
         }
 
         .invoice-total-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-top: 1px solid #efe0d5;
+            border-top: 1px solid #EFE4DC;
             padding-top: 16px;
             margin-top: 10px;
-            margin-bottom: 24px;
+            margin-bottom: 22px;
         }
 
         .invoice-total-label {
-            font-size: 0.95rem;
+            font-size: 0.94rem;
             font-weight: 700;
-            color: #1a1a1a;
+            color: #1A1A1A;
         }
 
         .invoice-total-amount {
-            font-size: 1.25rem;
+            font-size: 1.2rem;
             font-weight: 800;
-            color: #0d6efd;
+            color: #0D6EFD;
         }
 
         .btn-print-invoice {
             background-color: #000000;
             color: #ffffff !important;
             font-weight: 700;
-            font-size: 0.9rem;
-            padding: 12px;
-            border-radius: 6px;
+            font-size: 0.88rem;
+            padding: 11px;
+            border-radius: 8px;
             width: 100%;
             text-align: center;
             border: none;
@@ -251,14 +258,10 @@ if ($initials === '') {
         .empty-history-box {
             padding: 60px 20px;
             text-align: center;
-            color: #736b66;
+            color: #736B66;
         }
 
-        /* ==========================================
-           ATURAN CETAK (PRINT PREVIEW CLEANUP)
-           ========================================== */
         @media print {
-
             nav,
             .navbar,
             .navbar-orange,
@@ -312,8 +315,9 @@ if ($initials === '') {
                 page-break-inside: avoid;
             }
 
-            .badge-status-berhasil {
-                background-color: #2e7d32 !important;
+            .badge-status-berhasil,
+            .badge-status-tertunda,
+            .badge-status-gagal {
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
@@ -332,7 +336,7 @@ if ($initials === '') {
     <nav class="navbar navbar-orange sticky-top">
         <div class="container-figma d-flex justify-content-between align-items-center w-100">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
                     <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
                     <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
                     <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
@@ -362,39 +366,41 @@ if ($initials === '') {
             <div class="row g-4 align-items-start">
                 <div class="col-12 col-lg-7">
                     <div class="table-custom-container">
-                        <table class="table-custom">
-                            <thead>
-                                <tr>
-                                    <th>No. Invoice</th>
-                                    <th>Nama Aset</th>
-                                    <th>Tanggal</th>
-                                    <th>Total</th>
-                                    <th>Status</th>
-                                    <th>Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody id="transactionTableBody"></tbody>
-                        </table>
+                        <div class="table-responsive">
+                            <table class="table-custom">
+                                <thead>
+                                    <tr>
+                                        <th>No. Invoice</th>
+                                        <th>Nama Aset</th>
+                                        <th>Tanggal</th>
+                                        <th>Total</th>
+                                        <th>Status</th>
+                                        <th>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="transactionTableBody"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
 
                 <div class="col-12 col-lg-5">
-                    <div class="invoice-preview-card" id="invoiceCard">
+                    <div class="invoice-preview-card" id="invoiceCard" style="display: none;">
                         <div class="invoice-card-header">
-                            <div>
-                                <h4 class="invoice-card-title">INVOICE</h4>
-                                <div class="invoice-no-text" id="invNoText">-</div>
-                            </div>
-                            <span class="badge-status-berhasil" id="invBadgeStatus">Berhasil</span>
+                            <h4 class="invoice-card-title">INVOICE</h4>
+                            <span class="badge-status-tertunda" id="invBadgeStatus">Tertunda</span>
                         </div>
+                        <div class="invoice-no-text" id="invNoText">-</div>
                         <div class="invoice-date-text" id="invDateText">Tanggal: -</div>
 
                         <div class="invoice-section-label">PEMBELI</div>
                         <div class="invoice-section-value" id="invBuyerName"><?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?></div>
-                        <div class="invoice-section-sub" id="invBuyerEmail">-</div>
+                        <div class="invoice-section-sub" id="invBuyerEmail"><?= htmlspecialchars($userEmail, ENT_QUOTES, 'UTF-8') ?></div>
 
                         <div class="invoice-section-label">METODE PEMBAYARAN</div>
-                        <div class="invoice-section-value mb-4" id="invPaymentMethod">-</div>
+                        <div class="invoice-section-value" id="invPaymentMethod">-</div>
+
+                        <hr class="invoice-meta-divider">
 
                         <table class="invoice-items-table">
                             <thead>
@@ -420,53 +426,63 @@ if ($initials === '') {
         </div>
     </main>
 
-    <!-- Footer Resmi IndoFX Membentang Penuh di Dasar Halaman -->
-    <?php
-    $footerPartial = BASE_PATH . '/resources/views/partials/footer.php';
-    if (file_exists($footerPartial)) {
-        require $footerPartial;
-    } else {
-    ?>
-        <footer class="footer-main mt-auto">
-            <div class="container-figma">
-                <div class="footer-center-content">
-                    <h5 class="footer-brand-title-center">IndoFX</h5>
-                    <p class="footer-brand-desc-center">
-                        Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
-                    </p>
-                    <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                        <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                        <span style="margin: 0 16px;">08123456xxxx</span>
-                        <span>helpdesk@indofx.com</span>
-                    </div>
-                </div>
-                <div class="footer-bottom-bar">
-                    <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>
-                    <span>Dibuat dengan bangga untuk Game Developer Indonesia</span>
+    <footer class="footer-main mt-auto">
+        <div class="container-figma">
+            <div class="footer-center-content">
+                <h5 class="footer-brand-title-center">IndoFX</h5>
+                <p class="footer-brand-desc-center">
+                    Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
+                </p>
+                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
+                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">08123456xxxx</span>
+                    <span>helpdesk@indofx.com</span>
                 </div>
             </div>
-        </footer>
-    <?php } ?>
+            <div class="footer-bottom-bar">
+                <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>
+                <span>Dibuat dengan bangga untuk Game Developer Indonesia</span>
+            </div>
+        </div>
+    </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="/assets/js/navbar-auth.js"></script>
     <script>
-        const userKey = '<?= $userKey ?>';
-        // Menerima data JSON dari PHP Controller
-        const userTransactionsFromDB = <?= json_encode($transactions ?? []) ?>;
-        let userTransactions = [];
+        const userTransactions = <?= json_encode($transactions ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+        const targetOrderId = <?= json_encode(isset($_GET['order_id']) ? (string) $_GET['order_id'] : null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+        const defaultBuyerName = <?= json_encode($userName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+        const defaultBuyerEmail = <?= json_encode($userEmail, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
 
-        // Menimpa fungsi agar mengambil data dari PHP (Database)
-        function getTransactions() {
-            return userTransactionsFromDB;
+        function escapeHtml(text) {
+            return String(text === null || text === undefined ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
-        
+
+        function normalizeStatus(rawStatus) {
+            const s = String(rawStatus || '').trim().toLowerCase();
+            if (['berhasil', 'settlement', 'capture', 'paid', 'success'].includes(s)) {
+                return { label: 'Berhasil', cls: 'badge-status-berhasil' };
+            }
+            if (['gagal', 'expire', 'expired', 'cancel', 'cancelled', 'deny', 'failure', 'failed'].includes(s)) {
+                return { label: 'Gagal', cls: 'badge-status-gagal' };
+            }
+            return { label: 'Tertunda', cls: 'badge-status-tertunda' };
+        }
+
+        function formatRupiah(amount) {
+            const num = Math.round(Number(amount) || 0);
+            return num > 0 ? ('Rp' + num.toLocaleString('id-ID')) : 'Gratis';
+        }
+
         function loadTransactions() {
-            userTransactions = getTransactions();
             const tbody = document.getElementById('transactionTableBody');
             const card = document.getElementById('invoiceCard');
 
-            if (userTransactions.length === 0) {
+            if (!Array.isArray(userTransactions) || userTransactions.length === 0) {
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="6" class="empty-history-box">
@@ -483,18 +499,18 @@ if ($initials === '') {
             if (card) card.style.display = 'block';
 
             tbody.innerHTML = userTransactions.map((tx, idx) => {
-                const firstItemTitle = tx.items && tx.items.length > 0 ? tx.items[0].title : 'Aset Visual IndoFX';
-                const moreItemsCount = tx.items && tx.items.length > 1 ? ` (+${tx.items.length - 1} aset lainnya)` : '';
-                const displayTitle = firstItemTitle + moreItemsCount;
-                const totalDisplay = tx.total ? `Rp${tx.total.toLocaleString('id-ID')}` : 'Gratis';
+                const items = Array.isArray(tx.items) ? tx.items : [];
+                const firstItemTitle = items.length > 0 ? (items[0].title || 'Aset Visual IndoFX') : (tx.asset_title || 'Aset Visual IndoFX');
+                const moreCount = items.length > 1 ? ` (+${items.length - 1} aset lainnya)` : '';
+                const statusObj = normalizeStatus(tx.status);
 
                 return `
-                    <tr>
-                        <td><strong>${tx.invoice_no}</strong></td>
-                        <td>${displayTitle}</td>
-                        <td>${tx.short_date || tx.date}</td>
-                        <td><strong>${totalDisplay}</strong></td>
-                        <td><span class="${getBadgeClass(tx.status)}">${tx.status || 'Tertunda'}</span></td>
+                    <tr id="txRow_${idx}">
+                        <td><strong>${escapeHtml(tx.invoice_no || '-')}</strong></td>
+                        <td>${escapeHtml(firstItemTitle + moreCount)}</td>
+                        <td class="text-nowrap">${escapeHtml(tx.short_date || tx.date || '-')}</td>
+                        <td class="text-nowrap"><strong>${escapeHtml(formatRupiah(tx.total))}</strong></td>
+                        <td><span class="${statusObj.cls}">${statusObj.label}</span></td>
                         <td>
                             <a href="javascript:void(0)" class="btn-view-invoice" onclick="selectInvoice(${idx})">
                                 Lihat Invoice
@@ -504,15 +520,11 @@ if ($initials === '') {
                 `;
             }).join('');
 
-            const targetOrderId = <?= json_encode($_GET['order_id'] ?? null) ?>;
             let defaultIndex = 0;
-
             if (targetOrderId) {
-                const foundIndex = userTransactions.findIndex(tx => tx.invoice_no === targetOrderId);
-                if (foundIndex !== -1) {
-                    defaultIndex = foundIndex;
-                }
-            }       
+                const foundIndex = userTransactions.findIndex(tx => String(tx.invoice_no) === String(targetOrderId));
+                if (foundIndex !== -1) defaultIndex = foundIndex;
+            }
             selectInvoice(defaultIndex);
         }
 
@@ -520,45 +532,45 @@ if ($initials === '') {
             const tx = userTransactions[index];
             if (!tx) return;
 
-            const badgeEl = document.getElementById('invBadgeStatus');
-            badgeEl.innerText = tx.status || 'Tertunda';
-            badgeEl.className = getBadgeClass(tx.status);
+            document.querySelectorAll('#transactionTableBody tr').forEach(tr => tr.classList.remove('tx-row-active'));
+            const activeRow = document.getElementById('txRow_' + index);
+            if (activeRow) activeRow.classList.add('tx-row-active');
 
-            document.getElementById('invNoText').innerText = tx.invoice_no;
-            document.getElementById('invBadgeStatus').innerText = tx.status || 'Berhasil';
-            document.getElementById('invDateText').innerText = 'Tanggal: ' + (tx.full_date || tx.date);
-            document.getElementById('invBuyerName').innerText = tx.buyer_name || '<?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>';
-            document.getElementById('invBuyerEmail').innerText = tx.buyer_email || 'user@email.com';
-            document.getElementById('invPaymentMethod').innerText = tx.payment_method || 'QRIS (GoPay)';
+            const statusObj = normalizeStatus(tx.status);
+            const badgeEl = document.getElementById('invBadgeStatus');
+            badgeEl.textContent = statusObj.label;
+            badgeEl.className = statusObj.cls;
+
+            document.getElementById('invNoText').textContent = tx.invoice_no || '-';
+            document.getElementById('invDateText').textContent = 'Tanggal: ' + (tx.full_date || tx.date || '-');
+            document.getElementById('invBuyerName').textContent = tx.buyer_name || defaultBuyerName || '-';
+            document.getElementById('invBuyerEmail').textContent = tx.buyer_email || defaultBuyerEmail || '-';
+            document.getElementById('invPaymentMethod').textContent = tx.payment_method || 'QRIS';
 
             const itemsContainer = document.getElementById('invItemsList');
-            if (tx.items && tx.items.length > 0) {
-                itemsContainer.innerHTML = tx.items.map(it => `
+            const items = Array.isArray(tx.items) ? tx.items : [];
+
+            if (items.length > 0) {
+                itemsContainer.innerHTML = items.map(it => `
                     <tr>
-                        <td><strong>${it.title}</strong></td>
-                        <td class="text-end"><strong>Rp${(parseFloat(it.price) || 0).toLocaleString('id-ID')}</strong></td>
+                        <td>${escapeHtml(it.title || 'Aset Visual IndoFX')}</td>
+                        <td class="text-end text-nowrap"><strong>${escapeHtml(formatRupiah(it.price))}</strong></td>
                     </tr>
                 `).join('');
             } else {
                 itemsContainer.innerHTML = `
                     <tr>
-                        <td><strong>${tx.asset_title || 'Aset Visual IndoFX'}</strong></td>
-                        <td class="text-end"><strong>Rp${(parseFloat(tx.total) || 0).toLocaleString('id-ID')}</strong></td>
+                        <td>${escapeHtml(tx.asset_title || 'Aset Visual IndoFX')}</td>
+                        <td class="text-end text-nowrap"><strong>${escapeHtml(formatRupiah(tx.total))}</strong></td>
                     </tr>
                 `;
             }
 
-            document.getElementById('invTotalText').innerText = 'Rp' + (parseFloat(tx.total) || 0).toLocaleString('id-ID');
+            document.getElementById('invTotalText').textContent = formatRupiah(tx.total);
         }
 
         function printInvoice() {
             window.print();
-        }
-
-        function getBadgeClass(status) {
-            if (status === 'Berhasil') return 'badge-status-berhasil';
-            if (status === 'Gagal') return 'badge-status-gagal';
-            return 'badge-status-tertunda';
         }
 
         document.addEventListener('DOMContentLoaded', loadTransactions);

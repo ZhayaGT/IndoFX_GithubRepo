@@ -30,6 +30,7 @@ $router->add('GET', '/seller/register', 'AuthController', 'sellerRegister');
 // ==========================================
 // 3. PROFIL & KELOLA PROFIL
 // ==========================================
+$router->add('GET', '/dashboard/withdrawals', 'SellerDashboardController', 'withdrawals');
 
 // 1. Profil Publik (Tanpa Sidebar - Untuk dilihat orang lain)
 $router->add('GET', '/creator/profile', 'ProfileController', 'publicProfile');
@@ -117,7 +118,7 @@ $router->post('/api/reviews/add', function () {
 // ==========================================
 
 foreach (['/admin', '/admin/dashboard', '/admin/users', '/admin/assets', '/admin/assets/review',
-    '/admin/categories', '/admin/seller-requests', '/admin/transactions'] as $path) {
+    '/admin/categories', '/admin/seller-requests', '/admin/transactions', '/admin/payouts', '/admin/service-fees'] as $path) {
     $router->add('GET', $path, 'AdminController', 'page');
 }
 $router->add('GET', '/api/admin/data', 'AdminController', 'data');

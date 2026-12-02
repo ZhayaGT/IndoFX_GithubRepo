@@ -5,7 +5,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $userKey    = (string) ($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
-$userName   = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'naufalhaidarazmi');
+$userName   = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'Pengguna');
 $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
 ?>
 <!DOCTYPE html>
@@ -18,7 +18,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Bootstrap 5 CSS & Bootstrap Icons -->
@@ -28,6 +28,60 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
     <!-- Stylesheets Asli Dashboard Figma (Konsisten dengan main.php) -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/dashboard.css">
+
+    <style>
+        .seller-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background-color: #faf6f3;
+            border-top: 1px solid #e5d9d0;
+            font-size: 0.82rem;
+            color: #7a685d;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .seller-pagination-btns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-page-seller {
+            min-width: 32px;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #d8c8bd;
+            background-color: #ffffff;
+            color: #3c2a21;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-page-seller:hover:not(:disabled):not(.active) {
+            background-color: #f5ebe4;
+            border-color: #bfa89a;
+        }
+
+        .btn-page-seller.active {
+            background-color: #ed6b1d;
+            border-color: #ed6b1d;
+            color: #ffffff;
+        }
+
+        .btn-page-seller:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    </style>
 </head>
 
 <body class="dashboard-body">
@@ -55,7 +109,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
         </div>
     </nav>
 
-    <!-- 2. Kontainer Utama Dashboard (Menggunakan .dashboard-layout-container agar ukuran/zoom identik dengan main.php) -->
+    <!-- 2. Kontainer Utama Dashboard -->
     <div class="dashboard-layout-container">
 
         <!-- SIDEBAR KIRI -->
@@ -77,6 +131,12 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                     <a href="/dashboard/transactions" class="sidebar-link">
                         <i class="bi bi-receipt"></i>
                         <span>Riwayat Transaksi</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/dashboard/withdrawals" class="sidebar-link">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Penarikan Saldo</span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -129,9 +189,6 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                             <option value="all" selected>Semua Kategori</option>
                             <option value="Particle">Particle</option>
                             <option value="Shader">Shader</option>
-                            <option value="Model 3D">Model 3D</option>
-                            <option value="Tekstur & Material">Tekstur &amp; Material</option>
-                            <option value="Script / Tool">Script / Tool</option>
                         </select>
                     </div>
                     <div class="col-2 col-sm-1 col-md-1 text-end">
@@ -142,7 +199,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                 </div>
             </div>
 
-            <!-- Tabel Daftar Aset Dinamis -->
+            <!-- Tabel Daftar Aset Dinamis (Paginasi 6 Baris per Halaman) -->
             <div class="table-card-wrapper">
                 <div class="table-responsive">
                     <table class="table table-custom align-middle mb-0">
@@ -162,6 +219,12 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                         </tbody>
                     </table>
                 </div>
+
+                <!-- Footer Navigasi Paginasi 6 Aset per Halaman -->
+                <div class="seller-pagination-bar" id="sellerAssetPaginationBar">
+                    <span id="sellerAssetPaginationInfo">Menampilkan 0 dari 0 aset</span>
+                    <div class="seller-pagination-btns" id="sellerAssetPaginationBtns"></div>
+                </div>
             </div>
 
         </main>
@@ -174,7 +237,6 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
                     <span style="margin: 0 16px;">08123456xxxx</span>
@@ -196,6 +258,17 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
         const storeName = <?= json_encode($storeName ?? $userName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         const allAssets = <?= json_encode($assets ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
+        // Konfigurasi Paginasi: 6 aset per halaman
+        const itemsPerPage = 6;
+        let currentPage = 1;
+
+        function syncCategoryFilterOptions() {
+            const selectEl = document.getElementById('filterCategory');
+            const categories = [...new Set(allAssets.map(item => item.category).filter(Boolean))];
+            selectEl.replaceChildren(new Option('Semua Kategori', 'all'));
+            categories.sort().forEach(category => selectEl.add(new Option(category, category)));
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('pageStoreTitle').innerText = storeName;
             document.getElementById('navDashStoreName').innerText = storeName.toUpperCase();
@@ -203,16 +276,32 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
             const words = storeName.trim().split(/\s+/);
             document.getElementById('navDashAvatar').innerText = words.slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('') || 'S';
 
+            syncCategoryFilterOptions();
             renderTable();
 
-            document.getElementById('filterKeyword').addEventListener('input', renderTable);
-            document.getElementById('filterStatus').addEventListener('change', renderTable);
-            document.getElementById('filterCategory').addEventListener('change', renderTable);
-            document.getElementById('btnApplyFilter').addEventListener('click', renderTable);
+            document.getElementById('filterKeyword').addEventListener('input', function() {
+                currentPage = 1;
+                renderTable();
+            });
+            document.getElementById('filterStatus').addEventListener('change', function() {
+                currentPage = 1;
+                renderTable();
+            });
+            document.getElementById('filterCategory').addEventListener('change', function() {
+                currentPage = 1;
+                renderTable();
+            });
+            document.getElementById('btnApplyFilter').addEventListener('click', function() {
+                currentPage = 1;
+                renderTable();
+            });
         });
 
         function renderTable() {
             const tbody          = document.getElementById('assetsTableBody');
+            const paginationBar = document.getElementById('sellerAssetPaginationBar');
+            const paginationInfo = document.getElementById('sellerAssetPaginationInfo');
+            const paginationBtns = document.getElementById('sellerAssetPaginationBtns');
             const keyword        = document.getElementById('filterKeyword').value.toLowerCase().trim();
             const statusFilter   = document.getElementById('filterStatus').value;
             const categoryFilter = document.getElementById('filterCategory').value;
@@ -224,7 +313,13 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                 return matchKeyword && matchStatus && matchCategory;
             });
 
-            if (filtered.length === 0) {
+            const totalItems = filtered.length;
+            const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            if (totalItems === 0) {
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="7" class="text-center py-5 text-muted">
@@ -235,11 +330,21 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                         </td>
                     </tr>
                 `;
+                if (paginationBar) paginationBar.style.display = 'none';
                 return;
             }
 
-            tbody.innerHTML = filtered.map(item => {
-                const pipes = Array.isArray(item.pipelines) && item.pipelines.length > 0 ? item.pipelines : ['Built-in'];
+            if (paginationBar) paginationBar.style.display = 'flex';
+
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+            const pageData = filtered.slice(startIndex, endIndex);
+
+            tbody.innerHTML = pageData.map(item => {
+                const pipes = Array.isArray(item.pipelines) ?
+                    item.pipelines : [item.pipelines || item.render_pipeline || 'Built-in'];
+                const primaryPipe = pipes[0] || 'Built-in';
+
                 const pipeHtml = pipes.map(p => {
                     const pLower = String(p).toLowerCase();
                     let cls = 'badge-urp';
@@ -289,6 +394,41 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                     </tr>
                 `;
             }).join('');
+
+            if (paginationInfo) {
+                paginationInfo.innerText = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} aset`;
+            }
+            renderPaginationControls(totalPages, paginationBtns);
+        }
+
+        function renderPaginationControls(totalPages, container) {
+            if (!container) return;
+            let html = `
+                <button type="button" class="btn-page-seller" ${currentPage === 1 ? 'disabled' : ''} onclick="goToSellerAssetPage(${currentPage - 1})">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            `;
+
+            for (let i = 1; i <= totalPages; i++) {
+                html += `
+                    <button type="button" class="btn-page-seller ${i === currentPage ? 'active' : ''}" onclick="goToSellerAssetPage(${i})">
+                        ${i}
+                    </button>
+                `;
+            }
+
+            html += `
+                <button type="button" class="btn-page-seller" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToSellerAssetPage(${currentPage + 1})">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function goToSellerAssetPage(page) {
+            currentPage = page;
+            renderTable();
         }
     </script>
 </body>

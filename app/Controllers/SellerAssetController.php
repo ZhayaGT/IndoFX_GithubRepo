@@ -7,13 +7,15 @@ use IndoFX\Core\Database;
 use IndoFX\Helpers\Upload;
 use IndoFX\Models\Asset;
 
-class SellerAssetController extends Controller {
+class SellerAssetController extends Controller
+{
     private const MAX_IMAGE_BYTES   = 5 * 1024 * 1024;
     private const MAX_PACKAGE_BYTES = 200 * 1024 * 1024;
     private const PIPELINES         = ['Built-in', 'URP', 'HDRP'];
 
     // Satu form untuk tambah dan edit; mode ditentukan query edit_id.
-    public function form(): void {
+    public function form(): void
+    {
         self::guardSeller();
 
         $editId   = trim((string) ($_GET['edit_id'] ?? ''));
@@ -53,7 +55,8 @@ class SellerAssetController extends Controller {
     }
 
     // Simpan aset; semua baris dan berkas masuk atau batal bersama.
-    public function save(): void {
+    public function save(): void
+    {
         self::guardSeller();
 
         $editId = trim((string) ($_POST['id'] ?? ''));
@@ -90,7 +93,8 @@ class SellerAssetController extends Controller {
     }
 
     // Validasi input teks dan tipe berkas sebelum transaksi dibuka.
-    private function validate(array $data, Asset $assetModel, bool $isCreate): ?string {
+    private function validate(array $data, Asset $assetModel, bool $isCreate): ?string
+    {
         if ($data['title'] === '' || mb_strlen($data['title']) > 150) {
             return 'Judul aset wajib diisi, maksimal 150 karakter.';
         }
@@ -128,7 +132,8 @@ class SellerAssetController extends Controller {
         return null;
     }
 
-    private function persist(Asset $assetModel, string $editId, array $data): void {
+    private function persist(Asset $assetModel, string $editId, array $data): void
+    {
         $sellerId = (int) $_SESSION['user_id'];
         $db = Database::getInstance();
         $moved = [];
@@ -192,15 +197,18 @@ class SellerAssetController extends Controller {
         $this->redirect('/dashboard/assets');
     }
 
-    private function formPath(string $editId): string {
+    private function formPath(string $editId): string
+    {
         return $editId === '' ? '/dashboard/add-asset' : '/dashboard/add-asset?edit_id=' . urlencode($editId);
     }
 
-    private function storeName(): string {
+    private function storeName(): string
+    {
         return trim((string) ($_SESSION['store_name'] ?? '')) ?: (string) ($_SESSION['name'] ?? 'Toko Saya');
     }
 
-    private function notFound(): void {
+    private function notFound(): void
+    {
         http_response_code(404);
         require BASE_PATH . '/resources/views/errors/404.php';
     }

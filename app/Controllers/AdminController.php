@@ -15,7 +15,9 @@ class AdminController extends Controller
     {
         $user = isset($_SESSION['user_id']) ? (new User())->getUserById($_SESSION['user_id']) : null;
         if (!$user || !$user['is_active'] || $user['role'] !== 'admin') {
-            if ($api) $this->json(['message' => 'Akses hanya untuk admin aktif.'], 403);
+            if ($api) {
+                $this->json(['message' => 'Akses hanya untuk admin aktif.'], 403);
+            }
             $this->redirect($user ? '/' : '/login');
         }
         $_SESSION['admin_csrf'] ??= bin2hex(random_bytes(32));
@@ -27,7 +29,8 @@ class AdminController extends Controller
         $pages = ['/admin' => 'dashboard', '/admin/dashboard' => 'dashboard',
             '/admin/assets' => 'assets', '/admin/assets/review' => 'asset_review',
             '/admin/categories' => 'categories', '/admin/users' => 'users',
-            '/admin/seller-requests' => 'seller_requests', '/admin/transactions' => 'transactions'];
+            '/admin/seller-requests' => 'seller_requests', '/admin/transactions' => 'transactions',
+            '/admin/payouts' => 'payouts', '/admin/service-fees' => 'service_fees'];
         $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
         $this->view('admin/' . $pages[$path]);
     }
@@ -101,15 +104,22 @@ class AdminController extends Controller
             $this->json(['message' => 'Sesi form kedaluwarsa. Muat ulang halaman.'], 419);
         }
         $data = json_decode(file_get_contents('php://input'), true);
-        if (!is_array($data)) $this->json(['message' => 'Data permintaan tidak valid.'], 422);
+        if (!is_array($data)) {
+            $this->json(['message' => 'Data permintaan tidak valid.'], 422);
+        }
         $model = new Admin();
         try {
             switch ($data['action'] ?? '') {
-                case 'category.save': $model->saveCategory($data); break;
-                case 'category.delete': $model->deleteCategory($data['id'] ?? null); break;
-                case 'user.update': $model->updateUser($data); break;
-                case 'asset.review': $model->review('asset', $data, (int) $_SESSION['user_id']); break;
-                case 'seller.review': $model->review('seller', $data, (int) $_SESSION['user_id']); break;
+                case 'category.save': $model->saveCategory($data);
+                    break;
+                case 'category.delete': $model->deleteCategory($data['id'] ?? null);
+                    break;
+                case 'user.update': $model->updateUser($data);
+                    break;
+                case 'asset.review': $model->review('asset', $data, (int) $_SESSION['user_id']);
+                    break;
+                case 'seller.review': $model->review('seller', $data, (int) $_SESSION['user_id']);
+                    break;
                 default: throw new DomainException('Aksi admin tidak dikenal.');
             }
             $this->json(['message' => 'Perubahan berhasil disimpan.']);
@@ -126,23 +136,45 @@ class AdminController extends Controller
     {
         $this->requireAdmin();
         $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if (!$id) { http_response_code(404); exit('Berkas tidak ditemukan.'); }
+        if (!$id) {
+            http_response_code(404);
+            exit('Berkas tidak ditemukan.');
+        }
         $sql = ($_GET['type'] ?? '') === 'sample'
             ? 'SELECT sample_asset_path AS file_path FROM seller_profiles WHERE user_id=:id'
             : 'SELECT file_path FROM asset_files WHERE id=:id';
         $stmt = Database::getInstance()->getConnection()->prepare($sql);
         $stmt->execute(['id' => $id]);
         $path = $stmt->fetchColumn();
-        if (!$path) { http_response_code(404); exit('Berkas tidak ditemukan.'); }
+        if (!$path) {
+            http_response_code(404);
+            exit('Berkas tidak ditemukan.');
+        }
+        if (str_starts_with($path, 'Files/')) {
+            $url = (new \IndoFX\Services\SupabaseStorage())->createSignedUrl('game-assets', $path, 120);
+            if (!$url) {
+                http_response_code(503);
+                exit('Penyimpanan cloud belum tersedia.');
+            }
+            header('Location: ' . $url);
+            exit;
+        }
         $relative = ltrim($path, '/');
-        if (str_starts_with($relative, 'uploads/')) $relative = 'public/' . $relative;
+        if (str_starts_with($relative, 'uploads/')) {
+            $relative = 'public/' . $relative;
+        }
         $absolute = realpath(BASE_PATH . '/' . $relative);
         $allowed = false;
         foreach (['public/uploads', 'storage/uploads'] as $folder) {
             $root = realpath(BASE_PATH . '/' . $folder);
-            if ($root && $absolute && str_starts_with($absolute, $root . DIRECTORY_SEPARATOR)) $allowed = true;
+            if ($root && $absolute && str_starts_with($absolute, $root . DIRECTORY_SEPARATOR)) {
+                $allowed = true;
+            }
         }
-        if (!$allowed || !is_file($absolute)) { http_response_code(404); exit('Berkas lokal tidak tersedia pada server ini.'); }
+        if (!$allowed || !is_file($absolute)) {
+            http_response_code(404);
+            exit('Berkas lokal tidak tersedia pada server ini.');
+        }
         header('Content-Type: application/octet-stream');
         header('X-Content-Type-Options: nosniff');
         header('Content-Disposition: attachment; filename="' . rawurlencode(basename($absolute)) . '"');
@@ -150,11 +182,16 @@ class AdminController extends Controller
         readfile($absolute);
     }
 
-    private function date(string $value): string { return date('d M Y', strtotime($value)); }
+    private function date(string $value): string
+    {
+        return date('d M Y', strtotime($value));
+    }
 
     private function url(string $value): string
     {
-        if (str_starts_with($value, 'uploads/') || str_starts_with($value, 'assets/')) $value = '/' . $value;
+        if (str_starts_with($value, 'uploads/') || str_starts_with($value, 'assets/')) {
+            $value = '/' . $value;
+        }
         return str_starts_with($value, '/') && !str_starts_with($value, '//')
             || preg_match('~^https?://~i', $value) ? $value : '';
     }

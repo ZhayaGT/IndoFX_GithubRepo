@@ -21,7 +21,7 @@ session_start();
 
 // Ingat Saya: pulihkan sesi dari cookie bila sesi PHP kosong.
 if (!isset($_SESSION['user_id']) && isset($_COOKIE['remember_token'])) {
-    $user = (new \IndoFX\Models\User())->findByRememberToken($_COOKIE['remember_token']);
+    $user = (new \IndoFX\Models\User())->findByRememberToken(hash('sha256', (string) $_COOKIE['remember_token']));
 
     if ($user && $user['is_active']) {
         session_regenerate_id(true);

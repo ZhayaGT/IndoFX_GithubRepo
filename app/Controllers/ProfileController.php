@@ -5,20 +5,20 @@ namespace IndoFX\Controllers;
 use IndoFX\Core\Controller;
 use IndoFX\Models\User;
 use IndoFX\Models\Asset;
-use IndoFX\Models\Library; 
+use IndoFX\Models\Library;
 
-class ProfileController extends Controller {
+class ProfileController extends Controller
+{
     // 1. Profil Publik & Profil Pribadi Pembeli
-    public function publicProfile() {
-        ini_set('display_errors', 1);
-        error_reporting(E_ALL);
-    
+    public function publicProfile()
+    {
+
         $userModel  = new User();
         $assetModel = new Asset();
 
         $publicId     = $_GET['id'] ?? '';
         $isOwnProfile = false;
-        
+
         // Cek apakah ini profil milik sendiri atau orang lain
         if ($publicId !== '') {
             $user = $userModel->getUserByPublicId($publicId);
@@ -26,18 +26,20 @@ class ProfileController extends Controller {
                 $isOwnProfile = true;
             }
         } else {
-            if (!isset($_SESSION['user_id'])) $this->redirect('/login');
+            if (!isset($_SESSION['user_id'])) {
+                $this->redirect('/login');
+            }
             $user = $userModel->getUserById($_SESSION['user_id']);
             $isOwnProfile = true;
         }
 
         if (!$user) {
-            echo "<h2 style='text-align:center; padding:50px;'>Profil tidak ditemukan!</h2>"; 
+            echo "<h2 style='text-align:center; padding:50px;'>Profil tidak ditemukan!</h2>";
             return;
         }
 
         $assetsList = [];
-        
+
         if ($user['role'] === 'seller') {
             // Jika dia penjual, tampilkan "Katalog" miliknya ke semua orang (publik)
             $assetsList = $assetModel->getAssetsBySellerId($user['id']);
@@ -69,8 +71,11 @@ class ProfileController extends Controller {
     }
 
     // 2. Memproses Form Edit Profil Pembeli
-    public function updateBuyer() {
-        if (!isset($_SESSION['user_id'])) $this->redirect('/login');
+    public function updateBuyer()
+    {
+        if (!isset($_SESSION['user_id'])) {
+            $this->redirect('/login');
+        }
 
         $userId = $_SESSION['user_id'];
         $name   = trim($_POST['name'] ?? '');
@@ -87,7 +92,8 @@ class ProfileController extends Controller {
     }
 
     // 3. Menampilkan Halaman Edit Profil (ubahprofile.php)
-    public function edit() {
+    public function edit()
+    {
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('/login');
         }
@@ -113,7 +119,8 @@ class ProfileController extends Controller {
     }
 
     // 4. Menampilkan Halaman Edit Profil Penjual dengan Sidebar (dashboard/profile.php)
-    public function dashboardProfile() {
+    public function dashboardProfile()
+    {
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('/login');
         }
@@ -138,10 +145,11 @@ class ProfileController extends Controller {
             'user'          => $user,
             'sellerProfile' => $sellerProfile
         ]);
-    }  
+    }
 
     // 5. Memproses Form Edit Profil Penjual (/dashboard/ubah-profil-toko)
-    public function updateSeller() {
+    public function updateSeller()
+    {
         self::guardSeller();
 
         $userId      = (int) $_SESSION['user_id'];
@@ -189,7 +197,9 @@ class ProfileController extends Controller {
             }
             $db->commit();
         } catch (\Throwable $e) {
-            if ($db->inTransaction()) $db->rollBack();
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
             error_log('Seller profile update failed: ' . $e->getMessage());
             $_SESSION['error_msg'] = 'Profil toko gagal disimpan. Silakan coba kembali.';
             $this->redirect('/dashboard/profile');

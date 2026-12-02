@@ -5,10 +5,11 @@ namespace IndoFX\Controllers;
 use IndoFX\Core\Controller;
 use IndoFX\Core\Database;
 
-class MediaController extends Controller {
-
+class MediaController extends Controller
+{
     // Unduhan paket aset: pemilik aset atau pembeli yang punya entitlement.
-    public function download(): void {
+    public function download(): void
+    {
         $publicId = trim((string) ($_GET['id'] ?? ''));
 
         if ($publicId === '') {
@@ -52,7 +53,8 @@ class MediaController extends Controller {
         readfile($absolutePath);
     }
 
-    private function mayDownload(\PDO $db, array $file): bool {
+    private function mayDownload(\PDO $db, array $file): bool
+    {
         $userId = (int) ($_SESSION['user_id'] ?? 0);
 
         if ($userId === 0) {
@@ -70,7 +72,8 @@ class MediaController extends Controller {
         return $stmt->fetchColumn() !== false;
     }
 
-    private function notFound(): void {
+    private function notFound(): void
+    {
         http_response_code(404);
         require BASE_PATH . '/resources/views/errors/404.php';
     }

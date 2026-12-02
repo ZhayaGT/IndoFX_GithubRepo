@@ -7,10 +7,11 @@ use IndoFX\Core\Database;
 use IndoFX\Models\Asset;
 use IndoFX\Models\SellerProfile;
 
-class SellerController extends Controller {
-
+class SellerController extends Controller
+{
     // Halaman pendaftaran penjual: tamu melihat ajakan login, pembeli melihat form.
-    public function upgradeForm(): void {
+    public function upgradeForm(): void
+    {
         if (($_SESSION['role'] ?? '') === 'seller') {
             $this->redirect('/dashboard');
         }
@@ -23,7 +24,8 @@ class SellerController extends Controller {
     }
 
     // Pembeli menjadi penjual: role dan profil toko disimpan sekaligus.
-    public function upgrade(): void {
+    public function upgrade(): void
+    {
         self::guardLogin();
 
         if (($_SESSION['role'] ?? '') === 'seller') {
@@ -65,7 +67,8 @@ class SellerController extends Controller {
     }
 
     // Ringkasan penjualan: angka statistik, aset terbaru, transaksi terbaru.
-    public function dashboard(): void {
+    public function dashboard(): void
+    {
         self::guardSeller();
 
         $sellerId = (int) $_SESSION['user_id'];
@@ -81,7 +84,8 @@ class SellerController extends Controller {
     }
 
     // Daftar seluruh aset penjual dengan filter pencarian.
-    public function assets(): void {
+    public function assets(): void
+    {
         self::guardSeller();
 
         $sellerId = (int) $_SESSION['user_id'];
@@ -105,7 +109,8 @@ class SellerController extends Controller {
     }
 
     // Riwayat transaksi beserta ringkasan pendapatan.
-    public function transactions(): void {
+    public function transactions(): void
+    {
         self::guardSeller();
 
         $transactions = (new Asset())->transactionsForSeller((int) $_SESSION['user_id']);
@@ -128,7 +133,8 @@ class SellerController extends Controller {
     }
 
     // Form profil toko berisi data seller_profiles dan bio pengguna.
-    public function profile(): void {
+    public function profile(): void
+    {
         self::guardSeller();
 
         $userId = (int) $_SESSION['user_id'];
@@ -150,7 +156,8 @@ class SellerController extends Controller {
     }
 
     // Simpan profil toko dan bio kreator.
-    public function saveProfile(): void {
+    public function saveProfile(): void
+    {
         self::guardSeller();
 
         $storeName = trim((string) ($_POST['store_name'] ?? ''));
@@ -182,13 +189,15 @@ class SellerController extends Controller {
         $this->redirect('/dashboard/profile?saved=1');
     }
 
-    private function storeName(): string {
+    private function storeName(): string
+    {
         $name = trim((string) ($_SESSION['store_name'] ?? ''));
 
         return $name !== '' ? $name : (string) ($_SESSION['name'] ?? 'Toko Saya');
     }
 
-    private function initials(string $name): string {
+    private function initials(string $name): string
+    {
         $initials = '';
 
         foreach (array_slice(preg_split('/\s+/', trim($name)) ?: [], 0, 2) as $word) {

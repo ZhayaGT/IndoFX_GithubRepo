@@ -38,7 +38,7 @@ class AuthFlowTest extends TestCase
         self::$pdo = new PDO("pgsql:host={$host};port={$port};dbname=" . self::$dbName, $user, $pass, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         ]);
-        self::$pdo->exec((string) file_get_contents(BASE_PATH . '/database/Script marketplace_game_assets.sql'));
+        self::$pdo->exec((string) file_get_contents(BASE_PATH . '/tests/fixtures/supabase.sql'));
 
         $appPort = self::freePort();
         self::$baseUrl = "http://127.0.0.1:{$appPort}";
@@ -85,7 +85,7 @@ class AuthFlowTest extends TestCase
 
     protected function setUp(): void
     {
-        self::$pdo->exec('DELETE FROM users');
+        self::$pdo->exec('TRUNCATE users RESTART IDENTITY CASCADE');
     }
 
     public function testRegisterCreatesBuyerWithHashedPassword(): void
@@ -96,12 +96,14 @@ class AuthFlowTest extends TestCase
             'name'     => 'Budi Santoso',
             'email'    => 'Budi@Example.com',
             'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+            'agree_terms' => '1',
         ]);
 
         self::assertSame(302, $response['status']);
         self::assertSame('/login', $response['headers']['location']);
 
-        $row = self::$pdo->query('SELECT name, email, role, password FROM users')->fetch(PDO::FETCH_ASSOC);
+        $row = self::$pdo->query('SELECT p.name, u.email, u.role, u.password FROM users u JOIN user_profiles p ON p.user_id=u.id')->fetch(PDO::FETCH_ASSOC);
 
         self::assertSame('Budi Santoso', $row['name']);
         self::assertSame('budi@example.com', $row['email']);
@@ -124,6 +126,8 @@ class AuthFlowTest extends TestCase
             'name'     => 'Kedua',
             'email'    => 'ada@example.com',
             'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+            'agree_terms' => '1',
         ]);
 
         self::assertSame('/register', $response['headers']['location']);
@@ -142,6 +146,8 @@ class AuthFlowTest extends TestCase
         $response = $this->request('POST', '/login', $jar, [
             'email'    => 'pembeli@example.com',
             'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+            'agree_terms' => '1',
         ]);
 
         self::assertSame(302, $response['status']);
@@ -178,6 +184,8 @@ class AuthFlowTest extends TestCase
         $this->request('POST', '/login', $jar, [
             'email'    => 'pembeli@example.com',
             'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+            'agree_terms' => '1',
         ]);
 
         $response = $this->request('GET', '/logout', $jar);
@@ -197,6 +205,8 @@ class AuthFlowTest extends TestCase
         $this->request('POST', '/login', $jar, [
             'email'    => 'pembeli@example.com',
             'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+            'agree_terms' => '1',
         ]);
 
         foreach (['/login', '/register'] as $path) {
@@ -206,18 +216,149 @@ class AuthFlowTest extends TestCase
         }
     }
 
+    public function testSessionRefreshIncludesAccountStateAndSellerContact(): void
+    {
+        $this->insertUser('seller@example.com', 'rahasia123', 'Seller Uji');
+        self::$pdo->exec("UPDATE users SET role='seller' WHERE email='seller@example.com'");
+        $id = (int) self::$pdo->query("SELECT id FROM users WHERE email='seller@example.com'")->fetchColumn();
+        self::$pdo->prepare('INSERT INTO seller_profiles (user_id, store_name, contact_email) VALUES (?, ?, ?)')
+            ->execute([$id, 'Toko Uji', 'contact@example.com']);
+
+        $model = $this->modelWithFixture(\IndoFX\Models\User::class);
+        $user = $model->getUserById($id);
+        self::assertTrue($user['is_active']);
+        self::assertSame('contact@example.com', $user['contact_email']);
+        self::assertSame('seller', $user['role']);
+        self::assertSame('Toko Uji', $user['store_name']);
+    }
+
+    public function testHashedRememberCookieRestoresLoginAndBlockingRevokesAccess(): void
+    {
+        $this->insertUser('remember@example.com', 'rahasia123', 'Remember Uji');
+        $jar = [];
+        $login = $this->request('POST', '/login', $jar, [
+            'email' => 'remember@example.com', 'password' => 'rahasia123', 'remember_me' => '1',
+        ]);
+        self::assertSame(302, $login['status']);
+        self::assertArrayHasKey('remember_token', $jar);
+        $token = $jar['remember_token'];
+        self::assertNotSame('', $token);
+        $storedToken = self::$pdo->query("SELECT remember_token FROM users WHERE email='remember@example.com'")->fetchColumn();
+        self::assertSame(hash('sha256', $token), $storedToken);
+        self::assertNotSame($token, $storedToken);
+
+        // A new browser session has only the persistent cookie.
+        $restoredJar = ['remember_token' => $token];
+        $library = $this->request('GET', '/library', $restoredJar);
+        self::assertSame(200, $library['status']);
+        self::assertArrayHasKey('indofx_test_session', $restoredJar);
+
+        self::$pdo->exec("UPDATE users SET is_active=FALSE WHERE email='remember@example.com'");
+        $blockedSession = $this->request('GET', '/library', $restoredJar);
+        self::assertSame(302, $blockedSession['status']);
+        self::assertSame('/login', $blockedSession['headers']['location']);
+        $guest = $this->request('GET', '/', $restoredJar);
+        self::assertSame(200, $guest['status']);
+        self::assertStringContainsString('data-auth-state="guest"', $guest['body']);
+
+        $blockedCookieJar = ['remember_token' => $token];
+        $blockedCookie = $this->request('GET', '/library', $blockedCookieJar);
+        self::assertSame(302, $blockedCookie['status']);
+        self::assertSame('/login', $blockedCookie['headers']['location']);
+    }
+
+    public function testCatalogCountMatchesFiltersAndHidesUnavailableAssets(): void
+    {
+        $this->insertUser('seller@example.com', 'rahasia123');
+        $sellerId = (int) self::$pdo->query("SELECT id FROM users WHERE email='seller@example.com'")->fetchColumn();
+        $this->insertUser('blocked@example.com', 'rahasia123');
+        $blockedId = (int) self::$pdo->query("SELECT id FROM users WHERE email='blocked@example.com'")->fetchColumn();
+        self::$pdo->exec("UPDATE users SET role='seller'");
+        self::$pdo->exec('UPDATE users SET is_active=FALSE WHERE id=' . $blockedId);
+        $published = $this->insertAsset($sellerId, 'Spark Published');
+        $approved = $this->insertAsset($sellerId, 'Spark Approved', 0, 'approved');
+        $this->insertAsset($sellerId, 'Spark Paid', 5000);
+        $this->insertAsset($sellerId, 'Spark Draft', 0, 'pending');
+        $deleted = $this->insertAsset($sellerId, 'Spark Deleted');
+        self::$pdo->exec('UPDATE assets SET deleted_at=NOW() WHERE id=' . $deleted);
+        $this->insertAsset($blockedId, 'Spark Blocked');
+        $otherPipeline = $this->insertAsset($sellerId, 'Spark HDRP');
+        self::$pdo->exec("UPDATE assets SET render_pipeline='HDRP' WHERE id=" . $otherPipeline);
+        $this->insertAsset($sellerId, 'Smoke Published');
+
+        $model = $this->modelWithFixture(\IndoFX\Models\Asset::class);
+        $filters = ['q' => 'Spark', 'is_free' => '1', 'pipeline' => ['URP'], 'category' => ['vfx-tests'], 'unity_version' => '2022.3'];
+        $count = $model->getTotalFilteredAssetsCount($filters);
+        $rows = $model->getFilteredAssets($filters);
+        self::assertSame(2, $count);
+        self::assertCount($count, $rows);
+        self::assertEqualsCanonicalizing([$published, $approved], array_map(fn ($row) => (int) $row['id'], $rows));
+        $paged = $model->getFilteredAssets($filters + ['limit' => 1, 'offset' => 1]);
+        self::assertCount(1, $paged);
+        self::assertContains((int) $paged[0]['id'], [$published, $approved]);
+        self::assertSame($count, $model->getTotalFilteredAssetsCount($filters + ['limit' => 1, 'offset' => 1]));
+    }
+
+    public function testFreeClaimRejectsPaidAndDraftAssetsAndIsIdempotent(): void
+    {
+        $this->insertUser('buyer@example.com', 'rahasia123');
+        $this->insertUser('seller@example.com', 'rahasia123');
+        $sellerId = (int) self::$pdo->query("SELECT id FROM users WHERE email='seller@example.com'")->fetchColumn();
+        self::$pdo->exec("UPDATE users SET role='seller' WHERE id=" . $sellerId);
+        $free = $this->insertAsset($sellerId, 'Free Published');
+        $paid = $this->insertAsset($sellerId, 'Paid Published', 5000);
+        $draft = $this->insertAsset($sellerId, 'Free Pending', 0, 'pending');
+        $jar = [];
+        $this->request('POST', '/login', $jar, ['email' => 'buyer@example.com', 'password' => 'rahasia123']);
+
+        foreach ([$paid => 403, $draft => 404] as $assetId => $expectedStatus) {
+            $response = $this->request('POST', '/api/library/add', $jar, ['asset_id' => (string) $assetId]);
+            self::assertSame($expectedStatus, $response['status']);
+            self::assertFalse(json_decode($response['body'], true, flags: JSON_THROW_ON_ERROR)['success']);
+        }
+        self::assertSame(0, (int) self::$pdo->query('SELECT COUNT(*) FROM entitlements')->fetchColumn());
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $response = $this->request('POST', '/api/library/add', $jar, ['asset_id' => (string) $free]);
+            self::assertSame(200, $response['status']);
+            self::assertTrue(json_decode($response['body'], true, flags: JSON_THROW_ON_ERROR)['success']);
+        }
+        $grants = self::$pdo->query('SELECT asset_id, source FROM entitlements')->fetchAll(PDO::FETCH_ASSOC);
+        self::assertCount(1, $grants);
+        self::assertSame($free, (int) $grants[0]['asset_id']);
+        self::assertSame('free', $grants[0]['source']);
+    }
+
+    private function modelWithFixture(string $class): \IndoFX\Core\Model
+    {
+        $reflection = new \ReflectionClass($class);
+        $model = $reflection->newInstanceWithoutConstructor();
+        $reflection->getProperty('db')->setValue($model, self::$pdo);
+        return $model;
+    }
+
+    private function insertAsset(int $sellerId, string $title, int $price = 0, string $status = 'published'): int
+    {
+        self::$pdo->exec("INSERT INTO categories (name, slug) VALUES ('VFX Tests', 'vfx-tests') ON CONFLICT (slug) DO NOTHING");
+        $categoryId = (int) self::$pdo->query("SELECT id FROM categories WHERE slug='vfx-tests'")->fetchColumn();
+        $stmt = self::$pdo->prepare("INSERT INTO assets (seller_id, category_id, title, slug, description, price, render_pipeline, unity_version, status)
+            VALUES (?, ?, ?, ?, 'Regression fixture', ?, 'URP', '2022.3 LTS', ?) RETURNING id");
+        $stmt->execute([$sellerId, $categoryId, $title, 'regression-' . bin2hex(random_bytes(6)), $price, $status]);
+        return (int) $stmt->fetchColumn();
+    }
+
     private function insertUser(string $email, string $password, string $name = 'Pengguna Uji', bool $active = true): void
     {
         $stmt = self::$pdo->prepare(
-            'INSERT INTO users (name, email, password, role)
-             VALUES (:name, :email, :hash, :role)'
+            'INSERT INTO users (email, password, role)
+             VALUES (:email, :hash, :role) RETURNING id'
         );
         $stmt->execute([
-            ':name'  => $name,
             ':email' => $email,
             ':hash'  => password_hash($password, PASSWORD_DEFAULT),
             ':role'  => 'buyer',
         ]);
+        $id = $stmt->fetchColumn();
+        self::$pdo->prepare('INSERT INTO user_profiles (user_id, name) VALUES (?, ?)')->execute([$id, $name]);
     }
 
     /**

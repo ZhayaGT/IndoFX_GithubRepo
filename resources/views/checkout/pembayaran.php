@@ -5,40 +5,55 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-// 2. Data Pengguna (Untuk Avatar dan Header)
-$userKey  = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
-$userName = (string)($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
-$userEmail = (string)($_SESSION['email'] ?? ($userName . '@gmail.com'));
+// 2. Data Pengguna untuk Header
+$userName    = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
+$userRole    = strtolower((string) ($_SESSION['role'] ?? 'buyer'));
+$isSeller    = ($userRole === 'seller' || !empty($_SESSION['is_seller']));
+$storeName   = (string) ($_SESSION['store_name'] ?? $userName);
+$displayName = ($isSeller && $storeName !== '') ? $storeName : $userName;
+$publicId    = (string) ($_SESSION['public_id'] ?? '');
 
 $initials = '';
-$words = preg_split('/\s+/', trim($userName)) ?: [];
+$words = preg_split('/\s+/', trim($displayName)) ?: [];
 foreach (array_slice($words, 0, 2) as $word) {
     $initials .= mb_strtoupper(mb_substr($word, 0, 1));
 }
-if ($initials === '') $initials = 'U';
+if ($initials === '') {
+    $initials = 'U';
+}
 
-// 3. Konfigurasi URL Gambar Supabase (Dinamis dari .env)
-$supabaseUrl = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
-$storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
-
-// Menangkap Client Key Midtrans dari Controller/Env untuk Script Pop-Up
-$midtransClientKey = $midtransClientKey ?? $_ENV['MIDTRANS_CLIENT_KEY'] ?? getenv('MIDTRANS_CLIENT_KEY') ?? '';
-
-$midtransScriptUrl = \IndoFX\Core\Env::bool('MIDTRANS_IS_PRODUCTION', false)
+// 3. Konfigurasi URL Gambar Supabase & Midtrans (Dinamis dari .env)
+$supabaseUrl        = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
+$storageBasePath    = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
+$midtransClientKey  = (string) ($midtransClientKey ?? $_ENV['MIDTRANS_CLIENT_KEY'] ?? $_SERVER['MIDTRANS_CLIENT_KEY'] ?? getenv('MIDTRANS_CLIENT_KEY') ?? '');
+$midtransProduction = strtolower((string) ($_ENV['MIDTRANS_IS_PRODUCTION'] ?? getenv('MIDTRANS_IS_PRODUCTION') ?: 'false')) === 'true';
+$midtransSnapJsUrl  = $midtransProduction
     ? 'https://app.midtrans.com/snap/snap.js'
     : 'https://app.sandbox.midtrans.com/snap/snap.js';
 
-// 4. Data Checkout (Harus dikirim dari CheckoutController)
-// Bisa berisi satu item (Beli Langsung) atau banyak item (Dari Keranjang)
-$checkoutItems = $checkoutItems ?? []; 
-$feeAdmin = 2500;
-
-// Kalkulasi Total
-$subtotal = 0;
-foreach ($checkoutItems as $item) {
-    $subtotal += (float) ($item['price'] ?? 0);
+// 4. Jumlah Badge Keranjang (dari CheckoutController, fallback ke DB jika belum dikirim)
+if (!isset($cartCount)) {
+    $cartCount = 0;
+    if (class_exists('\IndoFX\Models\Cart')) {
+        try {
+            $cartCount = (new \IndoFX\Models\Cart())->getCartCount((int) $_SESSION['user_id']);
+        } catch (\Throwable $e) {
+            $cartCount = 0;
+        }
+    }
+} else {
+    $cartCount = (int) $cartCount;
 }
-$grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
+
+// 5. Data Checkout & Kalkulasi Total
+$checkoutItems = $checkoutItems ?? [];
+// $feeAdmin      = 2500;
+$subtotal      = 0;
+
+foreach ($checkoutItems as $item) {
+    $subtotal += (int) ($item['price'] ?? 0);
+}
+$grandTotal = $subtotal; // > 0 ? ($subtotal + $feeAdmin) : 0;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -49,7 +64,7 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
     <title>Selesaikan Pembayaran - IndoFX</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -67,7 +82,41 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
         .navbar-checkout {
             background-color: #ED6B1D;
             padding: 12px 0;
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+        }
+
+        .cart-icon-wrapper {
             position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cart-badge-count {
+            position: absolute;
+            top: -5px;
+            right: -9px;
+            background-color: #ffffff;
+            color: #ED6B1D;
+            border: 1.5px solid #1A1A1A;
+            font-size: 0.68rem;
+            font-weight: 800;
+            line-height: 1;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+            pointer-events: none;
+        }
+
+        .cart-badge-count.show {
+            display: inline-flex;
         }
 
         .avatar-circle-header {
@@ -83,7 +132,9 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
             justify-content: center;
         }
 
-        .profile-dropdown-wrapper { position: relative; }
+        .profile-dropdown-wrapper {
+            position: relative;
+        }
 
         .btn-profile-trigger {
             background: transparent;
@@ -110,13 +161,43 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
             padding: 6px 0;
         }
 
-        .profile-custom-menu.show { display: block; }
-        .profile-custom-item { display: block; padding: 9px 18px; color: #2b2129; text-decoration: none; font-size: 0.9rem; transition: background-color 0.15s ease; }
-        .profile-custom-item:hover { background-color: #fdf5f0; color: #ed6b1d; }
-        .profile-custom-item.fw-bold { border-bottom: 1px solid #f0e6df; margin-bottom: 4px; color: #1a1a1a; }
+        .profile-custom-menu.show {
+            display: block;
+        }
 
-        .page-title { font-size: 1.85rem; font-weight: 800; color: #1A1A1A; letter-spacing: -0.5px; }
-        .section-subtitle { font-size: 0.95rem; font-weight: 800; color: #1A1A1A; margin-bottom: 12px; }
+        .profile-custom-item {
+            display: block;
+            padding: 9px 18px;
+            color: #2b2129;
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: background-color 0.15s ease;
+        }
+
+        .profile-custom-item:hover {
+            background-color: #fdf5f0;
+            color: #ed6b1d;
+        }
+
+        .profile-custom-item.fw-bold {
+            border-bottom: 1px solid #f0e6df;
+            margin-bottom: 4px;
+            color: #1a1a1a;
+        }
+
+        .page-title {
+            font-size: 1.85rem;
+            font-weight: 800;
+            color: #1A1A1A;
+            letter-spacing: -0.5px;
+        }
+
+        .section-subtitle {
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: #1A1A1A;
+            margin-bottom: 12px;
+        }
 
         /* Item Pesanan Sesuai Figma */
         .order-summary-box {
@@ -132,7 +213,10 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
             padding: 12px 18px;
             border-bottom: 1px solid #eee5df;
         }
-        .order-summary-item:last-child { border-bottom: none; }
+
+        .order-summary-item:last-child {
+            border-bottom: none;
+        }
 
         .item-thumb-box {
             width: 78px;
@@ -144,16 +228,47 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
             flex-shrink: 0;
         }
 
-        .item-name { font-size: 0.92rem; font-weight: 800; color: #1a1a1a; margin-bottom: 2px; }
-        .item-author { font-size: 0.76rem; color: #555555; margin-bottom: 0; }
-        .item-price { font-size: 0.95rem; font-weight: 800; color: #1a1a1a; }
+        .item-thumb-box svg,
+        .item-thumb-box img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+        }
 
-        .badge-pipeline-tag { font-size: 0.62rem; font-weight: 700; padding: 1px 6px; border-radius: 3px; color: #ffffff; display: inline-block; }
+        .item-name {
+            font-size: 0.92rem;
+            font-weight: 800;
+            color: #1a1a1a;
+            margin-bottom: 2px;
+        }
+
+        .item-author {
+            font-size: 0.76rem;
+            color: #555555;
+            margin-bottom: 0;
+        }
+
+        .item-price {
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: #1a1a1a;
+        }
+
+        .badge-pipeline-tag {
+            font-size: 0.62rem;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 3px;
+            color: #ffffff;
+            display: inline-block;
+        }
+
         .tag-hdrp { background-color: #503d6d; }
         .tag-urp { background-color: #a82828; }
         .tag-builtin { background-color: #0b72b9; }
 
-        /* CARD METODE PEMBAYARAN KHUSUS QRIS PERSIS FIGMA image_df847a */
+        /* Kartu Metode Pembayaran QRIS Sesuai Figma */
         .qris-payment-card {
             background-color: #ffffff;
             border: 1.5px solid #2B2129;
@@ -165,8 +280,6 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
             box-shadow: 0 4px 12px rgba(43, 33, 41, 0.04);
             margin-bottom: 24px;
         }
-        .payment-row:last-child { margin-bottom: 0; }
-        .payment-row:hover, .payment-row.selected { border-color: #ED6B1D; background-color: #fff9f6; }
 
         .qris-label-text {
             font-size: 0.95rem;
@@ -175,7 +288,6 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
             margin: 0;
         }
 
-        /* BADGE LOGO QRIS SESUAI GAMBAR ACUAN image_df6923 */
         .qris-official-badge {
             background-color: #FAF2E8;
             border: 1.5px solid #D5C7BB;
@@ -202,7 +314,7 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
             font-family: 'Inter', -apple-system, sans-serif !important;
         }
 
-        /* Detail Pembayaran Kanan */
+        /* Kartu Detail Pembayaran Kanan Sesuai Figma */
         .detail-payment-card {
             background-color: #ffffff;
             border: 1.5px solid #2B2129;
@@ -211,23 +323,87 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
             box-shadow: 0 4px 14px rgba(43, 33, 41, 0.04);
         }
 
-        .detail-payment-title { font-size: 1.15rem; font-weight: 800; color: #1A1A1A; margin-bottom: 18px; }
-        .detail-line { display: flex; justify-content: space-between; font-size: 0.85rem; color: #4A3B32; margin-bottom: 8px; }
-        .detail-line-total {
-            display: flex; justify-content: space-between; align-items: center;
-            font-size: 0.95rem; font-weight: 800; color: #1a1a1a;
-            border-top: 1.5px solid #2B2129; padding-top: 14px; margin-top: 14px; margin-bottom: 12px;
+        .detail-payment-title {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #1A1A1A;
+            margin-bottom: 18px;
         }
 
-        .status-waiting { font-size: 0.78rem; font-weight: 600; color: #0b72b9; display: flex; align-items: center; gap: 6px; margin-bottom: 18px; }
-        .status-dot { width: 8px; height: 8px; border-radius: 50%; background-color: #0b72b9; display: inline-block; }
+        .detail-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            font-size: 0.85rem;
+            color: #4A3B32;
+            margin-bottom: 10px;
+        }
+
+        .detail-line-total {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: #1a1a1a;
+            border-top: 1.5px solid #2B2129;
+            padding-top: 14px;
+            margin-top: 14px;
+            margin-bottom: 12px;
+        }
+
+        .status-waiting {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #0b72b9;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 18px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #0b72b9;
+            display: inline-block;
+        }
 
         .btn-buy {
-            background-color: #ED6B1D; color: #ffffff !important; font-weight: 800; font-size: 1rem;
-            border: none; border-radius: 6px; padding: 12px; width: 100%; text-align: center; cursor: pointer; transition: background-color 0.15s ease;
+            background-color: #ED6B1D;
+            color: #ffffff !important;
+            font-weight: 800;
+            font-size: 1rem;
+            border: none;
+            border-radius: 8px;
+            padding: 12px;
+            width: 100%;
+            text-align: center;
+            text-decoration: none;
+            display: block;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
         }
 
-        /* FOOTER PUTIH SOLID PENUH PERSIS GAMBAR image_df71bc */
+        .btn-buy:hover:not(:disabled) {
+            background-color: #d95d12;
+        }
+
+        .btn-buy:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .payment-disclaimer {
+            font-size: 0.7rem;
+            color: #555555;
+            line-height: 1.4;
+            margin-top: 14px;
+            margin-bottom: 0;
+        }
+
         .footer-white-solid {
             background-color: #ffffff !important;
             border-top: 1px solid #ebdcd1;
@@ -270,10 +446,10 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
         }
     </style>
 
-    <!-- Library Pop-Up Midtrans Snap (Sandbox) -->
+    <!-- Library Pop-Up Midtrans Snap -->
     <script type="text/javascript"
-      src="<?= htmlspecialchars($midtransScriptUrl, ENT_QUOTES, 'UTF-8') ?>"
-      data-client-key="<?= htmlspecialchars($midtransClientKey, ENT_QUOTES, 'UTF-8') ?>"></script>
+        src="<?= htmlspecialchars($midtransSnapJsUrl, ENT_QUOTES, 'UTF-8') ?>"
+        data-client-key="<?= htmlspecialchars($midtransClientKey, ENT_QUOTES, 'UTF-8') ?>"></script>
 </head>
 
 <body>
@@ -316,12 +492,12 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
 
             <!-- FORM UTAMA CHECKOUT -->
             <form action="/checkout/process" method="POST" id="checkoutForm">
-                
                 <div class="row g-4 align-items-start">
+
+                    <!-- Kolom Kiri: Ringkasan Pesanan & Metode QRIS -->
                     <div class="col-12 col-lg-8">
-                        
                         <div class="section-subtitle">Ringkasan Pesanan</div>
-                        
+
                         <div class="order-summary-box">
                             <?php if (empty($checkoutItems)): ?>
                                 <div class="p-4 text-center text-muted">
@@ -330,23 +506,22 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
                                 </div>
                             <?php else: ?>
                                 <?php foreach ($checkoutItems as $item): ?>
-                                    
-                                    <input type="hidden" name="asset_ids[]" value="<?= htmlspecialchars($item['id'], ENT_QUOTES, 'UTF-8') ?>">
-                                    
+                                    <?php
+                                    $itemId        = (int) ($item['id'] ?? 0);
+                                    $thumbPath     = (string) ($item['thumbnail'] ?? '');
+                                    $finalThumbUrl = $thumbPath === ''
+                                        ? ''
+                                        : ((strpos($thumbPath, 'http') === 0 || strpos($thumbPath, '/') === 0) ? $thumbPath : $storageBasePath . $thumbPath);
+                                    ?>
+                                    <input type="hidden" name="asset_ids[]" value="<?= $itemId ?>">
+
                                     <div class="order-summary-item d-flex align-items-center justify-content-between flex-wrap gap-2">
                                         <div class="d-flex align-items-center gap-3">
-                                            
                                             <div class="item-thumb-box">
-                                                <?php 
-                                                    $thumbPath = $item['thumbnail'] ?? '';
-                                                    $finalThumbUrl = empty($thumbPath) 
-                                                        ? '' 
-                                                        : ((strpos($thumbPath, 'http') === 0) ? $thumbPath : $storageBasePath . $thumbPath);
-                                                ?>
-                                                <?php if ($finalThumbUrl): ?>
-                                                    <img src="<?= htmlspecialchars($finalThumbUrl, ENT_QUOTES, 'UTF-8') ?>" 
-                                                         style="width: 100%; height: 100%; object-fit: cover;" 
-                                                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" alt="Thumb">
+                                                <?php if ($finalThumbUrl !== ''): ?>
+                                                    <img src="<?= htmlspecialchars($finalThumbUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+                                                         alt="<?= htmlspecialchars((string) ($item['title'] ?? 'Thumbnail'), ENT_QUOTES, 'UTF-8') ?>">
                                                     <svg style="display: none; width: 100%; height: 100%;" viewBox="0 0 175 98"><use href="#chk-art-castle" /></svg>
                                                 <?php else: ?>
                                                     <svg class="w-100 h-100 d-block" viewBox="0 0 175 98"><use href="#chk-art-castle" /></svg>
@@ -355,23 +530,21 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
 
                                             <div>
                                                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                                                    <span class="item-name"><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></span>
-                                                    
-                                                    <?php 
-                                                        $pipelines = explode(',', $item['render_pipeline'] ?? 'URP');
-                                                        foreach ($pipelines as $pipe): 
-                                                            $p = trim($pipe);
-                                                            $cls = 'tag-urp';
-                                                            if (stripos($p, 'HDRP') !== false) $cls = 'tag-hdrp';
-                                                            if (stripos($p, 'Built') !== false) $cls = 'tag-builtin';
+                                                    <span class="item-name"><?= htmlspecialchars((string) ($item['title'] ?? 'Aset Unity'), ENT_QUOTES, 'UTF-8') ?></span>
+                                                    <?php
+                                                    $pipelines = array_filter(array_map('trim', explode(',', (string) ($item['render_pipeline'] ?? 'URP'))));
+                                                    foreach ($pipelines as $p):
+                                                        $cls = 'tag-urp';
+                                                        if (stripos($p, 'HDRP') !== false) $cls = 'tag-hdrp';
+                                                        if (stripos($p, 'Built') !== false) $cls = 'tag-builtin';
                                                     ?>
                                                         <span class="badge-pipeline-tag <?= $cls ?>"><?= htmlspecialchars($p, ENT_QUOTES, 'UTF-8') ?></span>
                                                     <?php endforeach; ?>
                                                 </div>
-                                                <p class="item-author">Oleh <?= htmlspecialchars($item['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?></p>
+                                                <p class="item-author">Oleh <?= htmlspecialchars((string) ($item['seller_name'] ?? 'Kreator IndoFX'), ENT_QUOTES, 'UTF-8') ?></p>
                                             </div>
                                         </div>
-                                        <div class="item-price">Rp<?= number_format($item['price'] ?? 0, 0, ',', '.') ?></div>
+                                        <div class="item-price">Rp<?= number_format((float) ($item['price'] ?? 0), 0, ',', '.') ?></div>
                                     </div>
                                 <?php endforeach; ?>
                             <?php endif; ?>
@@ -381,8 +554,7 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
                         <input type="hidden" name="payment_method" value="qris">
                         <div class="qris-payment-card">
                             <span class="qris-label-text">Bayar dengan</span>
-                            
-                            <div class="qris-official-badge">                               
+                            <div class="qris-official-badge">
                                 <span style="font-weight: 900; font-size: 1.15rem; letter-spacing: 0.5px; color: #1A1A1A; font-family: 'Inter', sans-serif;">
                                     QRIS
                                 </span>
@@ -394,22 +566,28 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
                         </div>
                     </div>
 
+                    <!-- Kolom Kanan: Detail Pembayaran Sesuai Figma (Murni Harga Aset) -->
                     <div class="col-12 col-lg-4">
                         <div class="detail-payment-card">
                             <div class="detail-payment-title">Detail Pembayaran</div>
 
-                            <div class="detail-line">
-                                <span>Subtotal Aset</span>
-                                <span class="fw-bold text-dark">Rp<?= number_format($subtotal, 0, ',', '.') ?></span>
-                            </div>
-                            <div class="detail-line">
-                                <span>Biaya Layanan</span>
-                                <span class="fw-bold text-dark">Rp<?= number_format($subtotal > 0 ? $feeAdmin : 0, 0, ',', '.') ?></span>
-                            </div>
-                            <div class="detail-line">
-                                <span>Diskon</span>
-                                <span class="fw-bold text-dark">- Rp0</span>
-                            </div>
+                            <?php if (!empty($checkoutItems)): ?>
+                                <?php foreach ($checkoutItems as $item): ?>
+                                    <div class="detail-line">
+                                        <span class="text-truncate" style="max-width: 66%;">
+                                            <?= htmlspecialchars((string) ($item['title'] ?? 'Aset Unity'), ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                        <span class="fw-bold text-dark text-nowrap">
+                                            Rp<?= number_format((float) ($item['price'] ?? 0), 0, ',', '.') ?>
+                                        </span>
+                                    </div>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <div class="detail-line">
+                                    <span class="text-muted">Belum ada item</span>
+                                    <span class="fw-bold text-dark">Rp0</span>
+                                </div>
+                            <?php endif; ?>
 
                             <div class="detail-line-total">
                                 <span>Total Bayar</span>
@@ -418,27 +596,29 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
 
                             <div class="status-waiting">
                                 <span class="status-dot"></span>
-                                <span>Menunggu Konfirmasi</span>
+                                <span>Menunggu Pembayaran</span>
                             </div>
 
                             <button type="submit" id="btnSubmitPayment" class="btn-buy" <?= empty($checkoutItems) ? 'disabled' : '' ?>>
-                                Lanjutkan Pembayaran
+                                Bayar
                             </button>
 
                             <p class="payment-disclaimer">
-                                Catatan: Anda akan diarahkan ke gerbang pembayaran aman Midtrans untuk simulasi transfer (Sandbox/Simulasi).
+                                Catatan: Anda akan diarahkan ke gerbang pembayaran aman Midtrans untuk simulasi transfer (Sandbox/Simulasi Mode).
                             </p>
                         </div>
                     </div>
+
                 </div>
             </form>
         </div>
     </main>
 
-    <footer class="footer-creator-center py-5 mt-auto" style="background-color: #ffffff;">
-        <div class="container text-center">
-            <h5 class="fw-bold mb-2 text-dark">IndoFX</h5>
-            <p class="text-muted small mb-3 mx-auto" style="max-width: 540px;">
+    <!-- FOOTER SOLID PUTIH PENUH -->
+    <footer class="footer-white-solid">
+        <div class="container-figma text-center">
+            <h5 class="footer-white-brand">IndoFX</h5>
+            <p class="footer-white-desc">
                 Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
             </p>
             <div class="footer-white-contact">
@@ -455,80 +635,90 @@ $grandTotal = $subtotal > 0 ? ($subtotal + $feeAdmin) : 0;
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="/assets/js/navbar-auth.js"></script>
     <script>
-        function choosePayment(el) {
-            document.querySelectorAll('.payment-row').forEach(r => {
-                r.classList.remove('selected');
-                const radio = r.querySelector('input[type="radio"]');
-                if (radio) radio.checked = false;
-            });
-            el.classList.add('selected');
-            const radio = el.querySelector('input[type="radio"]');
-            if (radio) radio.checked = true;
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
             const form = document.getElementById('checkoutForm');
             const btnSubmit = document.getElementById('btnSubmitPayment');
-            
+
             if (form && btnSubmit) {
                 form.addEventListener('submit', function(e) {
-                    // Mencegah form memuat ulang halaman secara tradisional
-                    e.preventDefault(); 
-                    
+                    e.preventDefault();
+
                     btnSubmit.disabled = true;
                     btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memproses ke Midtrans...';
 
-                    // Mengambil data form (termasuk array ID aset)
                     const formData = new FormData(form);
-                    
-                    // Mengirimkan permintaan via AJAX (Fetch API) ke Controller PHP
+
                     fetch('/checkout/process', {
                         method: 'POST',
                         body: formData
                     })
                     .then(response => response.json())
                     .then(data => {
-                        // Jika Controller PHP sukses mengembalikan Snap Token
-                        if (data.token) {
-                            // Memicu Pop-Up Midtrans Snap
+                        if (data.token && typeof window.snap !== 'undefined') {
                             window.snap.pay(data.token, {
-                                onSuccess: function(result){
-                                    // Arahkan ke halaman histori invoice (bisa disesuaikan nanti)
-                                    window.location.href = "/invoice?order_id=" + result.order_id;
+                                onSuccess: function(result) {
+                                    const orderId = (result && result.order_id) || data.order_id || '';
+                                    window.location.href = '/invoice?order_id=' + encodeURIComponent(orderId);
                                 },
-                                onPending: function(result){
-                                    alert("Menunggu pembayaran Anda diselesaikan!");
+                                onPending: function(result) {
+                                    const orderId = (result && result.order_id) || data.order_id || '';
+                                    alert('Menunggu pembayaran Anda diselesaikan!');
+                                    window.location.href = '/invoice?order_id=' + encodeURIComponent(orderId);
                                 },
-                                onError: function(result){
-                                    alert("Pembayaran gagal!");
+                                onError: function() {
+                                    alert('Pembayaran gagal! Silakan coba lagi.');
                                     btnSubmit.disabled = false;
-                                    btnSubmit.innerText = 'Lanjutkan Pembayaran';
+                                    btnSubmit.textContent = 'Bayar';
                                 },
-                                onClose: function(){
+                                onClose: function() {
                                     btnSubmit.disabled = false;
-                                    btnSubmit.innerText = 'Lanjutkan Pembayaran';
+                                    btnSubmit.textContent = 'Bayar';
                                 }
                             });
                         } else {
-                            // Menangkap error dari Controller (misal: Keranjang kosong)
-                            alert("Error: " + (data.error || "Gagal memproses pembayaran."));
+                            alert('Error: ' + (data.error || 'Gagal memuat pop-up pembayaran Midtrans.'));
                             btnSubmit.disabled = false;
-                            btnSubmit.innerText = 'Lanjutkan Pembayaran';
+                            btnSubmit.textContent = 'Bayar';
                         }
                     })
                     .catch(error => {
                         console.error('Error:', error);
-                        alert("Terjadi kesalahan jaringan.");
+                        alert('Terjadi kesalahan jaringan.');
                         btnSubmit.disabled = false;
-                        btnSubmit.innerText = 'Lanjutkan Pembayaran';
+                        btnSubmit.textContent = 'Bayar';
                     });
                 });
             }
 
+            // Dropdown Profil Header
+            const dropdownBtn = document.getElementById('profileDropdownBtn');
+            const dropdownMenu = document.getElementById('profileDropdownMenu');
+
+            if (dropdownBtn && dropdownMenu) {
+                dropdownBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const isShown = dropdownMenu.classList.toggle('show');
+                    dropdownBtn.setAttribute('aria-expanded', isShown ? 'true' : 'false');
+                });
+
+                document.addEventListener('click', function(e) {
+                    if (!dropdownMenu.contains(e.target) && !dropdownBtn.contains(e.target)) {
+                        dropdownMenu.classList.remove('show');
+                        dropdownBtn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') {
+                        dropdownMenu.classList.remove('show');
+                        dropdownBtn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
         });
     </script>
+<script src="/assets/js/navbar-auth.js"></script>
 </body>
 
 </html>
