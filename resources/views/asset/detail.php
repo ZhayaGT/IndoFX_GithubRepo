@@ -31,6 +31,7 @@ if ($isGratis && !isset($_GET['license'])) {
 
 $isLoggedIn = isset($_SESSION['user_id']);
 $userKey    = $isLoggedIn ? (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user') : '';
+$userName   = $isLoggedIn ? (string)($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna') : '';
 
 // 2. Susun URL Checkout Dinamis
 $checkoutQuery = http_build_query([
@@ -75,6 +76,33 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
+        }
+
+        /* Navbar Khusus Detail Aset Sesuai Figma: Logo Kiri, Keranjang + Nama & Dropdown Profil Kanan */
+        .detail-page-body .navbar-orange #btnSellerNav,
+        .detail-page-body .navbar-orange .btn-nav-library {
+            display: none !important;
+        }
+
+        .detail-page-body .navbar-avatar {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            color: #ffffff;
+            text-decoration: none;
+        }
+
+        .detail-nav-username {
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.92rem;
+            line-height: 1.2;
+        }
+
+        @media (max-width: 575.98px) {
+            .detail-nav-username {
+                display: none;
+            }
         }
 
         .content-detail-wrapper {
@@ -531,7 +559,7 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
         </defs>
     </svg>
 
-    <!-- Header Navbar -->
+    <!-- Header Navbar Bersih Sesuai Figma (Tanpa Search Bar) -->
     <nav class="navbar navbar-orange sticky-top">
         <div class="navbar-figma-container">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
@@ -545,11 +573,6 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                 </svg>
                 <span class="brand-text text-white fw-bold">IndoFX</span>
             </a>
-
-            <div class="search-box-header d-none d-md-flex align-items-center">
-                <i class="bi bi-search search-icon-header"></i>
-                <input type="text" class="form-control search-input-header" placeholder="Cari aset VFX, shader, tekstur...">
-            </div>
 
             <div class="d-flex align-items-center">
                 <?php
@@ -771,8 +794,58 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
     <script>
         const isUserLoggedIn = <?= $isLoggedIn ? 'true' : 'false' ?>;
         const userKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
+        const sessionUserName = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
         const currentAssetId = <?= json_encode((string)$assetId, JSON_UNESCAPED_UNICODE) ?>;
         const currentAssetSlug = <?= json_encode((string)$reqSlug, JSON_UNESCAPED_UNICODE) ?>;
+
+        // Inisialisasi Dropdown Profil & Label Nama Dinamis Sesuai Katalog
+        function initDetailNavbarDropdown() {
+            const avatarBtn = document.getElementById('navbar-avatar');
+            const avatarMenu = document.getElementById('navbar-avatar-menu');
+            const dropdownNameEl = document.getElementById('dropdownSellerName');
+
+            if (avatarBtn) {
+                const resolvedDisplayName = (dropdownNameEl && dropdownNameEl.textContent.trim() !== '') ?
+                    dropdownNameEl.textContent.trim() :
+                    sessionUserName;
+
+                if (resolvedDisplayName && !document.getElementById('detailNavUsername')) {
+                    const nameSpan = document.createElement('span');
+                    nameSpan.id = 'detailNavUsername';
+                    nameSpan.className = 'detail-nav-username';
+                    nameSpan.textContent = resolvedDisplayName;
+                    avatarBtn.appendChild(nameSpan);
+                }
+
+                if (avatarMenu) {
+                    avatarBtn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        const isHidden = avatarMenu.hasAttribute('hidden');
+                        if (isHidden) {
+                            avatarMenu.removeAttribute('hidden');
+                            avatarBtn.setAttribute('aria-expanded', 'true');
+                        } else {
+                            avatarMenu.setAttribute('hidden', '');
+                            avatarBtn.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+
+                    document.addEventListener('click', function(e) {
+                        if (!avatarMenu.contains(e.target) && !avatarBtn.contains(e.target)) {
+                            avatarMenu.setAttribute('hidden', '');
+                            avatarBtn.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+
+                    document.addEventListener('keydown', function(e) {
+                        if (e.key === 'Escape') {
+                            avatarMenu.setAttribute('hidden', '');
+                            avatarBtn.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                }
+            }
+        }
 
         let activeAssetState = {
             id: currentAssetId,
@@ -1485,6 +1558,7 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
         }
 
         document.addEventListener('DOMContentLoaded', function() {
+            initDetailNavbarDropdown();
             loadDynamicAssetContent();
 
             if (window.location.hash === '#tab-ulasan' || window.location.hash === '#ulasan') {

@@ -46,6 +46,64 @@ if ($initials === '') {
             min-width: 0;
         }
 
+        /* Paginasi Bergaya Admin */
+        .library-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+            padding: 12px 18px;
+            background-color: #ffffff;
+            border: 1.5px solid #4A3B32;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(60, 42, 33, 0.04);
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #6B5B51;
+        }
+
+        .library-pagination-btns {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-page-library {
+            min-width: 34px;
+            height: 34px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #D6C7BC;
+            background-color: #ffffff;
+            color: #3C2A21;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-page-library:hover:not(:disabled):not(.active) {
+            background-color: #FDF5F0;
+            border-color: #ED6B1D;
+            color: #ED6B1D;
+        }
+
+        .btn-page-library.active {
+            background-color: #ED6B1D;
+            border-color: #ED6B1D;
+            color: #ffffff;
+        }
+
+        .btn-page-library:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
         /* Responsif layar HP & tablet kecil (< 768px) tanpa mengubah tampilan desktop */
         @media (max-width: 767.98px) {
             .library-title {
@@ -87,6 +145,11 @@ if ($initials === '') {
                 flex: 1 1 auto;
                 text-align: center;
                 justify-content: center;
+            }
+
+            .library-pagination-bar {
+                justify-content: center;
+                text-align: center;
             }
         }
     </style>
@@ -164,6 +227,12 @@ if ($initials === '') {
             </div>
 
             <div id="libraryContainer"></div>
+
+            <!-- Bar Navigasi Paginasi Dinamis (Tampil jika aset > 10) -->
+            <div class="library-pagination-bar d-none" id="libraryPaginationBar">
+                <span id="libraryPaginationInfoText">Menampilkan 0 dari 0 aset</span>
+                <div class="library-pagination-btns" id="libraryPaginationBtnsContainer"></div>
+            </div>
         </div>
     </main>
 
@@ -256,6 +325,8 @@ if ($initials === '') {
         const storageKey = 'indofx_library_' + userKey;
         const reviewedStorageKey = 'indofx_reviewed_assets_' + userKey;
 
+        const itemsPerPage = 10;
+        let currentPage = 1;
         let currentFilter = 'semua';
         let currentSelectedRating = 5;
         let assetMetaLookup = new Map();
@@ -392,8 +463,46 @@ if ($initials === '') {
             window.location.href = '/library/detail?' + params.toString();
         }
 
+        function renderLibraryPaginationControls(totalPages) {
+            const container = document.getElementById('libraryPaginationBtnsContainer');
+            if (!container) return;
+
+            let btnsHtml = `
+                <button type="button" class="btn-page-library" ${currentPage === 1 ? 'disabled' : ''} onclick="goToLibraryPage(${currentPage - 1})" aria-label="Halaman Sebelumnya">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            `;
+
+            for (let i = 1; i <= totalPages; i++) {
+                btnsHtml += `
+                    <button type="button" class="btn-page-library ${i === currentPage ? 'active' : ''}" onclick="goToLibraryPage(${i})">
+                        ${i}
+                    </button>
+                `;
+            }
+
+            btnsHtml += `
+                <button type="button" class="btn-page-library" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToLibraryPage(${currentPage + 1})" aria-label="Halaman Berikutnya">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            `;
+
+            container.innerHTML = btnsHtml;
+        }
+
+        function goToLibraryPage(page) {
+            currentPage = page;
+            renderLibrary();
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        }
+
         function renderLibrary() {
             const container = document.getElementById('libraryContainer');
+            const paginationBar = document.getElementById('libraryPaginationBar');
+            const paginationInfo = document.getElementById('libraryPaginationInfoText');
             const items = getLibraryData().map(enrichLibraryItem);
             const reviewedList = getReviewedAssets();
 
@@ -405,6 +514,7 @@ if ($initials === '') {
             }
 
             if (filtered.length === 0) {
+                if (paginationBar) paginationBar.classList.add('d-none');
                 container.innerHTML = `
                     <div class="empty-library-card">
                         <i class="bi bi-box-seam fs-1 text-secondary mb-2"></i>
@@ -416,7 +526,17 @@ if ($initials === '') {
                 return;
             }
 
-            container.innerHTML = filtered.map(item => {
+            const totalItems = filtered.length;
+            const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+            const pageItems = filtered.slice(startIndex, endIndex);
+
+            container.innerHTML = pageItems.map(item => {
                 const artId = item.art ? ('lib-art-' + item.art) : 'lib-art-castle';
                 const hasRealImage = item.image && typeof item.image === 'string' &&
                     (item.image.includes('/') || item.image.startsWith('data:'));
@@ -472,10 +592,24 @@ if ($initials === '') {
                     </div>
                 `;
             }).join('');
+
+            // Tampilkan bar paginasi jika aset lebih dari 10
+            if (paginationBar) {
+                if (totalItems > itemsPerPage) {
+                    paginationBar.classList.remove('d-none');
+                    if (paginationInfo) {
+                        paginationInfo.textContent = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} aset`;
+                    }
+                    renderLibraryPaginationControls(totalPages);
+                } else {
+                    paginationBar.classList.add('d-none');
+                }
+            }
         }
 
         function setFilter(filterType, el) {
             currentFilter = filterType;
+            currentPage = 1;
             document.querySelectorAll('.filter-tab-btn').forEach(btn => btn.classList.remove('active'));
             el.classList.add('active');
             renderLibrary();

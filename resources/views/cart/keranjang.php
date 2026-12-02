@@ -4,8 +4,11 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$userKey  = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
-$userName = (string)($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
+$userKey   = (string) ($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
+$userName  = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
+$userEmail = (string) ($_SESSION['email'] ?? '');
+$userRole  = (string) ($_SESSION['role'] ?? 'buyer');
+$isSellerSession = ($userRole === 'seller' || !empty($_SESSION['is_seller']));
 
 $initials = '';
 $words = preg_split('/\s+/', trim($userName)) ?: [];
@@ -61,7 +64,6 @@ if ($initials === '') {
             z-index: 1030;
         }
 
-        /* Badge Angka Keranjang ala Shopee */
         .cart-icon-wrapper {
             position: relative;
             display: inline-flex;
@@ -130,10 +132,11 @@ if ($initials === '') {
             border: 1px solid #e0d0c5;
             border-radius: 8px;
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-            min-width: 200px;
+            min-width: 210px;
             z-index: 1050;
             display: none;
             padding: 6px 0;
+            overflow: hidden;
         }
 
         .profile-custom-menu.show {
@@ -145,19 +148,26 @@ if ($initials === '') {
             padding: 9px 18px;
             color: #2b2129;
             text-decoration: none;
-            font-size: 0.9rem;
-            transition: background-color 0.15s ease;
+            font-size: 0.86rem;
+            font-weight: 500;
+            border-bottom: 1px solid #f2ebe5;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .profile-custom-item:last-child {
+            border-bottom: none;
         }
 
         .profile-custom-item:hover {
-            background-color: #fdf5f0;
+            background-color: #faf3ec;
             color: #ed6b1d;
         }
 
-        .profile-custom-item.fw-bold {
-            border-bottom: 1px solid #f0e6df;
-            margin-bottom: 4px;
+        .profile-custom-item.fw-bold-header {
+            font-weight: 800;
+            font-size: 0.95rem;
             color: #1a1a1a;
+            padding-bottom: 10px;
         }
 
         /* ========================================================
@@ -477,36 +487,6 @@ if ($initials === '') {
             border-color: #7f1414;
             color: #7f1414 !important;
         }
-
-        /* ========================================================
-           FOOTER BLOK PUTIH SOLID PERSIS FIGMA
-           ======================================================== */
-        .footer-figma-white {
-            background-color: #ffffff !important;
-            width: 100%;
-            padding: 48px 0 24px 0;
-            margin-top: auto;
-        }
-
-        .footer-figma-white .brand-title {
-            font-size: 1.35rem;
-            font-weight: 800;
-            color: #1A1A1A;
-            margin-bottom: 6px;
-        }
-
-        .footer-figma-white .brand-desc {
-            font-size: 0.86rem;
-            color: #736b66;
-            line-height: 1.5;
-            max-width: 600px;
-            margin: 0 auto 36px auto;
-        }
-
-        .footer-figma-white .copyright-row {
-            font-size: 0.82rem;
-            color: #1A1A1A;
-        }
     </style>
 </head>
 
@@ -542,7 +522,7 @@ if ($initials === '') {
         </defs>
     </svg>
 
-    <!-- Header Navbar Sesuai Figma (Logo + Cart dengan Badge + Profil) -->
+    <!-- Header Navbar Sesuai Figma (Logo + Cart dengan Badge + Profil Dinamis) -->
     <nav class="navbar-figma-cart">
         <div class="container-figma d-flex justify-content-between align-items-center w-100">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
@@ -565,15 +545,27 @@ if ($initials === '') {
 
                 <div class="profile-dropdown-wrapper">
                     <button type="button" class="btn-profile-trigger" id="profileDropdownBtn" aria-expanded="false">
-                        <span class="avatar-circle-header"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
-                        <span class="fw-bold fs-6"><?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="avatar-circle-header" id="cartNavAvatarCircle"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="fw-bold fs-6" id="cartNavUserName"><?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?></span>
                     </button>
 
+                    <!-- Dropdown Menu Sama Seperti Catalog (Tanpa Item Keranjang) -->
                     <div class="profile-custom-menu" id="profileDropdownMenu">
-                        <a href="/creator/profile?me=1" class="profile-custom-item fw-bold">
+                        <a href="/creator/profile?me=1" class="profile-custom-item fw-bold-header" id="cartDropdownUserName">
                             <?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>
                         </a>
-                        <a href="/dashboard/ubah-profil" class="profile-custom-item">
+
+                        <!-- Khusus Tampilan Layar HP (Sama dengan Catalog) -->
+                        <div class="d-md-none">
+                            <?php if ($isSellerSession): ?>
+                                <a href="/dashboard" class="profile-custom-item text-primary fw-bold" id="cartSellerMenuLink">Dashboard</a>
+                            <?php else: ?>
+                                <a href="/seller/register" class="profile-custom-item text-primary fw-bold" id="cartSellerMenuLink">Jadi Penjual</a>
+                            <?php endif; ?>
+                            <a href="/library" class="profile-custom-item fw-bold">Library Saya</a>
+                        </div>
+
+                        <a href="/dashboard/ubahprofile" class="profile-custom-item">
                             Edit Profile
                         </a>
                         <a href="/invoice" class="profile-custom-item">
@@ -655,10 +647,99 @@ if ($initials === '') {
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        const userKey = '<?= $userKey ?>';
+        const userKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
+        const defaultUserName = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
+        const currentUserEmail = <?= json_encode($userEmail, JSON_UNESCAPED_UNICODE) ?>;
         const cartStorageKey = 'indofx_cart_' + userKey;
         let itemPendingDeleteId = null;
         let catalogLookupMap = new Map();
+
+        function computeInitials(nameStr) {
+            const parts = String(nameStr || '').trim().split(/\s+/).filter(Boolean);
+            let res = '';
+            parts.slice(0, 2).forEach(p => {
+                res += p.charAt(0).toUpperCase();
+            });
+            return res || 'U';
+        }
+
+        function syncCartNavbarIdentity() {
+            try {
+                let resolvedName = defaultUserName;
+
+                const userProfKeys = [
+                    'indofx_user_profile_' + userKey,
+                    defaultUserName ? ('indofx_user_profile_' + defaultUserName) : ''
+                ].filter(Boolean);
+
+                for (let i = 0; i < userProfKeys.length; i++) {
+                    const rawU = localStorage.getItem(userProfKeys[i]);
+                    if (rawU) {
+                        const parsedU = JSON.parse(rawU);
+                        if (parsedU && parsedU.name) {
+                            resolvedName = parsedU.name;
+                            break;
+                        }
+                    }
+                }
+
+                let parsedSeller = null;
+                const sellerProfKeys = [
+                    'indofx_seller_profile_' + userKey,
+                    defaultUserName ? ('indofx_seller_profile_' + defaultUserName) : ''
+                ].filter(Boolean);
+
+                for (let i = 0; i < sellerProfKeys.length; i++) {
+                    const rawS = localStorage.getItem(sellerProfKeys[i]);
+                    if (rawS) {
+                        parsedSeller = JSON.parse(rawS);
+                        if (parsedSeller) break;
+                    }
+                }
+
+                const isSellerFlag = localStorage.getItem('indofx_is_seller_' + userKey) === 'true' ||
+                    (defaultUserName && localStorage.getItem('indofx_is_seller_' + defaultUserName) === 'true');
+
+                let reqRecord = null;
+                try {
+                    const reqs = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
+                    reqRecord = reqs.find(r =>
+                        (userKey && String(r.user_key) === String(userKey)) ||
+                        (currentUserEmail && r.email && r.email.toLowerCase() === currentUserEmail.toLowerCase()) ||
+                        (defaultUserName && r.username && r.username.toLowerCase() === defaultUserName.toLowerCase())
+                    ) || null;
+                } catch (e) {}
+
+                const isApprovedByAdmin =
+                    (parsedSeller && (parsedSeller.is_seller === true || parsedSeller.status === 'approved')) ||
+                    isSellerFlag ||
+                    (reqRecord && (reqRecord.status === 'Diterima' || reqRecord.status === 'Aktif'));
+
+                const sellerLinkEl = document.getElementById('cartSellerMenuLink');
+                let finalDisplayName = resolvedName;
+
+                if (isApprovedByAdmin) {
+                    finalDisplayName = (parsedSeller && parsedSeller.store_name) ?
+                        parsedSeller.store_name :
+                        ((reqRecord && (reqRecord.store_name || reqRecord.name)) || resolvedName || 'Penjual');
+
+                    if (sellerLinkEl) {
+                        sellerLinkEl.textContent = 'Dashboard';
+                        sellerLinkEl.href = '/dashboard';
+                    }
+                }
+
+                const avatarEl = document.getElementById('cartNavAvatarCircle');
+                const navNameEl = document.getElementById('cartNavUserName');
+                const dropNameEl = document.getElementById('cartDropdownUserName');
+
+                if (avatarEl) avatarEl.textContent = computeInitials(finalDisplayName);
+                if (navNameEl) navNameEl.textContent = finalDisplayName;
+                if (dropNameEl) dropNameEl.textContent = finalDisplayName;
+            } catch (e) {
+                console.error('Error syncing cart navbar identity:', e);
+            }
+        }
 
         function escapeHtml(text) {
             return String(text === null || text === undefined ? '' : text)
@@ -677,7 +758,6 @@ if ($initials === '') {
             }
         }
 
-        // Lengkapi metadata & gambar asli aset dari katalog publik / antrean moderasi / assets.json
         function enrichCartItem(item) {
             const idKey = String(item.id || '').toLowerCase().trim();
             const titleKey = String(item.title || '').toLowerCase().trim();
@@ -810,7 +890,6 @@ if ($initials === '') {
             }).join('');
         }
 
-        // Bangun indeks gambar & metadata aset dari localStorage + assets.json
         function initCatalogLookup(done) {
             catalogLookupMap.clear();
 
@@ -892,13 +971,17 @@ if ($initials === '') {
         }
 
         document.addEventListener('DOMContentLoaded', function() {
+            syncCartNavbarIdentity();
             renderCart();
             initCatalogLookup(renderCart);
 
-            // Sinkronisasi otomatis jika user menambah/menghapus item keranjang dari tab lain
             window.addEventListener('storage', function(e) {
+                if (!e.key) return;
                 if (e.key === cartStorageKey) {
                     renderCart();
+                }
+                if (e.key.startsWith('indofx_seller_') || e.key.startsWith('indofx_user_profile_') || e.key === 'indofx_is_seller_' + userKey) {
+                    syncCartNavbarIdentity();
                 }
             });
 

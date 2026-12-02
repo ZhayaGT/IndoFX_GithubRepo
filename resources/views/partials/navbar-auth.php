@@ -122,7 +122,7 @@ if ($initials === '') {
 
 </div>
 
-<!-- Script Sinkronisasi Status Penjual & Badge Keranjang Awal -->
+<!-- Script Sinkronisasi Profil, Status Penjual, Badge Keranjang & Dropdown -->
 <script>
     (function() {
         const isLoggedIn = <?= $isLoggedIn ? 'true' : 'false' ?>;
@@ -134,89 +134,187 @@ if ($initials === '') {
             return;
         }
 
-        // 1. Update Badge Keranjang Secepat Mungkin Tanpa Menunggu Defer JS
-        try {
-            const cartItems = JSON.parse(localStorage.getItem('indofx_cart_' + userKey)) || [];
-            const badge = document.getElementById('globalCartBadge');
-            if (badge && Array.isArray(cartItems) && cartItems.length > 0) {
-                badge.textContent = cartItems.length > 99 ? '99+' : String(cartItems.length);
-                badge.classList.add('show');
-            }
-        } catch (e) {}
-
-        // 2. Sinkronisasi Profil Penjual (HANYA aktif jika sudah disetujui Admin)
-        try {
-            const sellerDataRaw = localStorage.getItem('indofx_seller_profile_' + userKey);
-            const isSellerFlag = localStorage.getItem('indofx_is_seller_' + userKey);
-            let parsedSeller = null;
-            if (sellerDataRaw) {
-                parsedSeller = JSON.parse(sellerDataRaw);
-            }
-
-            // Cek juga antrean pengajuan penjual jika Admin menyetujui via email/user_key
-            let reqRecord = null;
-            try {
-                const reqs = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
-                reqRecord = reqs.find(r =>
-                    (userKey && String(r.user_key) === String(userKey)) ||
-                    (currentUserEmail && r.email && r.email.toLowerCase() === currentUserEmail.toLowerCase())
-                ) || null;
-            } catch (e) {}
-
-            const isApprovedByAdmin =
-                (parsedSeller && (parsedSeller.is_seller === true || parsedSeller.status === 'approved')) ||
-                (isSellerFlag === 'true') ||
-                (reqRecord && (reqRecord.status === 'Diterima' || reqRecord.status === 'Aktif'));
-
-            const isPendingReview = !isApprovedByAdmin && (
-                (parsedSeller && parsedSeller.status === 'pending') ||
-                (reqRecord && reqRecord.status === 'Menunggu')
-            );
-
-            const btnSeller = document.getElementById('btnSellerNav');
-            const mobileSellerLink = document.getElementById('mobileSellerLink');
-
-            if (isApprovedByAdmin) {
-                const storeName = (parsedSeller && parsedSeller.store_name) ?
-                    parsedSeller.store_name :
-                    ((reqRecord && (reqRecord.store_name || reqRecord.name)) || currentUserName || 'Penjual');
-
-                if (btnSeller) {
-                    btnSeller.innerText = 'Dashboard';
-                    btnSeller.href = '/dashboard';
-                }
-
-                if (mobileSellerLink) {
-                    mobileSellerLink.innerText = 'Dashboard';
-                    mobileSellerLink.href = '/dashboard';
-                }
-
-                const avatarCircle = document.getElementById('navAvatarCircle');
-                if (avatarCircle && storeName) {
-                    const parts = storeName.trim().split(/\s+/);
-                    let storeInits = '';
-                    parts.slice(0, 2).forEach(p => storeInits += p.charAt(0).toUpperCase());
-                    avatarCircle.innerText = storeInits || 'US';
-                }
-
-                const dropdownTitle = document.getElementById('dropdownSellerName');
-                if (dropdownTitle && storeName) {
-                    dropdownTitle.innerText = storeName;
-                }
-            } else if (isPendingReview) {
-                // Tetap arahkan ke halaman pendaftaran penjual agar bisa melihat status menunggu verifikasi
-                if (btnSeller) {
-                    btnSeller.innerText = 'Jadi Penjual';
-                    btnSeller.href = '/seller/register';
-                    btnSeller.title = 'Pengajuan penjual Anda sedang ditinjau Admin';
-                }
-                if (mobileSellerLink) {
-                    mobileSellerLink.innerText = 'Jadi Penjual';
-                    mobileSellerLink.href = '/seller/register';
-                }
-            }
-        } catch (e) {
-            console.error('Error parsing seller profile:', e);
+        function computeInitials(nameStr) {
+            const parts = String(nameStr || '').trim().split(/\s+/).filter(Boolean);
+            let res = '';
+            parts.slice(0, 2).forEach(p => {
+                res += p.charAt(0).toUpperCase();
+            });
+            return res || 'U';
         }
+
+        function applyNavbarIdentity(displayName) {
+            if (!displayName) return;
+            const avatarBtn = document.getElementById('navbar-avatar');
+            const avatarCircle = document.getElementById('navAvatarCircle');
+            const dropdownTitle = document.getElementById('dropdownSellerName');
+            const detailNavLabel = document.getElementById('detailNavUsername');
+
+            if (avatarBtn) avatarBtn.title = displayName;
+            if (avatarCircle) avatarCircle.innerText = computeInitials(displayName);
+            if (dropdownTitle) dropdownTitle.innerText = displayName;
+            if (detailNavLabel) detailNavLabel.textContent = displayName;
+        }
+
+        // 1. Update Badge Keranjang Dinamis
+        function refreshGlobalCartBadge() {
+            try {
+                const cartItems = JSON.parse(localStorage.getItem('indofx_cart_' + userKey)) || [];
+                const badge = document.getElementById('globalCartBadge');
+                if (!badge) return;
+
+                if (Array.isArray(cartItems) && cartItems.length > 0) {
+                    badge.textContent = cartItems.length > 99 ? '99+' : String(cartItems.length);
+                    badge.classList.add('show');
+                } else {
+                    badge.textContent = '0';
+                    badge.classList.remove('show');
+                }
+            } catch (e) {}
+        }
+
+        // 2. Sinkronisasi Nama Profil & Status Penjual
+        function syncNavbarProfileAndSeller() {
+            try {
+                let resolvedName = currentUserName;
+
+                const userProfKeys = [
+                    'indofx_user_profile_' + userKey,
+                    currentUserName ? ('indofx_user_profile_' + currentUserName) : ''
+                ].filter(Boolean);
+
+                for (let i = 0; i < userProfKeys.length; i++) {
+                    const rawU = localStorage.getItem(userProfKeys[i]);
+                    if (rawU) {
+                        const parsedU = JSON.parse(rawU);
+                        if (parsedU && parsedU.name) {
+                            resolvedName = parsedU.name;
+                            break;
+                        }
+                    }
+                }
+
+                let parsedSeller = null;
+                const sellerProfKeys = [
+                    'indofx_seller_profile_' + userKey,
+                    currentUserName ? ('indofx_seller_profile_' + currentUserName) : ''
+                ].filter(Boolean);
+
+                for (let i = 0; i < sellerProfKeys.length; i++) {
+                    const rawS = localStorage.getItem(sellerProfKeys[i]);
+                    if (rawS) {
+                        parsedSeller = JSON.parse(rawS);
+                        if (parsedSeller) break;
+                    }
+                }
+
+                const isSellerFlag = localStorage.getItem('indofx_is_seller_' + userKey) === 'true' ||
+                    (currentUserName && localStorage.getItem('indofx_is_seller_' + currentUserName) === 'true');
+
+                let reqRecord = null;
+                try {
+                    const reqs = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
+                    reqRecord = reqs.find(r =>
+                        (userKey && String(r.user_key) === String(userKey)) ||
+                        (currentUserEmail && r.email && r.email.toLowerCase() === currentUserEmail.toLowerCase()) ||
+                        (currentUserName && r.username && r.username.toLowerCase() === currentUserName.toLowerCase())
+                    ) || null;
+                } catch (e) {}
+
+                const isApprovedByAdmin =
+                    (parsedSeller && (parsedSeller.is_seller === true || parsedSeller.status === 'approved')) ||
+                    isSellerFlag ||
+                    (reqRecord && (reqRecord.status === 'Diterima' || reqRecord.status === 'Aktif'));
+
+                const isPendingReview = !isApprovedByAdmin && (
+                    (parsedSeller && parsedSeller.status === 'pending') ||
+                    (reqRecord && reqRecord.status === 'Menunggu')
+                );
+
+                const btnSeller = document.getElementById('btnSellerNav');
+                const mobileSellerLink = document.getElementById('mobileSellerLink');
+
+                if (isApprovedByAdmin) {
+                    const storeName = (parsedSeller && parsedSeller.store_name) ?
+                        parsedSeller.store_name :
+                        ((reqRecord && (reqRecord.store_name || reqRecord.name)) || resolvedName || 'Penjual');
+
+                    if (btnSeller) {
+                        btnSeller.innerText = 'Dashboard';
+                        btnSeller.href = '/dashboard';
+                    }
+                    if (mobileSellerLink) {
+                        mobileSellerLink.innerText = 'Dashboard';
+                        mobileSellerLink.href = '/dashboard';
+                    }
+                    applyNavbarIdentity(storeName);
+                } else {
+                    if (isPendingReview) {
+                        if (btnSeller) {
+                            btnSeller.innerText = 'Jadi Penjual';
+                            btnSeller.href = '/seller/register';
+                            btnSeller.title = 'Pengajuan penjual Anda sedang ditinjau Admin';
+                        }
+                        if (mobileSellerLink) {
+                            mobileSellerLink.innerText = 'Jadi Penjual';
+                            mobileSellerLink.href = '/seller/register';
+                        }
+                    }
+                    applyNavbarIdentity(resolvedName);
+                }
+            } catch (e) {
+                console.error('Error syncing navbar profile:', e);
+            }
+        }
+
+        // 3. Toggle Dropdown Tunggal dengan stopImmediatePropagation agar Tidak Bentrok dengan app.js
+        function initSingleAvatarDropdown() {
+            const avatarBtn = document.getElementById('navbar-avatar');
+            const avatarMenu = document.getElementById('navbar-avatar-menu');
+            if (!avatarBtn || !avatarMenu) return;
+
+            avatarBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+
+                const willOpen = avatarMenu.hasAttribute('hidden');
+                if (willOpen) {
+                    avatarMenu.removeAttribute('hidden');
+                    avatarBtn.setAttribute('aria-expanded', 'true');
+                } else {
+                    avatarMenu.setAttribute('hidden', '');
+                    avatarBtn.setAttribute('aria-expanded', 'false');
+                }
+            }, true);
+
+            document.addEventListener('click', function(e) {
+                if (!avatarMenu.hasAttribute('hidden') && !avatarMenu.contains(e.target) && !avatarBtn.contains(e.target)) {
+                    avatarMenu.setAttribute('hidden', '');
+                    avatarBtn.setAttribute('aria-expanded', 'false');
+                }
+            });
+
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && !avatarMenu.hasAttribute('hidden')) {
+                    avatarMenu.setAttribute('hidden', '');
+                    avatarBtn.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
+
+        refreshGlobalCartBadge();
+        syncNavbarProfileAndSeller();
+        initSingleAvatarDropdown();
+
+        window.addEventListener('storage', function(e) {
+            if (!e.key) return;
+            if (e.key === 'indofx_cart_' + userKey) {
+                refreshGlobalCartBadge();
+            }
+            if (e.key.startsWith('indofx_seller_') || e.key.startsWith('indofx_user_profile_') || e.key === 'indofx_is_seller_' + userKey) {
+                syncNavbarProfileAndSeller();
+            }
+        });
     })();
 </script>
