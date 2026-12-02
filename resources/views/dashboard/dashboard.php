@@ -4,9 +4,9 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$userKey    = (string) ($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user');
-$userName   = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'Pengguna');
-$sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
+$storeName  = (string) ($storeName ?? $_SESSION['store_name'] ?? $_SESSION['name'] ?? 'Penjual');
+$assets     = $assets ?? [];
+$categories = $categories ?? [];
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -16,16 +16,13 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Semua Aset Saya - IndoFX</title>
 
-    <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Bootstrap 5 CSS & Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    <!-- Stylesheets Asli Dashboard Figma (Konsisten dengan main.php) -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/dashboard.css">
 
@@ -81,16 +78,32 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
             opacity: 0.45;
             cursor: not-allowed;
         }
+
+        .btn-reject-info {
+            background: transparent;
+            border: none;
+            color: #dc2626;
+            padding: 0 2px;
+            margin-left: 4px;
+            font-size: 0.9rem;
+            line-height: 1;
+            cursor: pointer;
+            vertical-align: middle;
+        }
+
+        .btn-reject-info:hover {
+            color: #991b1b;
+        }
     </style>
 </head>
 
 <body class="dashboard-body">
 
-    <!-- 1. Header Navbar Oranye Dashboard -->
+    <!-- 1. Header Navbar Oranye Dashboard Sesuai Figma -->
     <nav class="navbar navbar-orange sticky-top">
         <div class="container-fluid px-4 d-flex justify-content-between align-items-center">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
                     <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
                     <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
                     <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
@@ -101,11 +114,15 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                 <span class="brand-text">IndoFX</span>
             </a>
 
-            <!-- Profil Penjual Kanan -->
-            <a href="/dashboard" class="d-flex align-items-center gap-2 text-white text-decoration-none" title="Dashboard Utama">
-                <span class="avatar-circle" id="navDashAvatar"><?= htmlspecialchars($sellerInitials) ?></span>
-                <span class="fw-bold fs-7 tracking-wide text-uppercase" id="navDashStoreName"><?= htmlspecialchars($userName) ?></span>
-            </a>
+            <div class="d-flex align-items-center">
+                <?php
+                $navShowFullMenu = false;
+                $authPartial = BASE_PATH . '/resources/views/partials/navbar-auth.php';
+                if (file_exists($authPartial)) {
+                    require $authPartial;
+                }
+                ?>
+            </div>
         </div>
     </nav>
 
@@ -151,15 +168,28 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
         <!-- KONTEN KANAN -->
         <main class="dashboard-main-content">
 
-            <!-- Header Judul & Tombol Tambah -->
             <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                 <h2 class="dash-page-title mb-0">
-                    Semua Aset dari <span class="fw-normal" id="pageStoreTitle"><?= htmlspecialchars($userName) ?></span>
+                    Semua Aset dari <span class="fw-normal"><?= htmlspecialchars($storeName, ENT_QUOTES, 'UTF-8') ?></span>
                 </h2>
                 <a href="/dashboard/add-asset" class="btn btn-add-new-asset">
                     + Aset Baru
                 </a>
             </div>
+
+            <?php if (!empty($_SESSION['success_msg'])): ?>
+                <div class="alert alert-success py-2 px-3 mb-3 small">
+                    <?= htmlspecialchars((string) $_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['success_msg']); ?>
+            <?php endif; ?>
+
+            <?php if (!empty($_SESSION['error_msg'])): ?>
+                <div class="alert alert-danger py-2 px-3 mb-3 small">
+                    <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['error_msg']); ?>
+            <?php endif; ?>
 
             <!-- Bar Pencarian & Filter -->
             <div class="filter-bar-container mb-4">
@@ -173,7 +203,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                     <div class="col-12 col-sm-6 col-md-3">
                         <select class="form-select filter-select" id="filterStatus">
                             <option value="all" selected>Semua Status Moderasi</option>
-                            <option value="Disetujui">Disetujui</option>
+                            <option value="Disetujui">Published / Disetujui</option>
                             <option value="Pending">Pending / Menunggu</option>
                             <option value="Ditolak">Ditolak</option>
                         </select>
@@ -181,19 +211,22 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                     <div class="col-10 col-sm-5 col-md-3">
                         <select class="form-select filter-select" id="filterCategory">
                             <option value="all" selected>Semua Kategori</option>
-                            <option value="Particle">Particle</option>
-                            <option value="Shader">Shader</option>
+                            <?php foreach ($categories as $cat): ?>
+                                <option value="<?= htmlspecialchars((string) $cat['name'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars((string) $cat['name'], ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="col-2 col-sm-1 col-md-1 text-end">
-                        <button class="btn btn-filter-submit w-100" type="button" id="btnApplyFilter">
+                        <button class="btn btn-filter-submit w-100" type="button" id="btnApplyFilter" aria-label="Terapkan Filter">
                             <i class="bi bi-search"></i>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- Tabel Daftar Aset Dinamis (Paginasi 6 Baris per Halaman) -->
+            <!-- Tabel Daftar Aset Dinamis -->
             <div class="table-card-wrapper">
                 <div class="table-responsive">
                     <table class="table table-custom align-middle mb-0">
@@ -208,13 +241,10 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                                 <th scope="col" class="text-end pe-4">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody id="assetsTableBody">
-                            <!-- Diisi dinamis oleh JavaScript -->
-                        </tbody>
+                        <tbody id="assetsTableBody"></tbody>
                     </table>
                 </div>
 
-                <!-- Footer Navigasi Paginasi 6 Aset per Halaman -->
                 <div class="seller-pagination-bar" id="sellerAssetPaginationBar">
                     <span id="sellerAssetPaginationInfo">Menampilkan 0 dari 0 aset</span>
                     <div class="seller-pagination-btns" id="sellerAssetPaginationBtns"></div>
@@ -222,6 +252,27 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
             </div>
 
         </main>
+    </div>
+
+    <!-- Modal Catatan Penolakan (kolom assets.reject_reason) -->
+    <div class="modal fade" id="rejectionReasonModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+            <div class="modal-content">
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold text-danger">
+                        <i class="bi bi-exclamation-circle me-1"></i> Alasan Penolakan Aset
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="fw-bold text-dark mb-2" id="rejectModalAssetTitle"></div>
+                    <p class="text-secondary small mb-0" id="rejectModalReasonText" style="white-space: pre-line;"></p>
+                </div>
+                <div class="modal-footer border-top py-2">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <footer class="footer-main">
@@ -244,46 +295,48 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
         </div>
     </footer>
 
-    <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
     <script>
-        const storeName = <?= json_encode($storeName ?? $userName) ?>;
-        const allAssets = <?= json_encode($assets ?? []) ?>;
-
-        // Konfigurasi Paginasi: 6 aset per halaman
+        const allAssets = <?= json_encode($assets, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const itemsPerPage = 6;
         let currentPage = 1;
 
-        function syncCategoryFilterOptions() {
-            const selectEl = document.getElementById('filterCategory');
-            if (!selectEl) return;
+        function escapeHtml(text) {
+            return String(text === null || text === undefined ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
 
-            let adminCategories = [];
-            try {
-                const stored = JSON.parse(localStorage.getItem('indofx_admin_categories'));
-                if (Array.isArray(stored) && stored.length > 0) {
-                    adminCategories = stored;
-                }
-            } catch (e) {}
+        function normalizeStatus(rawStatus) {
+            const s = String(rawStatus || '').trim().toLowerCase();
+            if (s === 'approved' || s === 'disetujui' || s === 'published') return 'Disetujui';
+            if (s === 'rejected' || s === 'ditolak') return 'Ditolak';
+            return 'Pending';
+        }
 
-            if (adminCategories.length === 0) return;
+        function parsePipelines(item) {
+            if (Array.isArray(item.pipelines) && item.pipelines.length > 0) {
+                return item.pipelines;
+            }
+            if (typeof item.render_pipeline === 'string' && item.render_pipeline.trim() !== '') {
+                return item.render_pipeline.split(',').map(p => p.trim()).filter(Boolean);
+            }
+            return ['Built-in'];
+        }
 
-            const currentVal = selectEl.value;
-            selectEl.innerHTML = '<option value="all">Semua Kategori</option>' +
-                adminCategories.map(cat =>
-                    `<option value="${String(cat.name).replace(/"/g, '&quot;')}">${cat.name}</option>`
-                ).join('');
-            selectEl.value = currentVal || 'all';
+        function openRejectionModal(assetId) {
+            const target = allAssets.find(a => Number(a.id) === Number(assetId));
+            if (!target) return;
+            document.getElementById('rejectModalAssetTitle').textContent = target.title || '';
+            document.getElementById('rejectModalReasonText').textContent =
+                target.reject_reason || target.rejection_reason || 'Tidak ada catatan spesifik dari admin.';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('rejectionReasonModal')).show();
         }
 
         document.addEventListener('DOMContentLoaded', function() {
-            document.getElementById('pageStoreTitle').innerText = storeName;
-            document.getElementById('navDashStoreName').innerText = storeName.toUpperCase();
-
-            const words = storeName.trim().split(/\s+/);
-            document.getElementById('navDashAvatar').innerText = words.slice(0, 2).map(w => w.charAt(0).toUpperCase()).join('') || 'S';
-
             renderTable();
 
             document.getElementById('filterKeyword').addEventListener('input', function() {
@@ -306,14 +359,20 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
 
         function renderTable() {
             const tbody          = document.getElementById('assetsTableBody');
+            const paginationBar  = document.getElementById('sellerAssetPaginationBar');
+            const paginationInfo = document.getElementById('sellerAssetPaginationInfo');
+            const paginationBtns = document.getElementById('sellerAssetPaginationBtns');
+
             const keyword        = document.getElementById('filterKeyword').value.toLowerCase().trim();
             const statusFilter   = document.getElementById('filterStatus').value;
             const categoryFilter = document.getElementById('filterCategory').value;
 
             const filtered = allAssets.filter(item => {
-                const matchKeyword  = !keyword || (item.title && item.title.toLowerCase().includes(keyword));
-                const matchStatus   = statusFilter === 'all' || item.status === statusFilter;
-                const matchCategory = categoryFilter === 'all' || (item.category || '').toLowerCase() === categoryFilter.toLowerCase();
+                const normStatus    = normalizeStatus(item.status);
+                const catName       = String(item.category || item.category_name || '');
+                const matchKeyword  = !keyword || String(item.title || '').toLowerCase().includes(keyword);
+                const matchStatus   = statusFilter === 'all' || normStatus === statusFilter;
+                const matchCategory = categoryFilter === 'all' || catName.toLowerCase() === categoryFilter.toLowerCase();
                 return matchKeyword && matchStatus && matchCategory;
             });
 
@@ -330,7 +389,7 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                             <i class="bi bi-box-seam fs-2 d-block mb-2 text-secondary"></i>
                             <h6 class="fw-bold mb-1">Belum Ada Aset Ditemukan</h6>
                             <p class="small text-muted mb-3">Mulai unggah aset Anda agar dapat ditinjau dan tampil di pasar game IndoFX.</p>
-                            <a href="/dashboard/add-asset" class="btn btn-add-new-asset">+ Tambah Aset Baru</a>
+                            <a href="/dashboard/add-asset" class="btn btn-add-new-asset">+ Aset Baru</a>
                         </td>
                     </tr>
                 `;
@@ -341,65 +400,74 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
             if (paginationBar) paginationBar.style.display = 'flex';
 
             const startIndex = (currentPage - 1) * itemsPerPage;
-            const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
-            const pageData = filtered.slice(startIndex, endIndex);
+            const endIndex   = Math.min(startIndex + itemsPerPage, totalItems);
+            const pageData   = filtered.slice(startIndex, endIndex);
 
             tbody.innerHTML = pageData.map(item => {
-                const pipes = Array.isArray(item.pipelines) ?
-                    item.pipelines : [item.pipelines || item.render_pipeline || 'Built-in'];
-                const primaryPipe = pipes[0] || 'Built-in';
+                const assetId    = parseInt(item.id, 10) || 0;
+                const normStatus = normalizeStatus(item.status);
+                const pipes      = parsePipelines(item);
+                const catName    = item.category || item.category_name || '-';
+                const priceNum   = Number(item.price || 0);
+                const priceText  = item.price_text || (priceNum <= 0 ? 'Gratis' : 'Rp' + priceNum.toLocaleString('id-ID'));
 
                 const pipeHtml = pipes.map(p => {
                     const pLower = String(p).toLowerCase();
                     let cls = 'badge-urp';
                     if (pLower.includes('hdrp')) cls = 'badge-hdrp';
                     else if (pLower.includes('built')) cls = 'badge-builtin';
-                    return `<span class="badge-pipe ${cls} me-1">${p}</span>`;
+                    return `<span class="badge-pipe ${cls} me-1">${escapeHtml(p)}</span>`;
                 }).join('');
 
-                const isGratis = Number(item.price) <= 0;
+                const isGratis = priceNum <= 0;
                 let downloadOrSalesText = '-';
-                if (item.status === 'Disetujui') {
+                if (normStatus === 'Disetujui') {
                     downloadOrSalesText = isGratis
-                        ? `${item.download_count}x Unduhan`
-                        : `${item.sold_count}x Terjual`;
+                        ? `${parseInt(item.download_count, 10) || 0}x Unduhan`
+                        : `${parseInt(item.sold_count, 10) || 0}x Terjual`;
                 }
 
-                const detailUrl = `/asset/detail?id=${encodeURIComponent(item.public_id)}`;
+                const detailUrl = `/asset/detail?id=${encodeURIComponent(item.public_id || '')}`;
+                const editUrl   = `/dashboard/add-asset?edit_id=${assetId}`;
 
                 let statusBadge = `<span class="badge-status-pending">Pending</span>`;
-                let actionBtn   = `<span class="text-muted small fst-italic">Ditinjau Admin</span>`;
+                let actionBtn   = `<a href="${editUrl}" class="action-link-edit">Edit</a>`;
 
-                if (item.status === 'Disetujui') {
+                if (normStatus === 'Disetujui') {
                     statusBadge = `<span class="badge-status-approved">Published</span>`;
                     actionBtn = `
-                        <a href="/dashboard/add-asset?edit_id=${encodeURIComponent(item.id)}" class="action-link-edit">Edit</a>
-                        <span class="action-divider">|</span>
+                        <a href="${editUrl}" class="action-link-edit">Edit</a>
+                        <span class="action-divider mx-1">|</span>
                         <a href="${detailUrl}" class="action-link-view">Lihat</a>
                     `;
-                } else if (item.status === 'Ditolak') {
-                    statusBadge = `<span class="badge-status-rejected">Ditolak</span>`;
-                    actionBtn   = `<a href="/dashboard/add-asset?edit_id=${encodeURIComponent(item.id)}" class="action-link-danger">Revisi</a>`;
+                } else if (normStatus === 'Ditolak') {
+                    statusBadge = `
+                        <span class="badge-status-rejected">Ditolak</span>
+                        <button type="button" class="btn-reject-info" onclick="openRejectionModal(${assetId})" title="Lihat alasan penolakan">
+                            <i class="bi bi-info-circle"></i>
+                        </button>
+                    `;
+                    actionBtn = `<a href="${editUrl}" class="action-link-danger">Revisi</a>`;
                 }
 
                 return `
                     <tr>
                         <td>
-                            <div class="fw-bold text-dark item-asset-title">${item.title}</div>
+                            <div class="fw-bold text-dark item-asset-title">${escapeHtml(item.title)}</div>
                             <div class="d-flex flex-wrap gap-1 mt-1">${pipeHtml}</div>
                         </td>
-                        <td class="text-muted small">${item.category}</td>
-                        <td class="fw-bold text-dark">${item.price_text}</td>
-                        <td>${statusBadge}</td>
-                        <td class="text-muted small">${downloadOrSalesText}</td>
-                        <td class="text-muted small">${item.created_at || 'Hari ini'}</td>
+                        <td class="text-muted small">${escapeHtml(catName)}</td>
+                        <td class="fw-bold text-dark text-nowrap">${escapeHtml(priceText)}</td>
+                        <td class="text-nowrap">${statusBadge}</td>
+                        <td class="text-muted small text-nowrap">${escapeHtml(downloadOrSalesText)}</td>
+                        <td class="text-muted small text-nowrap">${escapeHtml(item.created_at || '-')}</td>
                         <td class="text-end pe-4 text-nowrap">${actionBtn}</td>
                     </tr>
                 `;
             }).join('');
 
             if (paginationInfo) {
-                paginationInfo.innerText = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} aset`;
+                paginationInfo.textContent = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} aset`;
             }
             renderPaginationControls(totalPages, paginationBtns);
         }

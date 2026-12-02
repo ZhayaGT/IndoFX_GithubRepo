@@ -2,8 +2,6 @@
 
 /** @var \IndoFX\Core\Router $router */
 
-use IndoFX\Core\Database;
-
 // ==========================================
 // 1. BERANDA & KATALOG
 // ==========================================
@@ -28,36 +26,21 @@ $router->add('GET', '/seller/register', 'AuthController', 'sellerRegister');
 $router->add('POST', '/seller/register', 'AuthController', 'processSellerRegister');
 
 // ==========================================
-// 3. PROFIL & KELOLA PROFIL
+// 3. PROFIL & DASHBOARD PENJUAL
 // ==========================================
-$router->add('GET', '/dashboard', function () {
-    require __DIR__ . '/../resources/views/dashboard/main.php';
-});
-$router->add('GET', '/dashboard/assets', function () {
-    require __DIR__ . '/../resources/views/dashboard/dashboard.php';
-});
-$router->add('GET', '/dashboard/transactions', function () {
-    require __DIR__ . '/../resources/views/dashboard/transactions.php';
-});
-$router->add('GET', '/dashboard/add-asset', function () {
-    require __DIR__ . '/../resources/views/dashboard/add_asset.php';
-});
-$router->add('GET', '/dashboard/profile', function () {
-    require __DIR__ . '/../resources/views/dashboard/profile.php';
-});
-$router->add('GET', '/dashboard/withdrawals', function () {
-    require __DIR__ . '/../resources/views/dashboard/withdrawals.php';
-});
 
 // 1. Profil Publik (Tanpa Sidebar - Untuk dilihat orang lain)
 $router->add('GET', '/creator/profile', 'ProfileController', 'publicProfile');
 
-// 2. Profil Dashboard Penjual (Dengan Sidebar)
+// 2. Dashboard Penjual (Dengan Sidebar)
 $router->add('GET', '/dashboard', 'SellerDashboardController', 'index');
 $router->add('GET', '/dashboard/assets', 'SellerDashboardController', 'assets');
 $router->add('GET', '/dashboard/transactions', 'SellerDashboardController', 'transactions');
 $router->add('GET', '/dashboard/profile', 'ProfileController', 'dashboardProfile');
+$router->add('GET', '/dashboard/withdrawals', 'SellerDashboardController', 'withdrawals');
+$router->add('POST', '/dashboard/withdrawals', 'SellerDashboardController', 'storeWithdrawal');
 
+// Tambah & Edit Aset Penjual
 $router->add('GET', '/dashboard/add-asset', 'SellerDashboardController', 'addAssetForm');
 $router->add('POST', '/dashboard/add-asset', 'SellerDashboardController', 'storeAsset');
 $router->add('POST', '/dashboard/edit-asset', 'SellerDashboardController', 'updateAsset');
@@ -179,11 +162,6 @@ $router->add('GET', '/admin/seller-requests', function () use ($checkAdminAccess
 $router->add('GET', '/admin/transactions', function () use ($checkAdminAccess) {
     $checkAdminAccess();
     require __DIR__ . '/../resources/views/admin/transactions.php';
-});
-
-$router->add('GET', '/admin/assets/review', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/asset_review.php';
 });
 
 $router->add('GET', '/admin/payouts', function () use ($checkAdminAccess) {

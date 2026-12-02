@@ -4,43 +4,58 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$isEdit       = !empty($asset);
-$storeName    = (string) ($storeName ?? $_SESSION['store_name'] ?? $_SESSION['name'] ?? 'Penjual');
-$categories   = $categories ?? [];
-$assetImage   = $assetImage ?? null;
-$assetFile    = $assetFile ?? null;
+$isEdit      = !empty($asset);
+$storeName   = (string) ($storeName ?? $_SESSION['store_name'] ?? $_SESSION['name'] ?? 'Penjual');
+$categories  = $categories ?? [];
+$assetImages = $assetImages ?? [];
+$assetFile   = $assetFile ?? null;
 
-$words = preg_split('/\s+/', trim($storeName)) ?: [];
-$sellerInitials = '';
-foreach (array_slice($words, 0, 2) as $w) {
-    $sellerInitials .= mb_strtoupper(mb_substr($w, 0, 1));
-}
-if ($sellerInitials === '') $sellerInitials = 'S';
+$valTitle      = (string) ($asset['title'] ?? '');
+$valCategoryId = (int) ($asset['category_id'] ?? 0);
+$valDesc       = (string) ($asset['description'] ?? '');
+$valChangelog  = (string) ($assetFile['changelog'] ?? ($asset['changelog'] ?? ''));
+$valHowToUse   = (string) ($asset['how_to_use'] ?? '');
+$valUnityVer   = (string) ($asset['unity_version'] ?? '');
+$valLisensi    = (string) ($asset['lisensi'] ?? '');
+$valPrice      = isset($asset['price']) ? (int) $asset['price'] : 150000;
+$valIsFree     = $isEdit && $valPrice <= 0;
+$valVideoUrl   = (string) ($asset['preview_video_url'] ?? '');
+$valPipelines  = $isEdit ? strtolower((string) ($asset['render_pipeline'] ?? '')) : 'built-in, urp';
 
-// Siapkan nilai default untuk mode Edit vs Tambah
-$valTitle       = $asset['title'] ?? '';
-$valCategoryId  = (int) ($asset['category_id'] ?? 0);
-$valDesc        = $asset['description'] ?? '';
-$valHowToUse    = $asset['how_to_use'] ?? '';
-$valUnityVer    = $asset['unity_version'] ?? '';
-$valLisensi     = $asset['lisensi'] ?? 'Standard Unity Asset Store EULA';
-$valPrice       = isset($asset['price']) ? (int) $asset['price'] : 150000;
-$valIsFree      = $isEdit && $valPrice <= 0;
-$valVideoUrl    = $asset['preview_video_url'] ?? '';
-$valPipelines   = $isEdit ? strtolower((string) ($asset['render_pipeline'] ?? '')) : 'built-in, urp';
-
-// URL gambar pratinjau lama (jika mode edit)
-$supabaseUrl = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
+$supabaseUrl     = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
 $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
-$currentImgUrl = '';
-if (!empty($assetImage['image_path'])) {
-    $p = $assetImage['image_path'];
-    if (strpos($p, 'http') === 0 || strpos($p, '/') === 0) {
-        $currentImgUrl = $p;
-    } else {
-        $currentImgUrl = $storageBasePath . $p;
-    }
+
+$existingImagesJs = [];
+foreach ($assetImages as $imgRow) {
+    $path = trim((string) ($imgRow['image_path'] ?? ''));
+    if ($path === '') continue;
+    $url = (strpos($path, 'http') === 0 || strpos($path, '/') === 0) ? $path : ($storageBasePath . $path);
+    $existingImagesJs[] = [
+        'dbId' => (int) ($imgRow['id'] ?? 0),
+        'name' => basename($path),
+        'url'  => $url,
+    ];
 }
+
+// Format ukuran & tanggal berkas aktif dari tabel asset_files (mode Edit)
+$activeFileName = '';
+$activeFileMeta = '';
+if ($isEdit && !empty($assetFile)) {
+    $activeFileName = (string) ($assetFile['original_name'] ?: basename((string) ($assetFile['file_path'] ?? 'package.unitypackage')));
+    $sizeBytes      = (int) ($assetFile['file_size'] ?? 0);
+    $sizeText       = $sizeBytes >= 1048576
+        ? number_format($sizeBytes / 1048576, 1) . ' MB'
+        : ($sizeBytes > 0 ? number_format(max(1, $sizeBytes / 1024), 0) . ' KB' : '-');
+    $uploadDate     = !empty($assetFile['created_at']) ? date('d M Y', strtotime((string) $assetFile['created_at'])) : '-';
+    $activeFileMeta = 'Ukuran: ' . $sizeText . ' • Diunggah: ' . $uploadDate;
+}
+
+$licenseOptions = [
+    'Standard Unity Asset Store EULA',
+    'MIT License',
+    'CC BY 4.0',
+    'Commercial Single-Seat',
+];
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -61,7 +76,6 @@ if (!empty($assetImage['image_path'])) {
     <link rel="stylesheet" href="/assets/css/dashboard.css">
 
     <style>
-        /* Badge jumlah gambar dipilih */
         .media-count-badge {
             background-color: #FCEEE6;
             color: #9A4A1C;
@@ -71,10 +85,9 @@ if (!empty($assetImage['image_path'])) {
             border-radius: 999px;
         }
 
-        /* Wadah utama multi-upload gambar pratinjau */
         .multi-media-dropzone {
             background-color: #F4F4F4;
-            border: 1.5px solid #9E9E9E;
+            border: 1.5px solid #D0C7C0;
             border-radius: 10px;
             padding: 16px;
             transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -85,13 +98,34 @@ if (!empty($assetImage['image_path'])) {
             background-color: #FFF7F2;
         }
 
-        .media-dropzone-hint {
-            font-size: 0.82rem;
-            color: #5C5552;
+        .media-dropzone-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
             margin-bottom: 12px;
         }
 
-        /* Kartu kapasitas terpakai (0 MB / 10 MB terpakai) */
+        .media-dropzone-hint {
+            font-size: 0.82rem;
+            color: #5C5552;
+        }
+
+        .btn-clear-all-media {
+            background: transparent;
+            border: none;
+            color: #DC2626;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 0;
+            cursor: pointer;
+        }
+
+        .btn-clear-all-media:hover {
+            text-decoration: underline;
+        }
+
         .capacity-status-card {
             background-color: #FFFFFF;
             border: 1px solid #D6D6D6;
@@ -117,7 +151,6 @@ if (!empty($assetImage['image_path'])) {
             transition: width 0.25s ease, background-color 0.2s ease;
         }
 
-        /* Grid thumbnail gambar + tombol tambah gambar */
         .media-preview-grid {
             display: flex;
             flex-wrap: wrap;
@@ -127,7 +160,7 @@ if (!empty($assetImage['image_path'])) {
 
         .btn-add-more-image {
             width: 155px;
-            height: 115px;
+            height: 110px;
             background-color: #FFFFFF;
             border: 1.5px dashed #B8B8B8;
             border-radius: 10px;
@@ -153,7 +186,7 @@ if (!empty($assetImage['image_path'])) {
         .media-thumb-card {
             position: relative;
             width: 155px;
-            height: 115px;
+            height: 110px;
             border-radius: 10px;
             overflow: hidden;
             border: 1.5px solid #D0C7C0;
@@ -199,12 +232,21 @@ if (!empty($assetImage['image_path'])) {
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            transition: transform 0.12s ease;
         }
 
         .btn-remove-media-thumb:hover {
-            transform: scale(1.08);
             background-color: #B91C1C;
+        }
+
+        .active-file-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border: 1px solid #D6D6D6;
+            border-radius: 8px;
+            background-color: #FAFAFA;
         }
 
         .btn-cancel-upload {
@@ -223,16 +265,32 @@ if (!empty($assetImage['image_path'])) {
             background-color: #F7F1EC;
             color: #1A1A1A;
         }
+
+        .btn-submit-dark {
+            background-color: #18181B;
+            color: #FFFFFF;
+            border: 1.5px solid #18181B;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 10px 26px;
+            transition: background-color 0.15s ease;
+        }
+
+        .btn-submit-dark:hover {
+            background-color: #2E2E33;
+            color: #FFFFFF;
+        }
     </style>
 </head>
 
 <body class="dashboard-body">
 
-    <!-- 1. Header Navbar Oranye (Hanya Logo & Nama IndoFX) -->
+    <!-- 1. Header Navbar Oranye Sesuai Figma -->
     <nav class="navbar navbar-orange sticky-top">
         <div class="container-fluid px-4 d-flex justify-content-between align-items-center">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
                     <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
                     <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
                     <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
@@ -243,10 +301,15 @@ if (!empty($assetImage['image_path'])) {
                 <span class="brand-text">IndoFX</span>
             </a>
 
-            <a href="/dashboard/assets" class="d-flex align-items-center gap-2 text-white text-decoration-none" title="Semua Aset Saya">
-                <span class="avatar-circle"><?= htmlspecialchars($sellerInitials, ENT_QUOTES, 'UTF-8') ?></span>
-                <span class="fw-bold fs-7 tracking-wide text-uppercase"><?= htmlspecialchars($storeName, ENT_QUOTES, 'UTF-8') ?></span>
-            </a>
+            <div class="d-flex align-items-center">
+                <?php
+                $navShowFullMenu = false;
+                $authPartial = BASE_PATH . '/resources/views/partials/navbar-auth.php';
+                if (file_exists($authPartial)) {
+                    require $authPartial;
+                }
+                ?>
+            </div>
         </div>
     </nav>
 
@@ -254,60 +317,72 @@ if (!empty($assetImage['image_path'])) {
     <main class="py-4 form-page-wrapper">
         <div class="container-form">
 
-            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div class="mb-3">
                 <h2 class="dash-page-title mb-0"><?= $isEdit ? 'Edit &amp; Perbarui Aset' : 'Tambah Aset Baru' ?></h2>
-                <a href="/dashboard/assets" class="btn btn-outline-secondary btn-sm px-3 fw-bold">Kembali ke Semua Aset Saya</a>
             </div>
 
             <?php if (!empty($_SESSION['error_msg'])): ?>
                 <div class="alert alert-danger py-2 px-3 mb-3 small">
-                    <?= htmlspecialchars($_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
                 </div>
                 <?php unset($_SESSION['error_msg']); ?>
             <?php endif; ?>
 
             <?php if ($isEdit): ?>
-                <!-- Banner Pemberitahuan Re-moderasi sesuai Figma -->
-                <div class="alert d-flex align-items-start gap-2 mb-4 small" style="background-color: #FADBD8; border: 1px solid #F5B7B1; color: #5B2C27; border-radius: 8px;">
-                    <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+                <!-- Banner Pemberitahuan Re-moderasi Sesuai Figma -->
+                <div class="alert d-flex align-items-start gap-2 mb-4 small" style="background-color: #F6D5CE; border: 1px solid #E9B5AA; color: #3D1F1A; border-radius: 8px;">
+                    <i class="bi bi-exclamation-triangle-fill mt-1 text-dark"></i>
                     <div>
                         <strong>Pemberitahuan Re-moderasi:</strong> Pengubahan berkas paket utama atau penetapan harga baru akan mengubah status aset menjadi <strong>pending</strong> untuk pemeriksaan ulang oleh Admin.
                     </div>
                 </div>
             <?php endif; ?>
 
-            <form action="<?= $isEdit ? '/dashboard/edit-asset' : '/dashboard/add-asset' ?>" method="POST" enctype="multipart/form-data">
+            <form action="<?= $isEdit ? '/dashboard/edit-asset' : '/dashboard/add-asset' ?>" method="POST" enctype="multipart/form-data" id="assetForm">
                 <?php if ($isEdit): ?>
                     <input type="hidden" name="asset_id" value="<?= (int) $asset['id'] ?>">
                 <?php endif; ?>
+
+                <!-- Penanda bahwa form mengirim daftar ID gambar lama yang dipertahankan -->
+                <input type="hidden" name="has_keep_images_sync" value="1">
+                <div id="keepImagesHiddenContainer"></div>
 
                 <!-- CARD 1: INFORMASI ASET -->
                 <div class="form-section-card p-4 mb-4">
                     <h5 class="form-section-title mb-3">Informasi Aset</h5>
 
                     <div class="mb-3">
-                        <label for="asset_title" class="form-label form-field-label">Judul Aset *</label>
+                        <label for="asset_title" class="form-label form-field-label">Judul Aset</label>
                         <input type="text" class="form-control form-field-input" id="asset_title" name="title"
                             value="<?= htmlspecialchars($valTitle, ENT_QUOTES, 'UTF-8') ?>" placeholder="Judul Aset Anda" required>
                     </div>
 
                     <div class="mb-3">
-                        <label for="category_id" class="form-label form-field-label">Kategori Aset *</label>
+                        <label for="category_id" class="form-label form-field-label">Kategori Aset</label>
                         <select class="form-select form-field-input" id="category_id" name="category_id" required>
                             <option value="" disabled <?= $valCategoryId === 0 ? 'selected' : '' ?>>Pilih Minimal 1 Kategori</option>
                             <?php foreach ($categories as $cat): ?>
                                 <option value="<?= (int) $cat['id'] ?>" <?= $valCategoryId === (int) $cat['id'] ? 'selected' : '' ?>>
-                                    <?= htmlspecialchars($cat['name'], ENT_QUOTES, 'UTF-8') ?>
+                                    <?= htmlspecialchars((string) $cat['name'], ENT_QUOTES, 'UTF-8') ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
 
-                    <div class="mb-0">
-                        <label for="description" class="form-label form-field-label">Deskripsi Aset *</label>
+                    <div class="<?= $isEdit ? 'mb-3' : 'mb-0' ?>">
+                        <label for="description" class="form-label form-field-label">Deskripsi Aset</label>
                         <textarea class="form-control form-field-input" id="description" name="description" rows="4"
                             placeholder="Tulis deskripsi lengkap aset Anda..." required><?= htmlspecialchars($valDesc, ENT_QUOTES, 'UTF-8') ?></textarea>
                     </div>
+
+                    <?php if ($isEdit): ?>
+                        <!-- Field Changelog Khusus Mode Edit Sesuai Figma -->
+                        <div class="mb-0">
+                            <label for="changelog" class="form-label form-field-label">Changelog</label>
+                            <textarea class="form-control form-field-input" id="changelog" name="changelog" rows="3"
+                                placeholder="Tuliskan catatan perubahan (satu poin per baris)..."><?= htmlspecialchars($valChangelog, ENT_QUOTES, 'UTF-8') ?></textarea>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <!-- CARD 2: KOMPATIBILITAS & LISENSI -->
@@ -315,7 +390,7 @@ if (!empty($assetImage['image_path'])) {
                     <h5 class="form-section-title mb-3">Kompatibilitas &amp; Lisensi</h5>
 
                     <div class="mb-3">
-                        <label for="unity_version" class="form-label form-field-label">Versi Unity Minimum *</label>
+                        <label for="unity_version" class="form-label form-field-label">Versi Unity Minimum</label>
                         <select class="form-select form-field-input" id="unity_version" name="unity_version" required>
                             <option value="" disabled <?= $valUnityVer === '' ? 'selected' : '' ?>>Pilih versi minimum yang kompatibel</option>
                             <option value="2021.3 LTS" <?= stripos($valUnityVer, '2021') !== false ? 'selected' : '' ?>>Unity 2021.3 LTS</option>
@@ -347,12 +422,19 @@ if (!empty($assetImage['image_path'])) {
                     </div>
 
                     <div class="mb-0">
-                        <label for="lisensi" class="form-label form-field-label">Lisensi *</label>
+                        <label for="lisensi" class="form-label form-field-label">Lisensi</label>
                         <select class="form-select form-field-input" id="lisensi" name="lisensi" required>
-                            <option value="Standard Unity Asset Store EULA" <?= $valLisensi === 'Standard Unity Asset Store EULA' ? 'selected' : '' ?>>Standard Unity Asset Store EULA</option>
-                            <option value="MIT License" <?= $valLisensi === 'MIT License' ? 'selected' : '' ?>>MIT License (Open Source)</option>
-                            <option value="CC BY 4.0" <?= $valLisensi === 'CC BY 4.0' ? 'selected' : '' ?>>Creative Commons (CC BY 4.0)</option>
-                            <option value="Commercial Single-Seat" <?= $valLisensi === 'Commercial Single-Seat' ? 'selected' : '' ?>>Commercial Single-Seat</option>
+                            <option value="" disabled <?= $valLisensi === '' ? 'selected' : '' ?>>Lisensi aset Anda</option>
+                            <?php if ($valLisensi !== '' && !in_array($valLisensi, $licenseOptions, true)): ?>
+                                <option value="<?= htmlspecialchars($valLisensi, ENT_QUOTES, 'UTF-8') ?>" selected>
+                                    <?= htmlspecialchars($valLisensi, ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endif; ?>
+                            <?php foreach ($licenseOptions as $lic): ?>
+                                <option value="<?= htmlspecialchars($lic, ENT_QUOTES, 'UTF-8') ?>" <?= $valLisensi === $lic ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($lic, ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                 </div>
@@ -379,11 +461,10 @@ if (!empty($assetImage['image_path'])) {
                         <div class="input-group">
                             <span class="input-group-text form-addon-rp">Rp</span>
                             <input type="number" class="form-control form-field-input" id="price" name="price"
-                                value="<?= $valPrice ?>" placeholder="150000" min="5000" step="1000"
+                                value="<?= $valIsFree ? 0 : $valPrice ?>" placeholder="150000" min="5000" step="1000"
                                 <?= $valIsFree ? 'disabled' : 'required' ?>>
                         </div>
 
-                        <!-- Alert Peringatan Harga -->
                         <div id="priceAlert" class="d-none mt-2 px-3 py-2 rounded-2 small fw-semibold align-items-center gap-2"
                             style="background-color: #fef2f2; border: 1px solid #fecaca; color: #991b1b;">
                             <i class="bi bi-exclamation-triangle-fill"></i>
@@ -397,35 +478,24 @@ if (!empty($assetImage['image_path'])) {
                     <h5 class="form-section-title mb-3">Pratinjau Media</h5>
 
                     <div class="mb-3">
-                        <label class="form-label form-field-label">Gambar Pratinjau Utama (16:9) <?= $isEdit ? '(Opsional)' : '*' ?></label>
-
-                        <?php if ($isEdit && $currentImgUrl !== ''): ?>
-                            <div class="d-flex align-items-center gap-3 mb-3 p-2 border rounded bg-light">
-                                <img src="<?= htmlspecialchars($currentImgUrl, ENT_QUOTES, 'UTF-8') ?>" alt="Preview" style="width: 140px; height: 80px; object-fit: cover; border-radius: 6px;">
-                                <div>
-                                    <div class="fw-bold small text-dark"><?= htmlspecialchars(basename($currentImgUrl), ENT_QUOTES, 'UTF-8') ?></div>
-                                    <button type="button" class="btn btn-outline-danger btn-sm mt-1 py-0 px-2" onclick="document.getElementById('imageFileInput').click()">Ganti Gambar</button>
-                                </div>
-                            </div>
-                        <?php endif; ?>
-
-                        <div class="dropzone-box text-center p-4" onclick="document.getElementById('imageFileInput').click()" style="cursor: pointer;">
-                            <input type="file" id="imageFileInput" name="preview_image" class="d-none" accept="image/png, image/jpeg" <?= $isEdit ? '' : 'required' ?>>
-                            <div class="dropzone-icon mb-2">
-                                <i class="bi bi-card-image fs-3 text-secondary"></i>
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <label class="form-label form-field-label mb-0">Gambar Pratinjau (16:9) *</label>
                             <span class="media-count-badge" id="selectedImageCountBadge">0 gambar dipilih</span>
                         </div>
 
                         <div class="multi-media-dropzone" id="multiImageDropzone">
-                            <input type="file" id="imageFileInput" class="d-none" accept="image/png, image/jpeg, image/webp" multiple>
+                            <input type="file" id="imageFileSubmitInput" name="preview_images[]" class="d-none" accept="image/png, image/jpeg, image/webp" multiple>
+                            <input type="file" id="imageFilePicker" class="d-none" accept="image/png, image/jpeg, image/webp" multiple>
 
-                            <div class="media-dropzone-hint">
-                                JPG, PNG, WEBP &bull; Seret file ke area ini &bull; Maks. total <strong>10 MB</strong>
+                            <div class="media-dropzone-header">
+                                <div class="media-dropzone-hint">
+                                    JPG, PNG, WEBP &bull; Seret file ke area ini &bull; Maks. total <strong>10 MB</strong>
+                                </div>
+                                <button type="button" class="btn-clear-all-media d-none" id="btnClearAllImages" onclick="clearAllImages()">
+                                    Hapus Semua
+                                </button>
                             </div>
 
-                            <!-- Bar Kapasitas Terpakai -->
                             <div class="capacity-status-card">
                                 <div class="d-flex justify-content-between align-items-center small">
                                     <span class="fw-semibold text-dark">Kapasitas Terpakai</span>
@@ -436,20 +506,14 @@ if (!empty($assetImage['image_path'])) {
                                 </div>
                             </div>
 
-                            <!-- Grid Preview Gambar + Tombol Tambah Gambar -->
-                            <div class="media-preview-grid" id="mediaPreviewGrid">
-                                <button type="button" class="btn-add-more-image" id="btnAddMoreImage" onclick="document.getElementById('imageFileInput').click()">
-                                    <i class="bi bi-plus-lg fs-4"></i>
-                                    <span>Tambah Gambar</span>
-                                </button>
-                            </div>
+                            <div class="media-preview-grid" id="mediaPreviewGrid"></div>
                         </div>
                     </div>
 
                     <div class="mb-0">
                         <label for="preview_video_url" class="form-label form-field-label">Video Pratinjau (Opsional)</label>
                         <input type="url" class="form-control form-field-input" id="preview_video_url" name="preview_video_url"
-                            value="<?= htmlspecialchars($valVideoUrl, ENT_QUOTES, 'UTF-8') ?>" placeholder="https://www.youtube.com/watch?v=...">
+                            value="<?= htmlspecialchars($valVideoUrl, ENT_QUOTES, 'UTF-8') ?>" placeholder="URL Youtube">
                     </div>
                 </div>
 
@@ -458,52 +522,58 @@ if (!empty($assetImage['image_path'])) {
                     <h5 class="form-section-title mb-3">Panduan Penggunaan &amp; Berkas Aset</h5>
 
                     <div class="mb-3">
-                        <label for="how_to_use" class="form-label form-field-label">Panduan Penggunaan Aset *</label>
+                        <label for="how_to_use" class="form-label form-field-label">Panduan Penggunaan Aset</label>
                         <textarea class="form-control form-field-input" id="how_to_use" name="how_to_use" rows="4"
-                            placeholder="Tulis panduan lengkap cara penggunaan aset Anda langkah demi langkah..." required><?= htmlspecialchars($valHowToUse, ENT_QUOTES, 'UTF-8') ?></textarea>
+                            placeholder="Tulis panduan lengkap cara penggunaan aset..." required><?= htmlspecialchars($valHowToUse, ENT_QUOTES, 'UTF-8') ?></textarea>
                     </div>
 
-                    <?php if ($isEdit && !empty($assetFile)): ?>
-                        <div class="mb-3">
-                            <label class="form-label form-field-label">Berkas Aset Aktif</label>
-                            <div class="d-flex justify-content-between align-items-center p-3 border rounded bg-light">
-                                <div class="d-flex align-items-center gap-2">
-                                    <i class="bi bi-file-earmark-zip-fill text-primary fs-4"></i>
-                                    <div>
-                                        <div class="fw-bold small"><?= htmlspecialchars($assetFile['original_name'] ?? basename($assetFile['file_path']), ENT_QUOTES, 'UTF-8') ?></div>
-                                        <div class="text-muted" style="font-size: 0.75rem;">
-                                            Versi <?= htmlspecialchars($assetFile['version'] ?? '1.0', ENT_QUOTES, 'UTF-8') ?>
+                    <?php if ($isEdit): ?>
+                        <?php if ($activeFileName !== ''): ?>
+                            <div class="mb-3">
+                                <label class="form-label form-field-label">Berkas Aset (.unitypackage / .zip) *</label>
+                                <div class="active-file-box">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <i class="bi bi-file-earmark-zip-fill text-primary fs-4"></i>
+                                        <div>
+                                            <div class="fw-bold small text-dark"><?= htmlspecialchars($activeFileName, ENT_QUOTES, 'UTF-8') ?></div>
+                                            <div class="text-muted" style="font-size: 0.75rem;"><?= htmlspecialchars($activeFileMeta, ENT_QUOTES, 'UTF-8') ?></div>
                                         </div>
                                     </div>
+                                    <span class="badge bg-success px-3 py-2">Versi Aktif</span>
                                 </div>
-                                <span class="badge bg-success">Versi Aktif</span>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="mb-0">
+                            <label for="packageFileInput" class="form-label form-field-label">Unggah Versi Berkas Baru (Opsional)</label>
+                            <input type="file" id="packageFileInput" name="package_file" class="form-control form-field-input" accept=".unitypackage, .zip, .rar, .fbx">
+                            <div class="text-muted mt-1" style="font-size: 0.76rem;">
+                                Biarkan kosong jika tidak ingin memperbarui berkas .unitypackage/.zip. Maksimal 50 MB.
+                            </div>
+                        </div>
+                    <?php else: ?>
+                        <div class="mb-0">
+                            <label class="form-label form-field-label">Berkas Aset (.unitypackage / .zip) *</label>
+                            <div class="dropzone-box text-center p-4" onclick="document.getElementById('packageFileInput').click()" style="cursor: pointer;">
+                                <input type="file" id="packageFileInput" name="package_file" class="d-none" accept=".unitypackage, .zip, .rar, .fbx" required>
+                                <div class="dropzone-icon mb-2">
+                                    <i class="bi bi-box-seam fs-3 text-secondary"></i>
+                                </div>
+                                <div class="dropzone-title fw-bold mb-1" id="packageNameLabel">
+                                    Pilih berkas package untuk diunggah
+                                </div>
+                                <div class="dropzone-hint text-muted small">Maksimal ukuran berkas 50MB.</div>
                             </div>
                         </div>
                     <?php endif; ?>
-
-                    <div class="mb-0">
-                        <label class="form-label form-field-label">
-                            <?= $isEdit ? 'Unggah Versi Berkas Baru (Opsional)' : 'Berkas Aset (.unitypackage / .zip) *' ?>
-                        </label>
-                        <div class="dropzone-box text-center p-4" onclick="document.getElementById('packageFileInput').click()" style="cursor: pointer;">
-                            <input type="file" id="packageFileInput" name="package_file" class="d-none" accept=".unitypackage, .zip, .rar" <?= $isEdit ? '' : 'required' ?>>
-                            <div class="dropzone-icon mb-2">
-                                <i class="bi bi-box-seam fs-3 text-secondary"></i>
-                            </div>
-                            <div class="dropzone-title fw-bold mb-1" id="packageNameLabel">
-                                <?= $isEdit ? 'Biarkan kosong jika tidak ingin memperbarui berkas' : 'Pilih berkas package untuk diunggah' ?>
-                            </div>
-                            <div class="dropzone-hint text-muted small">Maksimal ukuran berkas 500MB.</div>
-                        </div>
-                    </div>
                 </div>
 
-                <!-- TOMBOL SUBMIT -->
+                <!-- TOMBOL AKSI BAWAH SESUAI FIGMA -->
                 <div class="d-flex justify-content-end align-items-center gap-3 mb-5">
-                    <a href="/dashboard/assets" class="btn btn-profile-cancel">Batal</a>
-                    <button type="submit" class="btn btn-submit-upload style="background-color: #18181B; border-color: #18181B;">
-                        <i class="bi <?= $isEdit ? 'bi-check-lg' : 'bi-upload' ?> me-1"></i>
+                    <a href="/dashboard/assets" class="btn-cancel-upload">Batal</a>
+                    <button type="submit" class="btn-submit-dark">
                         <?= $isEdit ? 'Simpan Perubahan' : 'Ajukan Pengunggahan' ?>
+                    </button>
                 </div>
             </form>
         </div>
@@ -530,12 +600,156 @@ if (!empty($assetImage['image_path'])) {
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
     <script>
-        const priceInput = document.getElementById('price');
-        const priceAlert = document.getElementById('priceAlert');
-        const priceAlertText = document.getElementById('priceAlertText');
-        const assetForm = document.querySelector('form');
+        const MAX_TOTAL_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+        const existingImagesFromDB = <?= json_encode($existingImagesJs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+
+        let mediaItems = existingImagesFromDB.map((img, i) => ({
+            uid: 'db-' + (img.dbId || i),
+            existing: true,
+            dbId: img.dbId,
+            name: img.name,
+            previewUrl: img.url,
+            sizeBytes: 0,
+            file: null
+        }));
+
+        const priceInput      = document.getElementById('price');
+        const priceAlert      = document.getElementById('priceAlert');
+        const priceAlertText  = document.getElementById('priceAlertText');
+        const assetForm       = document.getElementById('assetForm');
+        const fileSubmitInput = document.getElementById('imageFileSubmitInput');
+        const filePickerInput = document.getElementById('imageFilePicker');
+
+        function escapeHtml(text) {
+            return String(text === null || text === undefined ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatBytesToMb(bytes) {
+            if (!bytes || bytes <= 0) return '0 MB';
+            const mb = bytes / (1024 * 1024);
+            return (mb < 0.1 ? mb.toFixed(2) : mb.toFixed(1).replace(/\.0$/, '')) + ' MB';
+        }
+
+        function getTotalNewImageBytes() {
+            return mediaItems.reduce((sum, item) => sum + (item.existing ? 0 : (item.sizeBytes || 0)), 0);
+        }
+
+        function syncHiddenInputsAndFiles() {
+            const keepContainer = document.getElementById('keepImagesHiddenContainer');
+            if (keepContainer) {
+                keepContainer.innerHTML = mediaItems
+                    .filter(item => item.existing && item.dbId > 0)
+                    .map(item => `<input type="hidden" name="keep_image_ids[]" value="${item.dbId}">`)
+                    .join('');
+            }
+
+            const dt = new DataTransfer();
+            mediaItems.forEach(item => {
+                if (!item.existing && item.file) {
+                    dt.items.add(item.file);
+                }
+            });
+            fileSubmitInput.files = dt.files;
+        }
+
+        function renderMediaGalleryUI() {
+            const countBadge  = document.getElementById('selectedImageCountBadge');
+            const capText     = document.getElementById('capacityTextLabel');
+            const capBar      = document.getElementById('capacityProgressBar');
+            const clearAllBtn = document.getElementById('btnClearAllImages');
+            const grid        = document.getElementById('mediaPreviewGrid');
+
+            const count      = mediaItems.length;
+            const totalBytes = getTotalNewImageBytes();
+            const pct        = Math.min(100, Math.round((totalBytes / MAX_TOTAL_IMAGE_BYTES) * 100));
+
+            countBadge.textContent = count + ' gambar dipilih';
+            capText.textContent    = `${formatBytesToMb(totalBytes)} / 10 MB terpakai`;
+            capBar.style.width     = pct + '%';
+            capBar.style.backgroundColor = pct >= 90 ? '#DC2626' : '#ED6B1D';
+
+            if (clearAllBtn) {
+                clearAllBtn.classList.toggle('d-none', count === 0);
+            }
+
+            const thumbsHtml = mediaItems.map((item, idx) => {
+                const badgeLabel = idx === 0 ? 'Utama' : (item.existing ? `#${idx + 1}` : `#${idx + 1} (${formatBytesToMb(item.sizeBytes)})`);
+                const badgeCls   = idx === 0 ? 'media-thumb-badge primary' : 'media-thumb-badge';
+                return `
+                    <div class="media-thumb-card" title="${escapeHtml(item.name)}">
+                        <img src="${escapeHtml(item.previewUrl)}" alt="Pratinjau ${idx + 1}">
+                        <span class="${badgeCls}">${escapeHtml(badgeLabel)}</span>
+                        <button type="button" class="btn-remove-media-thumb" onclick="removeMediaItem('${escapeHtml(item.uid)}')" title="Hapus gambar">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            grid.innerHTML = thumbsHtml + `
+                <button type="button" class="btn-add-more-image" onclick="document.getElementById('imageFilePicker').click()">
+                    <i class="bi bi-plus-lg fs-4"></i>
+                    <span>Tambah Gambar</span>
+                </button>
+            `;
+
+            syncHiddenInputsAndFiles();
+        }
+
+        function removeMediaItem(uid) {
+            const target = mediaItems.find(i => i.uid === uid);
+            if (target && !target.existing && target.previewUrl.startsWith('blob:')) {
+                URL.revokeObjectURL(target.previewUrl);
+            }
+            mediaItems = mediaItems.filter(i => i.uid !== uid);
+            renderMediaGalleryUI();
+        }
+
+        function clearAllImages() {
+            mediaItems.forEach(item => {
+                if (!item.existing && item.previewUrl.startsWith('blob:')) {
+                    URL.revokeObjectURL(item.previewUrl);
+                }
+            });
+            mediaItems = [];
+            renderMediaGalleryUI();
+        }
+
+        function handleSelectedImageFiles(fileList) {
+            if (!fileList || fileList.length === 0) return;
+
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            let runningTotal = getTotalNewImageBytes();
+
+            Array.from(fileList).forEach(file => {
+                if (!allowedTypes.includes(file.type)) {
+                    alert(`Format berkas "${file.name}" tidak didukung. Gunakan JPG, PNG, atau WEBP.`);
+                    return;
+                }
+                if (runningTotal + file.size > MAX_TOTAL_IMAGE_BYTES) {
+                    alert(`Total ukuran gambar baru melebihi batas maksimal 10 MB! Berkas "${file.name}" tidak ditambahkan.`);
+                    return;
+                }
+                runningTotal += file.size;
+                mediaItems.push({
+                    uid: 'new-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+                    existing: false,
+                    dbId: 0,
+                    name: file.name,
+                    previewUrl: URL.createObjectURL(file),
+                    sizeBytes: file.size,
+                    file: file
+                });
+            });
+
+            renderMediaGalleryUI();
+        }
 
         function validatePrice() {
             const isPaid = document.getElementById('price_paid').checked;
@@ -546,16 +760,14 @@ if (!empty($assetImage['image_path'])) {
             }
 
             const val = parseFloat(priceInput.value);
-
             if (isNaN(val) || val < 0) {
-                priceAlertText.innerText = 'Peringatan: Harga jual tidak boleh bernilai minus atau kosong.';
+                priceAlertText.textContent = 'Peringatan: Harga jual tidak boleh bernilai minus atau kosong.';
                 priceAlert.classList.remove('d-none');
                 priceAlert.classList.add('d-flex');
                 return false;
             }
-
             if (val < 5000) {
-                priceAlertText.innerText = 'Peringatan: Harga jual aset berbayar tidak boleh kurang dari Rp5.000.';
+                priceAlertText.textContent = 'Peringatan: Harga jual aset berbayar tidak boleh kurang dari Rp5.000.';
                 priceAlert.classList.remove('d-none');
                 priceAlert.classList.add('d-flex');
                 return false;
@@ -564,165 +776,6 @@ if (!empty($assetImage['image_path'])) {
             priceAlert.classList.add('d-none');
             priceAlert.classList.remove('d-flex');
             return true;
-    <!-- Script Form Pengajuan, Multi-Gambar 10MB, Lisensi & Sinkronisasi Admin -->
-    <script>
-        const userKey = <?= json_encode($userKey, JSON_UNESCAPED_UNICODE) ?>;
-        const sellerUsername = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
-        const MAX_TOTAL_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
-
-        // Daftar gambar terpilih: [{ id, name, sizeBytes, dataUrl }]
-        let uploadedImagesList = [];
-        let uploadedPackageName = '';
-        let uploadedPackageSize = '18 MB';
-        let pendingImageLoads = 0;
-        let editingAssetId = null;
-
-        function formatBytesToMb(bytes) {
-            if (!bytes || bytes <= 0) return '0 MB';
-            const mb = bytes / (1024 * 1024);
-            return (mb < 0.1 ? mb.toFixed(2) : mb.toFixed(1).replace(/\.0$/, '')) + ' MB';
-        }
-
-        function getTotalImageBytes() {
-            return uploadedImagesList.reduce((sum, img) => sum + (Number(img.sizeBytes) || 0), 0);
-        }
-
-        function renderMediaGalleryUI() {
-            const countBadge = document.getElementById('selectedImageCountBadge');
-            const capText = document.getElementById('capacityTextLabel');
-            const capBar = document.getElementById('capacityProgressBar');
-            const grid = document.getElementById('mediaPreviewGrid');
-
-            const count = uploadedImagesList.length;
-            const totalBytes = getTotalImageBytes();
-            const pct = Math.min(100, Math.round((totalBytes / MAX_TOTAL_IMAGE_BYTES) * 100));
-
-            if (countBadge) {
-                countBadge.textContent = count + ' gambar dipilih';
-            }
-            if (capText) {
-                capText.textContent = `${formatBytesToMb(totalBytes)} / 10 MB terpakai`;
-            }
-            if (capBar) {
-                capBar.style.width = pct + '%';
-                capBar.style.backgroundColor = pct >= 90 ? '#DC2626' : '#ED6B1D';
-            }
-
-            if (!grid) return;
-
-            const thumbsHtml = uploadedImagesList.map((item, idx) => {
-                const badgeLabel = idx === 0 ? 'Utama' : `#${idx + 1} (${formatBytesToMb(item.sizeBytes)})`;
-                const badgeCls = idx === 0 ? 'media-thumb-badge primary' : 'media-thumb-badge';
-                return `
-                    <div class="media-thumb-card" title="${String(item.name || '').replace(/"/g, '&quot;')}">
-                        <img src="${item.dataUrl}" alt="Pratinjau ${idx + 1}">
-                        <span class="${badgeCls}">${badgeLabel}</span>
-                        <button type="button" class="btn-remove-media-thumb" onclick="removeUploadedImage('${item.id}')" title="Hapus gambar">
-                            <i class="bi bi-x-lg"></i>
-                        </button>
-                    </div>
-                `;
-            }).join('');
-
-            grid.innerHTML = thumbsHtml + `
-                <button type="button" class="btn-add-more-image" id="btnAddMoreImage" onclick="document.getElementById('imageFileInput').click()">
-                    <i class="bi bi-plus-lg fs-4"></i>
-                    <span>Tambah Gambar</span>
-                </button>
-            `;
-        }
-
-        function removeUploadedImage(imgId) {
-            uploadedImagesList = uploadedImagesList.filter(img => String(img.id) !== String(imgId));
-            renderMediaGalleryUI();
-        }
-
-        // Kompresi gambar ringan agar banyak foto tetap aman di batas 5MB localStorage
-        function compressImage(file, callback) {
-            const reader = new FileReader();
-            reader.onload = function(event) {
-                const img = new Image();
-                img.onload = function() {
-                    const canvas = document.createElement('canvas');
-                    const maxW = 640;
-                    const scale = img.width > maxW ? (maxW / img.width) : 1;
-                    canvas.width = Math.round(img.width * scale);
-                    canvas.height = Math.round(img.height * scale);
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    callback(canvas.toDataURL('image/jpeg', 0.68));
-                };
-                img.onerror = function() {
-                    callback('');
-                };
-                img.src = event.target.result;
-            };
-            reader.onerror = function() {
-                callback('');
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function handleSelectedImageFiles(fileList) {
-            if (!fileList || fileList.length === 0) return;
-
-            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-            let runningTotal = getTotalImageBytes();
-
-            Array.from(fileList).forEach(file => {
-                if (!allowedTypes.includes(file.type)) {
-                    alert(`Format berkas "${file.name}" tidak didukung. Gunakan JPG, PNG, atau WEBP.`);
-                    return;
-                }
-
-                if (runningTotal + file.size > MAX_TOTAL_IMAGE_BYTES) {
-                    alert(`Total ukuran gambar melebihi batas maksimal 10 MB! Berkas "${file.name}" tidak dapat ditambahkan.`);
-                    return;
-                }
-
-                runningTotal += file.size;
-                pendingImageLoads++;
-
-                compressImage(file, function(dataUrl) {
-                    pendingImageLoads = Math.max(0, pendingImageLoads - 1);
-                    if (dataUrl) {
-                        uploadedImagesList.push({
-                            id: 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-                            name: file.name,
-                            sizeBytes: file.size,
-                            dataUrl: dataUrl
-                        });
-                        renderMediaGalleryUI();
-                    }
-                });
-            });
-        }
-
-        function validatePriceWarning() {
-            const isFree = document.getElementById('price_free').checked;
-            const priceInput = document.getElementById('price');
-            const warningEl = document.getElementById('priceWarningAlert');
-            const hintEl = document.getElementById('priceMinHint');
-
-            if (isFree) {
-                warningEl.classList.add('d-none');
-                hintEl.classList.remove('d-none');
-                priceInput.style.borderColor = '';
-                return true;
-            }
-
-            const val = Number(priceInput.value);
-            if (priceInput.value.trim() === '' || isNaN(val) || val < 5000) {
-                warningEl.classList.remove('d-none');
-                hintEl.classList.add('d-none');
-                priceInput.style.borderColor = '#dc2626';
-                return false;
-            } else {
-                warningEl.classList.add('d-none');
-                hintEl.classList.remove('d-none');
-                priceInput.style.borderColor = '';
-                return true;
-            }
         }
 
         function togglePriceInput(isPaid) {
@@ -743,173 +796,39 @@ if (!empty($assetImage['image_path'])) {
                 priceAlert.classList.add('d-none');
                 priceAlert.classList.remove('d-flex');
             }
-            validatePriceWarning();
         }
-
-        function syncAdminCategoriesToDropdown() {
-            const selectEl = document.getElementById('category_id');
-            if (!selectEl) return;
-
-            try {
-                const storedCats = JSON.parse(localStorage.getItem('indofx_admin_categories'));
-                if (Array.isArray(storedCats) && storedCats.length > 0) {
-                    selectEl.innerHTML = '<option selected disabled value="">Pilih Minimal 1 Kategori</option>' +
-                        storedCats.map(c =>
-                            `<option value="${String(c.name).replace(/"/g, '&quot;')}">${c.name}</option>`
-                        ).join('');
-                }
-            } catch (e) {}
-        }
-
-        // Helper simpan aman agar QuotaExceededError tidak pernah menghentikan tombol Submit
-        function safeSetLocalStorage(key, valueObj) {
-            try {
-                localStorage.setItem(key, JSON.stringify(valueObj));
-                return true;
-            } catch (e) {
-                if (Array.isArray(valueObj) && valueObj.length > 0) {
-                    const compacted = valueObj.slice(0, 6).map((item, idx) => {
-                        if (idx > 0 && Array.isArray(item.images) && item.images.length > 1) {
-                            return Object.assign({}, item, {
-                                images: [item.images[0]]
-                            });
-                        }
-                        return item;
-                    });
-                    try {
-                        localStorage.setItem(key, JSON.stringify(compacted));
-                        return true;
-                    } catch (e2) {}
-                }
-                return false;
-            }
-        }
-
-        function loadEditAssetIfRequested() {
-            const params = new URLSearchParams(window.location.search);
-            const editId = params.get('edit_id');
-            if (!editId) return;
-
-            let found = null;
-            try {
-                const sAssets = JSON.parse(localStorage.getItem('indofx_seller_assets_' + userKey)) || [];
-                found = sAssets.find(a => String(a.id) === String(editId));
-            } catch (e) {}
-
-            if (!found) {
-                try {
-                    const qAssets = JSON.parse(localStorage.getItem('indofx_moderation_queue')) || [];
-                    found = qAssets.find(a => String(a.id) === String(editId));
-                } catch (e) {}
-            }
-
-            if (!found) return;
-
-            editingAssetId = found.id;
-            const headingEl = document.getElementById('formPageHeading');
-            if (headingEl) headingEl.innerText = 'Edit / Revisi Aset';
-
-            document.getElementById('asset_title').value = found.title || '';
-            if (found.category) document.getElementById('category_id').value = found.category;
-            document.getElementById('description').value = found.description || '';
-            if (found.unity_version) {
-                const cleanVer = String(found.unity_version).replace(/[^0-9.]/g, '');
-                if (cleanVer) document.getElementById('unity_version').value = cleanVer;
-            }
-            if (found.license) {
-                document.getElementById('asset_license').value = found.license;
-            }
-
-            const pipes = Array.isArray(found.pipelines) ? found.pipelines : [found.pipeline || 'URP'];
-            document.querySelectorAll('input[name="render_pipeline"]').forEach(cb => {
-                cb.checked = pipes.some(p => String(p).toLowerCase() === cb.value.toLowerCase());
-            });
-
-            const numPrice = typeof found.price_num === 'number' ?
-                found.price_num :
-                (parseFloat(String(found.price || '0').replace(/[^0-9]/g, '')) || 0);
-
-            if (numPrice <= 0) {
-                document.getElementById('price_free').checked = true;
-                togglePriceInput(false);
-            } else {
-                document.getElementById('price_paid').checked = true;
-                togglePriceInput(true);
-                document.getElementById('price').value = numPrice;
-            }
-
-            const existingImgs = Array.isArray(found.images) && found.images.length > 0 ?
-                found.images :
-                (found.image ? [found.image] : []);
-
-            uploadedImagesList = existingImgs.map((url, i) => ({
-                id: 'img-existing-' + i,
-                name: 'gambar_' + (i + 1) + '.jpg',
-                sizeBytes: Math.round((url.length * 3) / 4),
-                dataUrl: url
-            }));
-            renderMediaGalleryUI();
-
-            if (found.video_url) document.getElementById('preview_video_url').value = found.video_url;
-            if (found.how_to_use) document.getElementById('how_to_use').value = found.how_to_use;
-            if (found.file_name) {
-                uploadedPackageName = found.file_name;
-                document.getElementById('packageNameLabel').innerText = found.file_name;
-            }
-        }
-
-        // Cegah mengetik tanda minus (-), plus (+), atau huruf e
-        priceInput.addEventListener('keydown', function(e) {
-            if (['-', '+', 'e', 'E'].includes(e.key)) {
-        }});
 
         document.addEventListener('DOMContentLoaded', function() {
-            syncAdminCategoriesToDropdown();
-            loadEditAssetIfRequested();
+            renderMediaGalleryUI();
 
-            // Ambil Nama Studio dari profil penjual
-            const profileRaw = localStorage.getItem('indofx_seller_profile_' + userKey) ||
-                localStorage.getItem('indofx_seller_profile');
-            let storeName = sellerUsername || 'Studio Kreator';
-            if (profileRaw) {
-                try {
-                    const prof = JSON.parse(profileRaw);
-                    if (prof && prof.store_name) storeName = prof.store_name;
-                } catch (e) {}
-            }
+            priceInput.addEventListener('keydown', function(e) {
+                if (['-', '+', 'e', 'E'].includes(e.key)) {
+                    e.preventDefault();
+                }
+            });
+            priceInput.addEventListener('input', validatePrice);
 
-            // Peringatan real-time jika harga diinput di bawah Rp5.000
-            const priceInput = document.getElementById('price');
-            priceInput.addEventListener('input', validatePriceWarning);
-            priceInput.addEventListener('change', validatePriceWarning);
-            priceInput.addEventListener('blur', validatePriceWarning);
-
-            // Input Multi-Gambar Pratinjau
-            const imgInput = document.getElementById('imageFileInput');
-            imgInput.addEventListener('change', function() {
+            filePickerInput.addEventListener('change', function() {
                 handleSelectedImageFiles(this.files);
                 this.value = '';
             });
 
-            // Drag & Drop pada area Pratinjau Media
             const dropzone = document.getElementById('multiImageDropzone');
             if (dropzone) {
-                ['dragenter', 'dragover'].forEach(evtName => {
-                    dropzone.addEventListener(evtName, function(e) {
+                ['dragenter', 'dragover'].forEach(evt => {
+                    dropzone.addEventListener(evt, function(e) {
                         e.preventDefault();
                         e.stopPropagation();
                         dropzone.classList.add('drag-over');
                     });
                 });
-
-                ['dragleave', 'drop'].forEach(evtName => {
-                    dropzone.addEventListener(evtName, function(e) {
+                ['dragleave', 'drop'].forEach(evt => {
+                    dropzone.addEventListener(evt, function(e) {
                         e.preventDefault();
                         e.stopPropagation();
                         dropzone.classList.remove('drag-over');
                     });
                 });
-
                 dropzone.addEventListener('drop', function(e) {
                     if (e.dataTransfer && e.dataTransfer.files) {
                         handleSelectedImageFiles(e.dataTransfer.files);
@@ -917,46 +836,39 @@ if (!empty($assetImage['image_path'])) {
                 });
             }
 
-            // Indikator Berkas Package
             const pkgInput = document.getElementById('packageFileInput');
-            pkgInput.addEventListener('change', function() {
-                if (this.files && this.files.length > 0) {
-                    const file = this.files[0];
-                    uploadedPackageName = file.name;
-                    const mb = (file.size / (1024 * 1024)).toFixed(1);
-                    uploadedPackageSize = (mb > 0 ? mb : '0.5') + ' MB';
-                    document.getElementById('packageNameLabel').innerText = uploadedPackageName;
+            const pkgLabel = document.getElementById('packageNameLabel');
+            if (pkgInput && pkgLabel) {
+                pkgInput.addEventListener('change', function() {
+                    if (this.files && this.files[0]) {
+                        pkgLabel.textContent = this.files[0].name;
+                    }
+                });
+            }
+
+            assetForm.addEventListener('submit', function(e) {
+                if (!validatePrice()) {
+                    e.preventDefault();
+                    priceInput.focus();
+                    priceInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
                 }
+
+                const checkedPipelines = document.querySelectorAll('input[name="render_pipeline[]"]:checked');
+                if (checkedPipelines.length === 0) {
+                    e.preventDefault();
+                    alert('Pilih minimal satu Render Pipeline yang didukung.');
+                    return;
+                }
+
+                if (mediaItems.length === 0) {
+                    e.preventDefault();
+                    alert('Unggah minimal satu gambar pratinjau aset.');
+                    return;
+                }
+
+                syncHiddenInputsAndFiles();
             });
-
-            // Form Submit Logic
-            document.getElementById('formAddAsset').addEventListener('submit', function(e) {
-                e.preventDefault();
-            });
-        });
-
-        // Validasi langsung setiap kali angka diketik / diubah
-        priceInput.addEventListener('input', validatePrice);
-
-        // Tahan submit form jika harga belum valid
-        assetForm.addEventListener('submit', function(e) {
-            if (!validatePrice()) {
-                e.preventDefault();
-                priceInput.focus();
-                priceInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-        });
-
-        document.getElementById('imageFileInput').addEventListener('change', function() {
-            if (this.files && this.files[0]) {
-                document.getElementById('imageNameLabel').innerText = this.files[0].name;
-            }
-        });
-
-        document.getElementById('packageFileInput').addEventListener('change', function() {
-            if (this.files && this.files[0]) {
-                document.getElementById('packageNameLabel').innerText = this.files[0].name;
-            }
         });
     </script>
 </body>
