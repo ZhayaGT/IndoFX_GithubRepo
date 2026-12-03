@@ -1,88 +1,63 @@
 <?php
 
 declare(strict_types=1);
-// Front controller IndoFX.
-// Semua permintaan masuk melalui berkas ini.
 
 define('BASE_PATH', dirname(__DIR__));
 
 require BASE_PATH . '/vendor/autoload.php';
 
-// Memuat helper aplikasi
-if (file_exists(BASE_PATH . '/app/Helpers/format.php')) {
-    require_once BASE_PATH . '/app/Helpers/format.php';
-}
-if (file_exists(BASE_PATH . '/app/Helpers/markdown.php')) {
-    require_once BASE_PATH . '/app/Helpers/markdown.php';
-}
-
-// Inisialisasi phpdotenv untuk membaca file .env
-if (class_exists('Dotenv\\Dotenv') && file_exists(BASE_PATH . '/.env')) {
-    $dotenv = \Dotenv\Dotenv::createImmutable(BASE_PATH);
-    $dotenv->safeLoad();
-}
+$dotenv = Dotenv\Dotenv::createImmutable(BASE_PATH);
+$dotenv->safeLoad();
 
 use IndoFX\Core\Router;
 
-$config = file_exists(BASE_PATH . '/app/Config/app.php')
-    ? require BASE_PATH . '/app/Config/app.php'
-    : [];
+$config = require BASE_PATH . '/app/Config/app.php';
 
-if ($config['debug'] ?? true) {
-    ini_set('display_errors', '1');
-    error_reporting(E_ALL);
-} else {
-    ini_set('display_errors', '0');
-    ini_set('display_startup_errors', '1');
-    error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT);
-}
+ini_set('display_errors', $config['debug'] ? '1' : '0');
+error_reporting($config['debug'] ? E_ALL : E_ALL & ~E_DEPRECATED & ~E_STRICT);
 
-// Manajemen Sesi Aman
-$sessionName = $config['session']['name'] ?? 'INDOFX_SESS';
+session_name($config['session']['name']);
+session_start();
 
-if (class_exists('IndoFX\\Core\\Session')) {
-    $sessionClass = 'IndoFX\\Core\\Session';
-    $sessionClass::start($sessionName, (int)($config['session']['lifetime'] ?? 7200));
-} elseif (session_status() === PHP_SESSION_NONE) {
-    session_name($sessionName);
-    session_start();
-}
+// Ingat Saya: pulihkan sesi dari cookie bila sesi PHP kosong.
+if (!isset($_SESSION['user_id']) && isset($_COOKIE['remember_token'])) {
+    $user = (new \IndoFX\Models\User())->findByRememberToken(hash('sha256', (string) $_COOKIE['remember_token']));
 
-// Jika sesi kosong tapi browser memiliki cookie remember_token
-if (!isset($_SESSION['user_id']) && !empty($_COOKIE['remember_token']) && is_string($_COOKIE['remember_token'])) {
-    $userModel = new \IndoFX\Models\User();
-    $tokenHash = hash('sha256', $_COOKIE['remember_token']);
-    $user = $userModel->findByRememberToken($tokenHash);
-
-    if ($user) {
-        // Regenerasi ID Sesi untuk mencegah Session Fixation
+    if ($user && $user['is_active']) {
         session_regenerate_id(true);
-
-        // Samakan seluruh key session dengan AuthController::processLogin()
-        $_SESSION['user_id']    = $user['id'];
-        $_SESSION['public_id']  = $user['public_id'];
-        $_SESSION['role']       = $user['role'];
-        $_SESSION['name']       = $user['name'] ?? 'Pengguna';
-        $_SESSION['email']      = $user['email'];
-        $_SESSION['store_name'] = $user['store_name'] ?? ($user['name'] ?? 'Pengguna');
-        $_SESSION['bio']        = $user['bio'] ?? 'Halo saya adalah pengguna baru';
+        $_SESSION['user_id'] = $user['id'];
+        $_SESSION['public_id'] = $user['public_id'];
+        $_SESSION['email'] = $user['email'];
+        $_SESSION['store_name'] = $user['store_name'] ?? $user['name'];
+        $_SESSION['role'] = $user['role'];
+        $_SESSION['name'] = $user['name'];
+        $_SESSION['bio'] = $user['bio'] ?? '';
     } else {
-        // Jika token palsu/kadaluarsa/akun nonaktif, hapus cookie dengan opsi yang sama
-        setcookie('remember_token', '', [
-            'expires'  => time() - 3600,
-            'path'     => '/',
-            'secure'   => !empty($_SERVER['HTTPS']),
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ]);
+        setcookie('remember_token', '', time() - 3600, '/');
     }
 }
-
-// Menjalankan router utama
+// Refresh permissions so blocking or changing a role also affects existing sessions.
+if (isset($_SESSION['user_id'])) {
+    $currentUser = (new \IndoFX\Models\User())->getUserById($_SESSION['user_id']);
+    if (!$currentUser || !$currentUser['is_active']) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        setcookie('remember_token', '', time() - 3600, '/');
+        if (str_starts_with($_SERVER['REQUEST_URI'], '/api/')) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['message' => 'Akun tidak aktif. Silakan hubungi admin.']);
+            exit;
+        }
+        header('Location: /login');
+        exit;
+    }
+    $_SESSION['is_seller'] = $currentUser['role'] === 'seller';
+    foreach (['role', 'name', 'email', 'public_id', 'bio', 'store_name'] as $field) {
+        $_SESSION[$field] = $currentUser[$field] ?? '';
+    }
+}
 $router = new Router();
 require BASE_PATH . '/routes/web.php';
 
-$uri = $_SERVER['REQUEST_URI'] ?? '/';
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-
-$router->dispatch($uri, $method);
+$router->dispatch($_SERVER['REQUEST_URI'], $_SERVER['REQUEST_METHOD']);

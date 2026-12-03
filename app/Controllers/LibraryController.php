@@ -207,7 +207,8 @@ class LibraryController extends Controller {
     }
 
     // Endpoint Unduh Aset Asli + Catat ke download_logs (/library/download?id=...)
-    public function download() {
+    public function download()
+    {
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('/login');
         }
@@ -232,8 +233,30 @@ class LibraryController extends Controller {
         $filePath   = (string) $latestFile['file_path'];
         $ipAddress  = (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
 
+        $relative = ltrim($filePath, '/');
+        if (str_starts_with($relative, 'uploads/')) {
+            $relative = 'public/' . $relative;
+        }
+        $local = realpath(BASE_PATH . '/' . $relative);
+        foreach (['public/uploads/asset_files', 'storage/uploads/assets'] as $folder) {
+            $root = realpath(BASE_PATH . '/' . $folder);
+            if ($root && $local && str_starts_with($local, $root . DIRECTORY_SEPARATOR) && is_file($local)) {
+                $libModel->recordDownload($asset['entitlement_id'], $assetId, $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+                header('Content-Type: application/octet-stream');
+                header('X-Content-Type-Options: nosniff');
+                header('Content-Disposition: attachment; filename="' . rawurlencode(basename($latestFile['original_name'])) . '"');
+                header('Content-Length: ' . filesize($local));
+                readfile($local);
+                exit;
+            }
+        }
+        if (str_starts_with($relative, 'public/uploads/') || str_starts_with($relative, 'storage/uploads/')) {
+            http_response_code(404);
+            exit('Berkas unggahan belum tersedia pada server hosting.');
+        }
+
         // Kompatibilitas URL penuh atau path lokal lama
-        if (str_starts_with($filePath, 'http') || str_starts_with($filePath, '/uploads/')) {
+        if (str_starts_with($filePath, 'http')) {
             $libModel->recordDownload((int) $asset['entitlement_id'], $assetId, $ipAddress);
             header('Location: ' . $filePath);
             exit;

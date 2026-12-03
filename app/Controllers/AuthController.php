@@ -66,7 +66,7 @@ class AuthController extends Controller {
                 setcookie('remember_token', $token, [
                     'expires'  => time() + (86400 * 30),
                     'path'     => '/',
-                    'secure'   => !empty($_SERVER['HTTPS']),
+                    'secure'   => \IndoFX\Core\Env::get('APP_ENV') === 'production' || !empty($_SERVER['HTTPS']),
                     'httponly' => true,
                     'samesite' => 'Lax',
                 ]);
@@ -174,7 +174,7 @@ class AuthController extends Controller {
             setcookie('remember_token', '', [
                 'expires'  => time() - 3600,
                 'path'     => '/',
-                'secure'   => !empty($_SERVER['HTTPS']),
+                'secure'   => \IndoFX\Core\Env::get('APP_ENV') === 'production' || !empty($_SERVER['HTTPS']),
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);
@@ -225,7 +225,7 @@ class AuthController extends Controller {
         $db = \IndoFX\Core\Database::getInstance()->getConnection();
         $stmtCheck = $db->prepare("SELECT status FROM seller_profiles WHERE user_id = :id LIMIT 1");
         $stmtCheck->execute([':id' => $userId]);
-        if (strtolower((string) $stmtCheck->fetchColumn()) === 'pending') {
+        if (in_array(strtolower(trim((string) $stmtCheck->fetchColumn())), ['pending', 'pending review'], true)) {
             $_SESSION['error_msg'] = 'Pengajuan Anda sebelumnya masih dalam proses peninjauan Admin.';
             $this->redirect('/seller/register');
         }

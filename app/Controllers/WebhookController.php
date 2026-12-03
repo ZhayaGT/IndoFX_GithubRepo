@@ -9,7 +9,12 @@ use IndoFX\Models\Transaction;
 
 class WebhookController extends Controller {
 
-    public function midtransCallback() {
+    public function midtransCallback()
+    {
+        if (trim((string) \IndoFX\Core\Env::get('MIDTRANS_SERVER_KEY', '')) === '') {
+            http_response_code(503);
+            return;
+        }
         $json         = (string) file_get_contents('php://input');
         $notification = json_decode($json);
 
@@ -22,6 +27,12 @@ class WebhookController extends Controller {
             return;
         }
 
+        foreach (['order_id', 'status_code', 'gross_amount', 'signature_key', 'transaction_status'] as $field) {
+            if (!is_scalar($notification->$field)) {
+                http_response_code(400);
+                return;
+            }
+        }
         $serverKey    = (string) ($_ENV['MIDTRANS_SERVER_KEY'] ?? $_SERVER['MIDTRANS_SERVER_KEY'] ?? getenv('MIDTRANS_SERVER_KEY') ?: '');
         $orderId      = (string) $notification->order_id;
         $statusCode   = (string) $notification->status_code;

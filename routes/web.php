@@ -160,3 +160,4 @@ $router->add('GET', '/admin/service-fees', 'AdminController', 'serviceFees');
 $router->add('POST', '/admin/service-fees/update', 'AdminController', 'updateServiceFees');
 
 $router->add('GET', '/admin/seller-sample/download', 'AdminController', 'downloadSellerSample');
+$router->add('GET', '/dashboard/withdrawals/proof', 'AdminController', 'downloadPayoutProof');

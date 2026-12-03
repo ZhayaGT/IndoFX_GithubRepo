@@ -255,7 +255,8 @@ class SellerDashboardController extends Controller {
     }
 
     // 4. Memproses Tambah Aset Baru (POST /dashboard/add-asset)
-    public function storeAsset() {
+    public function storeAsset()
+    {
         $this->requireSeller();
         $db       = Database::getInstance()->getConnection();
         $sellerId = (int) $_SESSION['user_id'];
@@ -383,7 +384,7 @@ class SellerDashboardController extends Controller {
 
                 $stmtImg->execute([
                     ':asset_id'   => $assetId,
-                    ':image_path' => $imgName,
+                    ':image_path' => $storage->storedPath('asset-previews', $imgObject),
                     ':sort_order' => $sortOrder,
                 ]);
                 $sortOrder++;
@@ -404,7 +405,7 @@ class SellerDashboardController extends Controller {
                 )
             ")->execute([
                 ':asset_id'      => $assetId,
-                ':file_path'     => $pkgObject,
+                ':file_path'     => $storage->storedPath('game-assets', $pkgObject),
                 ':original_name' => $origName,
                 ':mime_type'     => $pkgMime,
                 ':extension'     => $pkgExt,
@@ -439,7 +440,8 @@ class SellerDashboardController extends Controller {
     }
 
     // 5. Memproses Edit & Perbarui Aset (POST /dashboard/edit-asset)
-    public function updateAsset() {
+    public function updateAsset()
+    {
         $this->requireSeller();
         $db       = Database::getInstance()->getConnection();
         $sellerId = (int) $_SESSION['user_id'];
@@ -501,7 +503,7 @@ class SellerDashboardController extends Controller {
             $previewFiles = $this->normalizeUploadedFiles('preview_image');
         }
 
-        $keepImageIds = array_values(array_unique(array_filter(array_map('intval', is_array($_POST['keep_image_ids'] ?? null) ? $_POST['keep_image_ids'] : []), fn($id) => $id > 0)));
+        $keepImageIds = array_values(array_unique(array_filter(array_map('intval', is_array($_POST['keep_image_ids'] ?? null) ? $_POST['keep_image_ids'] : []), fn ($id) => $id > 0)));
 
         $uploadedObjects = [];
         $objectsToDelete = [];
@@ -518,7 +520,7 @@ class SellerDashboardController extends Controller {
 
             $keptImgs = [];
             foreach ($existingImgs as $ei) {
-                if (in_array((int) $ei['id'], $keepImageIds, true)) {
+                if (!isset($_POST['has_keep_images_sync']) || in_array((int) $ei['id'], $keepImageIds, true)) {
                     $keptImgs[] = $ei;
                 } else {
                     $path = (string) $ei['image_path'];
@@ -592,7 +594,7 @@ class SellerDashboardController extends Controller {
             ]);
 
             foreach ($existingImgs as $ei) {
-                if (!in_array((int) $ei['id'], $keepImageIds, true)) {
+                if (isset($_POST['has_keep_images_sync']) && !in_array((int) $ei['id'], $keepImageIds, true)) {
                     $db->prepare("DELETE FROM asset_images WHERE id = :id AND asset_id = :asset_id")
                        ->execute([':id' => (int) $ei['id'], ':asset_id' => $assetId]);
                 }
@@ -620,7 +622,7 @@ class SellerDashboardController extends Controller {
 
                     $stmtImg->execute([
                         ':asset_id'   => $assetId,
-                        ':image_path' => $imgName,
+                        ':image_path' => $storage->storedPath('asset-previews', $imgObject),
                         ':sort_order' => $sortOrder++,
                     ]);
                 }
@@ -650,7 +652,7 @@ class SellerDashboardController extends Controller {
                     )
                 ")->execute([
                     ':asset_id'      => $assetId,
-                    ':file_path'     => $pkgObject,
+                    ':file_path'     => $storage->storedPath('game-assets', $pkgObject),
                     ':original_name' => $origName,
                     ':mime_type'     => $pkgMime,
                     ':extension'     => $pkgExt,
@@ -830,7 +832,8 @@ class SellerDashboardController extends Controller {
     }
 
 // 7. Halaman Penarikan Saldo (/dashboard/withdrawals)
-    public function withdrawals() {
+    public function withdrawals()
+    {
         $this->requireSeller();
         $db                = Database::getInstance()->getConnection();
         $sellerId          = (int) $_SESSION['user_id'];
@@ -892,7 +895,7 @@ class SellerDashboardController extends Controller {
             }
 
             $createdTs  = strtotime((string) ($w['created_at'] ?? 'now'));
-            $verifiedTs = !empty($w['processed_at']) ? strtotime((string) $w['processed_at']) : null;
+            $verifiedTs = !empty($w['reviewed_at']) ? strtotime((string) $w['reviewed_at']) : null;
             $bankName   = (string) ($w['bank_name'] ?? 'Bank BCA');
             $accNum     = (string) ($w['account_number'] ?? '');
             $accHolder  = (string) ($w['account_holder'] ?? '');
@@ -905,9 +908,9 @@ class SellerDashboardController extends Controller {
                 'status'          => $statusLabel,
                 'created_short'   => date('d M Y, H:i', $createdTs),
                 'created_full'    => date('d M Y, H:i', $createdTs) . ' WIB',
-                'ref_number'      => (string) ($w['reference_number'] ?? ''),
+                'ref_number'      => (string) ($w['ref_number'] ?? ''),
                 'reject_reason'   => (string) ($w['reject_reason'] ?? ''),
-                'proof_url'       => (string) ($w['proof_image_url'] ?? ''),
+                'proof_url'       => empty($w['proof_file_path']) ? '' : '/dashboard/withdrawals/proof?id=' . (int) $w['id'],
                 'verified_at'     => $verifiedTs ? date('d M Y', $verifiedTs) : '',
             ];
         }
@@ -939,7 +942,8 @@ class SellerDashboardController extends Controller {
     }
 
     // 8. Proses Pengajuan Penarikan Saldo (POST /dashboard/withdrawals)
-    public function storeWithdrawal() {
+    public function storeWithdrawal()
+    {
         $this->requireSeller();
 
         $csrfPost = (string) ($_POST['csrf_token'] ?? '');
@@ -1018,7 +1022,7 @@ class SellerDashboardController extends Controller {
                 $this->redirect('/dashboard/withdrawals');
             }
 
-            $wdCode = 'WD-' . date('Ymd') . '-' . random_int(10, 99);
+            $wdCode = 'WD-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(6)));
             $stmtInsert = $db->prepare("
                 INSERT INTO payout_requests (
                     seller_id, withdrawal_code, bank_name, account_number, account_holder,

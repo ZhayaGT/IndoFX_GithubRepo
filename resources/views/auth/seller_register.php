@@ -2,8 +2,8 @@
 $userName        = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? '');
 $userEmail       = (string) ($_SESSION['email'] ?? '');
 $existingRequest = $existingRequest ?? null;
-$reqStatus       = strtolower((string) ($existingRequest['status'] ?? ''));
-$isPending       = ($reqStatus === 'pending review');
+$reqStatus       = strtolower(trim((string) ($existingRequest['status'] ?? '')));
+$isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
 ?>
 <!DOCTYPE html>
 <html lang="id">

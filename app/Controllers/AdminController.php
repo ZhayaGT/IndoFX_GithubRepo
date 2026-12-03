@@ -288,6 +288,10 @@ class AdminController extends Controller {
         }
 
         $path = ltrim((string) $file['file_path'], '/');
+        if (str_starts_with($path, 'uploads/asset_files/') || str_starts_with($path, 'storage/uploads/assets/')) {
+            $this->serveLocalPackage($path);
+            return;
+        }
         try {
             $storage   = new SupabaseStorage();
             $signedUrl = $storage->createSignedUrl('game-assets', $path, 120);
@@ -422,9 +426,13 @@ class AdminController extends Controller {
 
         $path = (string) $row['sample_asset_path'];
 
-        if (str_starts_with($path, '/uploads/')) {
-            header('Location: ' . $path);
-            exit;
+        if (preg_match('~^Files/seller_samples/([a-zA-Z0-9_.-]+)$~D', $path, $matches)
+            && is_file(BASE_PATH . '/public/uploads/seller_samples/' . $matches[1])) {
+            $path = '/uploads/seller_samples/' . $matches[1];
+        }
+        if (str_starts_with($path, '/uploads/seller_samples/')) {
+            $this->serveLocalPackage(ltrim($path, '/'));
+            return;
         }
 
         $path = ltrim($path, '/');
@@ -881,11 +889,11 @@ class AdminController extends Controller {
 
             $payouts[] = [
                 'id'              => (int) $row['id'],
-                'payout_code'     => (string) ($row['payout_code'] ?? ('WD-' . $row['id'])),
+                'payout_code'     => (string) ($row['withdrawal_code'] ?? ('WD-' . $row['id'])),
                 'seller_name'     => (string) ($row['seller_name'] ?? 'Penjual'),
                 'created_short'   => date('d M Y, H:i', $createdTs),
                 'created_full'    => date('d M Y, H:i', $createdTs) . ' WIB',
-                'method'          => (string) ($row['destination_method'] ?? '-'),
+                'method'          => (string) ($row['bank_name'] ?? '-'),
                 'account_display' => trim((string) ($row['account_number'] ?? '')) . ' (' . trim((string) ($row['account_holder'] ?? '')) . ')',
                 'nominal'         => $nominal,
                 'nominal_text'    => 'Rp ' . number_format($nominal, 0, ',', '.'),
@@ -910,7 +918,8 @@ class AdminController extends Controller {
     }
 
     // 20. POST /admin/payouts/approve
-    public function approvePayout(): void {
+    public function approvePayout(): void
+    {
         $this->requireAdmin();
         $this->verifyCsrf('/admin/payouts');
 
@@ -952,21 +961,19 @@ class AdminController extends Controller {
         $storagePath = 'payout-proofs/' . date('Y/m/') . 'proof_' . $id . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
         $origName    = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename((string) $file['name']));
 
+        $storage = new SupabaseStorage();
         try {
-            $storage = new SupabaseStorage();
-            $uploaded = $storage->uploadFile('game-assets', $storagePath, $file['tmp_name'], $mime);
-            if (!$uploaded) {
-                $_SESSION['error_msg'] = 'Gagal mengunggah bukti transfer ke Supabase Storage.';
+            $storage->upload('game-assets', $storagePath, $file['tmp_name'], $mime);
+            $savedPath = $storage->storedPath('game-assets', $storagePath);
+            if (!$this->model->approvePayoutRequest($id, $refNumber, $savedPath, $origName, $adminId)) {
+                $storage->delete('game-assets', $storagePath);
+                $_SESSION['error_msg'] = 'Pengajuan payout tidak ditemukan atau sudah diproses sebelumnya.';
                 $this->redirect('/admin/payouts');
             }
         } catch (\Throwable $e) {
-            error_log('Payout Proof Upload Error: ' . $e->getMessage());
-            $_SESSION['error_msg'] = 'Terjadi kesalahan saat mengunggah bukti transfer.';
-            $this->redirect('/admin/payouts');
-        }
-
-        if (!$this->model->approvePayoutRequest($id, $refNumber, $storagePath, $origName, $adminId)) {
-            $_SESSION['error_msg'] = 'Pengajuan payout tidak ditemukan atau sudah diproses sebelumnya.';
+            $storage->delete('game-assets', $storagePath);
+            error_log('Payout Proof Error: ' . $e->getMessage());
+            $_SESSION['error_msg'] = 'Gagal menyimpan bukti transfer.';
             $this->redirect('/admin/payouts');
         }
 
@@ -998,8 +1005,12 @@ class AdminController extends Controller {
     }
 
     // 22. GET /admin/payouts/proof?id=...
-    public function downloadPayoutProof(): void {
-        $this->requireAdmin();
+    public function downloadPayoutProof(): void
+    {
+        $seller = ($_SESSION['role'] ?? '') === 'seller' && isset($_SESSION['user_id']);
+        if (!$seller) {
+            $this->requireAdmin();
+        }
         $id = (int) ($_GET['id'] ?? 0);
         if ($id <= 0) {
             http_response_code(400);
@@ -1007,9 +1018,24 @@ class AdminController extends Controller {
         }
 
         $payout = $this->model->getPayoutById($id);
-        if (!$payout || empty($payout['proof_file_path'])) {
+        if (!$payout || ($seller && (int) $payout['seller_id'] !== (int) $_SESSION['user_id']) || empty($payout['proof_file_path'])) {
             http_response_code(404);
             die('Berkas bukti transfer tidak ditemukan.');
+        }
+
+        $proofPath = (string) $payout['proof_file_path'];
+        if (preg_match('~^storage/uploads/payout-proofs/(proof_[0-9]+_[a-f0-9]{16}\.(?:jpg|png|webp|pdf))$~D', $proofPath, $match)) {
+            $file = BASE_PATH . '/storage/uploads/payout-proofs/' . $match[1];
+            if (!is_file($file) || is_link($file)) {
+                http_response_code(404);
+                exit('Bukti transfer tidak ditemukan.');
+            }
+            header('Content-Type: application/octet-stream');
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: no-store');
+            header('Content-Disposition: attachment; filename="' . $match[1] . '"');
+            readfile($file);
+            return;
         }
 
         try {
@@ -1065,5 +1091,25 @@ class AdminController extends Controller {
         }
 
         $this->redirect('/admin/service-fees');
+    }
+
+    private function serveLocalPackage(string $path): void
+    {
+        $relative = str_starts_with($path, 'uploads/') ? 'public/' . $path : $path;
+        $root = realpath(BASE_PATH . '/' . dirname($relative));
+        $file = realpath(BASE_PATH . '/' . $relative);
+        $allowed = array_filter(array_map(
+            static fn ($folder) => realpath(BASE_PATH . '/' . $folder),
+            ['public/uploads/asset_files', 'public/uploads/seller_samples', 'storage/uploads/assets']
+        ));
+        if (!$root || !in_array($root, $allowed, true) || !$file || dirname($file) !== $root || !is_file($file)) {
+            http_response_code(404);
+            exit('Berkas tidak ditemukan.');
+        }
+        header('Content-Type: application/octet-stream');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store');
+        header('Content-Disposition: attachment; filename="' . rawurlencode(basename($file)) . '"');
+        readfile($file);
     }
 }

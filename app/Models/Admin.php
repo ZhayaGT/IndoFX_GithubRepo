@@ -231,7 +231,7 @@ class Admin {
             SET status = 'published',
                 reject_reason = NULL,
                 updated_at = NOW()
-            WHERE id = :id AND deleted_at IS NULL
+            WHERE id = :id AND deleted_at IS NULL AND LOWER(status::text) IN ('pending', 'pending review')
         ");
         $stmt->execute([':id' => $assetId]);
         return $stmt->rowCount() > 0;
@@ -243,7 +243,7 @@ class Admin {
             SET status = 'rejected',
                 reject_reason = :reason,
                 updated_at = NOW()
-            WHERE id = :id AND deleted_at IS NULL
+            WHERE id = :id AND deleted_at IS NULL AND LOWER(status::text) IN ('pending', 'pending review')
         ");
         $stmt->execute([
             ':id'     => $assetId,
@@ -769,14 +769,15 @@ class Admin {
     // VERIFIKASI PENARIKAN DANA / PAYOUT (/admin/payouts)
     // =========================================================================
 
-    public function getPaginatedPayoutRequests(array $filters = [], int $limit = 10, int $offset = 0): array {
+    public function getPaginatedPayoutRequests(array $filters = [], int $limit = 10, int $offset = 0): array
+    {
         $where  = ["1=1"];
         $params = [];
 
         $search = trim((string) ($filters['q'] ?? ''));
         if ($search !== '') {
-            $where[]      = "(pr.payout_code ILIKE :q OR COALESCE(sp.store_name, up.name, u.email) ILIKE :q)";
-            $params[':q'] = '%' . $search . '%';
+            $where[]      = "(pr.withdrawal_code ILIKE :q OR COALESCE(sp.store_name, up.name, u.email) ILIKE :seller_query)";
+            $params[':q'] = $params[':seller_query'] = '%' . $search . '%';
         }
 
         $status = trim((string) ($filters['status'] ?? 'all'));

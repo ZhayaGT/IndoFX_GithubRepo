@@ -17,18 +17,18 @@ class CatalogController extends Controller {
         $limit = 9;
 
         $allowedSorts = ['terbaru', 'populer', 'harga_rendah', 'harga_tinggi'];
-        $sort         = is_string($_GET['sort'] ?? '') && in_array($_GET['sort'], $allowedSorts, true)
+        $sort         = is_string($_GET['sort'] ?? '') && in_array($_GET['sort'] ?? '', $allowedSorts, true)
             ? $_GET['sort']
             : 'terbaru';
 
         $filters = [
-            'q'             => is_string($_GET['q'] ?? '') ? trim($_GET['q']) : '',
+            'q'             => is_string($_GET['q'] ?? '') ? trim($_GET['q'] ?? '') : '',
             'category'      => is_array($_GET['category'] ?? null) ? array_values(array_filter($_GET['category'], 'is_string')) : [],
             'min_price'     => is_numeric($_GET['min_price'] ?? null) ? max(0, (int) $_GET['min_price']) : '',
             'max_price'     => is_numeric($_GET['max_price'] ?? null) ? max(0, (int) $_GET['max_price']) : '',
             'is_free'       => $isFree,
             'pipeline'      => is_array($_GET['pipeline'] ?? null) ? array_values(array_filter($_GET['pipeline'], 'is_string')) : [],
-            'unity_version' => is_string($_GET['unity_version'] ?? '') ? $_GET['unity_version'] : '',
+            'unity_version' => is_string($_GET['unity_version'] ?? '') ? ($_GET['unity_version'] ?? '') : '',
             'sort'          => $sort,
             'limit'         => $limit,
             'offset'        => ($page - 1) * $limit

@@ -151,10 +151,6 @@ class CheckoutController extends Controller {
         Config::$isSanitized  = true;
         Config::$is3ds        = true;
 
-        if (!Config::$isProduction) {
-            Config::$curlOptions[CURLOPT_SSL_VERIFYPEER] = false;
-            Config::$curlOptions[CURLOPT_SSL_VERIFYHOST] = 0;
-        }
 
         $orderId       = 'IFX-' . time() . '-' . strtoupper(bin2hex(random_bytes(3)));
         $customerName  = (string) ($_SESSION['name'] ?? 'Pengguna IndoFX');

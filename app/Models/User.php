@@ -72,14 +72,15 @@ class User extends Model {
     }
 
     // Mengambil user berdasarkan ID Internal (Untuk Session/Dashboard)
-    public function getUserById($id) {
-        $sql = "SELECT u.id, u.public_id, u.email, u.role, p.name, p.bio, 
-                       s.store_name, s.portfolio_url, s.website_url, 
+    public function getUserById($id)
+    {
+        $sql = "SELECT u.id, u.public_id, u.email, u.role, u.is_active, COALESCE(p.name, u.email) AS name, p.bio,
+                       s.store_name, s.contact_email, s.portfolio_url, s.website_url,
                        s.payout_number, s.payout_account_name
                 FROM users u
                 LEFT JOIN user_profiles p ON u.id = p.user_id
                 LEFT JOIN seller_profiles s ON u.id = s.user_id
-                WHERE u.id = :id 
+                WHERE u.id = :id
                 LIMIT 1";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':id', $id, PDO::PARAM_INT);
@@ -88,8 +89,12 @@ class User extends Model {
     }
 
     // Mengambil user berdasarkan UUID Publik (Untuk URL Publik)
-    public function getUserByPublicId($publicId) {
-        $sql = "SELECT u.id, u.public_id, u.email, u.role, p.name, p.bio, s.store_name, s.portfolio_url, s.website_url
+    public function getUserByPublicId($publicId)
+    {
+        if (!is_string($publicId) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $publicId)) {
+            return false;
+        }
+        $sql = "SELECT u.id, u.public_id, u.email, u.role, u.is_active, COALESCE(p.name, u.email) AS name, p.bio, s.store_name, s.contact_email, s.portfolio_url, s.website_url
                 FROM users u
                 LEFT JOIN user_profiles p ON u.id = p.user_id
                 LEFT JOIN seller_profiles s ON u.id = s.user_id
@@ -148,8 +153,10 @@ class User extends Model {
                           portfolio_url     = EXCLUDED.portfolio_url,
                           sample_asset_path = EXCLUDED.sample_asset_path,
                           sample_asset_desc = EXCLUDED.sample_asset_desc,
-                          status            = 'pending review',
+                          status            = 'pending',
                           reject_reason     = NULL,
+                           reviewed_by       = NULL,
+                           reviewed_at       = NULL,
                           updated_at        = NOW()";
 
         $stmtSeller = $this->db->prepare($sqlSeller);
