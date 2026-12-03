@@ -444,6 +444,21 @@ $grandTotal = $subtotal; // > 0 ? ($subtotal + $feeAdmin) : 0;
             flex-wrap: wrap;
             gap: 12px;
         }
+
+        @media (max-width: 575.98px) {
+            .navbar-checkout .btn-profile-trigger .fw-bold {
+                display: none;
+            }
+
+            .navbar-checkout .btn-profile-trigger,
+            .navbar-checkout .cart-icon-wrapper {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 44px;
+                min-height: 44px;
+            }
+        }
     </style>
 
     <!-- Library Pop-Up Midtrans Snap -->
@@ -503,6 +518,7 @@ $grandTotal = $subtotal; // > 0 ? ($subtotal + $feeAdmin) : 0;
                         <?php if ($isSeller): ?>
                             <a href="/dashboard" class="profile-custom-item">Dashboard Penjual</a>
                         <?php else: ?>
+                            <a href="/seller/register" class="profile-custom-item d-md-none">Jadi Penjual</a>
                             <a href="/dashboard/ubah-profil" class="profile-custom-item">Edit Profile</a>
                         <?php endif; ?>
                         <a href="/library" class="profile-custom-item">Library Saya</a>

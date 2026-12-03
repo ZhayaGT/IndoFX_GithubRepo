@@ -515,6 +515,7 @@ $isCartEmpty = empty($cartData);
                         <?php if ($isSeller): ?>
                             <a href="/dashboard" class="profile-custom-item">Dashboard Penjual</a>
                         <?php else: ?>
+                            <a href="/seller/register" class="profile-custom-item d-md-none">Jadi Penjual</a>
                             <a href="/dashboard/ubah-profil" class="profile-custom-item">Edit Profile</a>
                         <?php endif; ?>
                         <a href="/library" class="profile-custom-item">Library Saya</a>

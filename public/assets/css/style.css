@@ -1859,3 +1859,39 @@ input[type="file"].form-control-custom::file-selector-button:hover {
   }
 }
 }
+@media (max-width: 575.98px) {
+  .navbar-figma-container:has(> .search-box-header) {
+    padding-inline: 14px !important;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .navbar-figma-container > .search-box-header {
+    order: 1;
+    flex: 0 0 100%;
+    margin: 0 !important;
+  }
+
+  .navbar-figma-container .search-input-header {
+    height: 44px;
+    font-size: 1rem;
+  }
+
+  .navbar-figma-container .btn-nav-cart,
+  .navbar-figma-container .navbar-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .navbar-figma-container .navbar-menu-item {
+    min-height: 44px;
+  }
+
+  .detail-page-body .detail-nav-tabs {
+    gap: 0.75rem !important;
+    flex-wrap: wrap;
+  }
+}
