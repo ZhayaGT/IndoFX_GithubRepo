@@ -4,8 +4,14 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     exit;
 }
 
-$adminName = 'Super Admin IndoFX';
-$adminInitials = 'AP';
+$q          = (string) ($filters['q'] ?? '');
+$statusVal  = (string) ($filters['status'] ?? 'all');
+$baseParams = ['q' => $q, 'status' => $statusVal];
+
+$totalReqs     = (int) ($stats['total_requests'] ?? 0);
+$pendingCount  = (int) ($stats['pending_count'] ?? 0);
+$approvedCount = (int) ($stats['approved_count'] ?? 0);
+$rejectedCount = (int) ($stats['rejected_count'] ?? 0);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -13,28 +19,22 @@ $adminInitials = 'AP';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifikasi Penjual - IndoFX</title>
+    <title>Pengajuan &amp; Verifikasi Penjual - IndoFX</title>
 
-    <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-    <!-- Bootstrap 5 CSS & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-
-    <!-- Stylesheet Admin -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
 </head>
 
 <body class="admin-body">
 
-    <!-- 1. Header Navbar Oranye Admin Sesuai Figma -->
+    <!-- 1. Header Navbar Oranye Admin -->
     <nav class="navbar navbar-admin sticky-top">
         <div class="navbar-admin-container">
-            <!-- Brand Logo Kiri -->
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/admin/dashboard">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
                     <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
@@ -47,17 +47,14 @@ $adminInitials = 'AP';
                 <span class="brand-text text-white fw-bold fs-6">IndoFX</span>
             </a>
 
-            <!-- Profil Admin Kanan & Dropdown Menu Figma (Hanya Logout) -->
             <div class="admin-dropdown-wrap">
                 <button type="button" class="btn-admin-profile" id="adminDropdownBtn">
-                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials) ?></span>
-                    <span><?= htmlspecialchars($adminName) ?></span>
+                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials, ENT_QUOTES, 'UTF-8') ?></span>
+                    <span><?= htmlspecialchars($adminName, ENT_QUOTES, 'UTF-8') ?></span>
                 </button>
 
                 <div class="admin-dropdown-menu" id="adminDropdownMenu">
-                    <a href="/logout" class="admin-logout-btn text-danger">
-                        Keluar
-                    </a>
+                    <a href="/logout" class="admin-logout-btn text-danger">Keluar</a>
                 </div>
             </div>
         </div>
@@ -65,7 +62,6 @@ $adminInitials = 'AP';
 
     <!-- 2. Kontainer Layout Utama -->
     <div class="admin-layout-container">
-
         <!-- Sidebar Kiri -->
         <aside class="admin-sidebar">
             <nav class="nav flex-column">
@@ -74,7 +70,7 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/assets" class="admin-sidebar-link">
                     <span><i class="bi bi-card-checklist me-2"></i>Moderasi Aset</span>
-                    <span class="admin-sidebar-badge" id="sidebarModerationBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_assets'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/categories" class="admin-sidebar-link">
                     <span><i class="bi bi-tags me-2"></i>Kelola Kategori</span>
@@ -84,14 +80,14 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/seller-requests" class="admin-sidebar-link active">
                     <span><i class="bi bi-person-badge me-2"></i>Pengajuan Penjual</span>
-                    <span class="admin-sidebar-badge" id="sidebarSellerBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_sellers'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/transactions" class="admin-sidebar-link">
                     <span><i class="bi bi-currency-dollar me-2"></i>Monitor Transaksi</span>
                 </a>
                 <a href="/admin/payouts" class="admin-sidebar-link">
                     <span><i class="bi bi-person-check me-2"></i>Verifikasi Payout</span>
-                    <span class="admin-sidebar-badge" id="sidebarPayoutBadge">2</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_payouts'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/service-fees" class="admin-sidebar-link">
                     <span><i class="bi bi-bank me-2"></i>Biaya Layanan</span>
@@ -101,91 +97,186 @@ $adminInitials = 'AP';
 
         <!-- Konten Utama Kanan -->
         <main class="admin-main-content">
-            <h1 class="admin-page-title">Pengelolaan Pengguna Platform</h1>
-            <p class="admin-page-sub">Kelola akun penjual, pembeli, dan administrator terdaftar di IndoFX Marketplace.</p>
+            <h1 class="admin-page-title">Pengajuan &amp; Verifikasi Penjual</h1>
+            <p class="admin-page-sub">Tinjau portofolio, contoh aset, dan kelayakan kreator sebelum memberikan akses unggah ke katalog IndoFX.</p>
 
-            <!-- 4 Kartu Ringkasan Murni Dinamis Sesuai Data Akun Riil -->
+            <?php if (!empty($_SESSION['success_msg'])): ?>
+                <div class="alert alert-success py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-check-circle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['success_msg']); ?>
+            <?php endif; ?>
+
+            <?php if (!empty($_SESSION['error_msg'])): ?>
+                <div class="alert alert-danger py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['error_msg']); ?>
+            <?php endif; ?>
+
+            <!-- 4 Kartu Ringkasan Pengajuan Penjual -->
             <div class="row g-3 mb-4">
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
-                        <div class="admin-stat-label">Total Pengguna</div>
-                        <div class="admin-stat-val" id="statTotalUsers">0</div>
-                        <div class="admin-stat-sub text-muted" id="statUsersSub">0 Penjual | 0 Pembeli</div>
+                        <div class="admin-stat-label">Total Pengajuan</div>
+                        <div class="admin-stat-val"><?= number_format($totalReqs, 0, ',', '.') ?></div>
+                        <div class="admin-stat-sub text-muted">Seluruh Pendaftar Kreator</div>
                     </div>
                 </div>
 
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
-                        <div class="admin-stat-label">Penjual / Studio</div>
-                        <div class="admin-stat-val" id="statSellers">0</div>
+                        <div class="admin-stat-label">Menunggu Verifikasi</div>
+                        <div class="admin-stat-val val-orange"><?= number_format($pendingCount, 0, ',', '.') ?></div>
+                        <div class="admin-stat-sub text-muted">Perlu Tinjauan Admin</div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <div class="admin-stat-card">
+                        <div class="admin-stat-label">Penjual Diterima</div>
+                        <div class="admin-stat-val val-green"><?= number_format($approvedCount, 0, ',', '.') ?></div>
                         <div class="admin-stat-sub text-muted">Kreator Terverifikasi</div>
                     </div>
                 </div>
 
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
-                        <div class="admin-stat-label">Pembeli Aktif</div>
-                        <div class="admin-stat-val" id="statBuyers">0</div>
-                        <div class="admin-stat-sub text-muted">User Publik</div>
-                    </div>
-                </div>
-
-                <div class="col-12 col-sm-6 col-xl-3">
-                    <div class="admin-stat-card">
-                        <div class="admin-stat-label">Pengguna Diblokir</div>
-                        <div class="admin-stat-val val-red" id="statBlocked">0</div>
-                        <div class="admin-stat-sub text-muted">Pelanggaran Syarat</div>
+                        <div class="admin-stat-label">Pengajuan Ditolak</div>
+                        <div class="admin-stat-val val-red"><?= number_format($rejectedCount, 0, ',', '.') ?></div>
+                        <div class="admin-stat-sub text-muted">Belum Memenuhi Syarat</div>
                     </div>
                 </div>
             </div>
 
-            <!-- Bar Filter -->
-            <div class="row g-2 align-items-center admin-filter-bar mb-3">
+            <!-- Bar Filter Server-Side -->
+            <form method="GET" action="/admin/seller-requests" class="row g-2 align-items-center admin-filter-bar mb-3">
                 <div class="col-12 col-md-8">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
-                        <input type="text" id="sellerSearchInput" class="form-control admin-search-input" placeholder="Cari nama, email, atau studio...">
+                        <input type="text" name="q" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" class="form-control admin-search-input" placeholder="Cari nama, email, atau studio...">
                     </div>
                 </div>
-                <div class="col-12 col-md-4 text-end">
-                    <select class="form-select admin-select d-inline-block w-auto" id="filterStatusSelect" style="min-width: 170px;">
-                        <option value="all" selected>Semua Status</option>
-                        <option value="Diterima">Diterima</option>
-                        <option value="Menunggu">Menunggu</option>
-                        <option value="Ditolak">Ditolak</option>
-                        <option value="Aktif">Aktif</option>
+                <div class="col-12 col-md-4 text-md-end">
+                    <select class="form-select admin-select d-inline-block w-auto" name="status" style="min-width: 170px;" onchange="this.form.submit()">
+                        <option value="all" <?= $statusVal === 'all' ? 'selected' : '' ?>>Semua Status</option>
+                        <option value="Menunggu" <?= $statusVal === 'Menunggu' ? 'selected' : '' ?>>Menunggu</option>
+                        <option value="Diterima" <?= $statusVal === 'Diterima' ? 'selected' : '' ?>>Diterima</option>
+                        <option value="Ditolak" <?= $statusVal === 'Ditolak' ? 'selected' : '' ?>>Ditolak</option>
                     </select>
                 </div>
-            </div>
+            </form>
 
-            <!-- Tabel Pengajuan Penjual (Paginasi 5 Baris per Halaman) -->
+            <!-- Tabel Pengajuan Penjual -->
             <div class="admin-table-card">
                 <div class="table-responsive">
                     <table class="table table-admin align-middle">
                         <thead>
                             <tr>
-                                <th scope="col" style="width: 28%;">Pengguna</th>
+                                <th scope="col" style="width: 28%;">Pengguna / Studio</th>
                                 <th scope="col" style="width: 26%;">Email</th>
                                 <th scope="col" style="width: 16%;">Status Akun</th>
-                                <th scope="col" style="width: 18%;">Tanggal Bergabung</th>
+                                <th scope="col" style="width: 18%;">Tanggal Pengajuan</th>
                                 <th scope="col" class="text-end pe-4" style="width: 12%;">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody id="sellerTableBody">
-                            <!-- Diisi dinamis oleh JavaScript -->
+                        <tbody>
+                            <?php if (empty($requests)): ?>
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted small">
+                                        Tidak ada pengajuan penjual yang cocok dengan kriteria pencarian.
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($requests as $item): ?>
+                                    <?php
+                                    $isApproved = ($item['status'] === 'Diterima');
+                                    $isRejected = ($item['status'] === 'Ditolak');
+                                    ?>
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="user-avatar-tag" style="background-color: <?= htmlspecialchars($item['bg'], ENT_QUOTES, 'UTF-8') ?>; color: <?= htmlspecialchars($item['color'], ENT_QUOTES, 'UTF-8') ?>;">
+                                                    <?= htmlspecialchars($item['inits'], ENT_QUOTES, 'UTF-8') ?>
+                                                </span>
+                                                <span class="fw-bold text-dark"><?= htmlspecialchars($item['display_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                            </div>
+                                        </td>
+                                        <td class="text-muted"><?= htmlspecialchars($item['email'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td>
+                                            <?php if ($isApproved): ?>
+                                                <span class="badge-status-active">Diterima</span>
+                                            <?php elseif ($isRejected): ?>
+                                                <span class="badge-status-blocked">Ditolak</span>
+                                            <?php else: ?>
+                                                <span class="badge-status-waiting">Menunggu</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-muted"><?= htmlspecialchars($item['submission_date'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="text-end pe-4">
+                                            <?php if ($isApproved): ?>
+                                                <span class="btn-action-check" title="Pengajuan Telah Diterima">
+                                                    <i class="bi bi-check-lg"></i>
+                                                </span>
+                                            <?php else: ?>
+                                                <button type="button" class="btn-action-view"
+                                                        data-user-id="<?= (int) $item['user_id'] ?>"
+                                                        data-full-name="<?= htmlspecialchars($item['full_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-store-name="<?= htmlspecialchars($item['store_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-email="<?= htmlspecialchars($item['email'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-address="<?= htmlspecialchars($item['address'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-reason="<?= htmlspecialchars($item['reason'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-has-sample="<?= $item['has_sample'] ? '1' : '0' ?>"
+                                                        data-attachment="<?= htmlspecialchars($item['attachment_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-asset-desc="<?= htmlspecialchars($item['asset_desc'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-portfolio="<?= htmlspecialchars($item['portfolio_url'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-date="<?= htmlspecialchars($item['submission_date'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-status="<?= htmlspecialchars($item['status'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-reject-reason="<?= htmlspecialchars($item['reject_reason'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        onclick="openViewSellerModal(this)">
+                                                    <i class="bi bi-eye"></i> Lihat
+                                                </button>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
 
-                <!-- Footer Navigasi Paginasi Dinamis -->
-                <div class="admin-pagination-bar" id="sellerPaginationBar">
-                    <span id="sellerPaginationInfoText">Menampilkan 0 dari 0 pengajuan</span>
-                    <div class="admin-pagination-btns" id="sellerPaginationBtnsContainer">
-                        <!-- Tombol Halaman Digenerate Dinamis -->
-                    </div>
+                <!-- Footer Navigasi Paginasi Server-Side -->
+                <div class="admin-pagination-bar">
+                    <span>
+                        <?= $totalItems > 0 ? "Menampilkan {$startIndex}-{$endIndex} dari {$totalItems} pengajuan" : 'Menampilkan 0 dari 0 pengajuan' ?>
+                    </span>
+                    <?php if ($totalItems > 0): ?>
+                        <div class="admin-pagination-btns">
+                            <?php
+                            $prevUrl = '/admin/seller-requests?' . http_build_query(array_merge($baseParams, ['page' => max(1, $currentPage - 1)]));
+                            $nextUrl = '/admin/seller-requests?' . http_build_query(array_merge($baseParams, ['page' => min($totalPages, $currentPage + 1)]));
+                            ?>
+                            <a href="<?= $currentPage <= 1 ? '#' : htmlspecialchars($prevUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $currentPage <= 1 ? 'disabled pe-none opacity-50' : '' ?>">
+                                <i class="bi bi-chevron-left"></i>
+                            </a>
+
+                            <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                                <?php $pageUrl = '/admin/seller-requests?' . http_build_query(array_merge($baseParams, ['page' => $i])); ?>
+                                <a href="<?= htmlspecialchars($pageUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $i === $currentPage ? 'active' : '' ?>">
+                                    <?= $i ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <a href="<?= $currentPage >= $totalPages ? '#' : htmlspecialchars($nextUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $currentPage >= $totalPages ? 'disabled pe-none opacity-50' : '' ?>">
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
-
         </main>
     </div>
 
@@ -198,7 +289,7 @@ $adminInitials = 'AP';
                         <div class="seller-header-icon-box">
                             <i class="bi bi-file-earmark-text"></i>
                         </div>
-                        <h5 class="seller-modal-title" id="sellerModalHeaderTitle">Detail Pengajuan Penjual</h5>
+                        <h5 class="seller-modal-title">Detail Pengajuan Penjual</h5>
                     </div>
                     <button type="button" class="btn-seller-close" data-bs-dismiss="modal" aria-label="Close">
                         <i class="bi bi-x-lg"></i>
@@ -214,12 +305,12 @@ $adminInitials = 'AP';
                     <div class="seller-data-row">
                         <div class="row">
                             <div class="col-6">
-                                <span class="seller-label">Nama Lengkap</span>
-                                <p class="seller-val fw-bold" id="detailFullName">Rian Prasetya</p>
+                                <span class="seller-label">Nama Lengkap / Studio</span>
+                                <p class="seller-val fw-bold" id="detailFullName">-</p>
                             </div>
                             <div class="col-6">
                                 <span class="seller-label">Alamat Email</span>
-                                <p class="seller-val" id="detailEmail">rian.prasetya@gmail.com</p>
+                                <p class="seller-val" id="detailEmail">-</p>
                             </div>
                         </div>
                     </div>
@@ -235,12 +326,12 @@ $adminInitials = 'AP';
                     </div>
 
                     <div class="seller-data-row">
-                        <span class="seller-label">Lampiran</span>
+                        <span class="seller-label">Lampiran Contoh Aset</span>
                         <div class="d-flex align-items-start gap-2 mt-1">
-                            <i class="bi bi-file-earmark text-danger fs-5 lh-1"></i>
+                            <i class="bi bi-file-earmark-zip text-danger fs-5 lh-1"></i>
                             <div>
-                                <a href="javascript:void(0)" class="seller-attachment-link" id="detailAttachmentName">-</a>
-                                <span class="seller-attachment-size" id="detailAttachmentSize">-</span>
+                                <a href="#" id="detailAttachmentLink" class="seller-attachment-link">-</a>
+                                <span class="seller-attachment-size d-block small text-muted" id="detailAttachmentHint">Klik nama berkas untuk mengunduh &amp; memeriksa paket</span>
                             </div>
                         </div>
                     </div>
@@ -271,7 +362,7 @@ $adminInitials = 'AP';
                         <p class="seller-rejected-text" id="displayRejectedReasonText">-</p>
                     </div>
 
-                    <!-- Input Catatan Admin -->
+                    <!-- Form Catatan Admin & Tombol Keputusan -->
                     <div class="mt-3" id="boxAdminNoteInput">
                         <label class="seller-label mb-2" for="sellerAdminNote">Catatan Admin</label>
                         <textarea id="sellerAdminNote" class="seller-textarea" placeholder="Wajib diisi jika pengajuan ditolak..."></textarea>
@@ -283,7 +374,28 @@ $adminInitials = 'AP';
                     </div>
                 </div>
 
-                <div class="seller-modal-footer" id="modalSellerFooter"></div>
+                <div class="seller-modal-footer" id="modalSellerFooter">
+                    <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal" id="btnCloseRejectedModal" style="display: none;">Tutup</button>
+
+                    <div id="pendingDecisionForms" class="d-flex justify-content-end gap-2 w-100">
+                        <form method="POST" action="/admin/seller-requests/reject" id="formRejectSeller" onsubmit="return prepareRejectSellerSubmit()">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="user_id" id="rejectSellerUserId">
+                            <input type="hidden" name="reject_reason" id="rejectSellerReasonHidden">
+                            <button type="submit" class="btn-seller-reject">
+                                <i class="bi bi-x-lg"></i> Tolak
+                            </button>
+                        </form>
+
+                        <form method="POST" action="/admin/seller-requests/approve" id="formApproveSeller">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="user_id" id="approveSellerUserId">
+                            <button type="submit" class="btn-seller-approve">
+                                <i class="bi bi-check2"></i> Setujui
+                            </button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -308,527 +420,95 @@ $adminInitials = 'AP';
         </div>
     </footer>
 
-    <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- ENGINE PENGAJUAN PENJUAL DINAMIS + PAGINASI 5 PER TABEL -->
     <script>
-        const fallbackSellerRequests = [{
-                id: 'REQ-1',
-                name: 'CyberNet Studio',
-                full_name: 'David Surya (CyberNet)',
-                email: 'contact@cybernet.id',
-                address: 'Jl. Sudirman No. 88, Menteng, Jakarta Pusat 10310',
-                reason: 'Kami studio 3D asset indie yang ingin memasarkan pack environment futuristik Unity ke komunitas game developer lokal.',
-                attachment: 'cyber_holo_pack_v1.unitypackage',
-                attachment_size: '32,1 MB',
-                asset_desc: 'Asset UI holografis interaktif siap pakai untuk pipeline HDRP dan Built-in.',
-                portfolio: 'artstation.com/cybernetstudio',
-                submission_date: '10 Jan 2026',
-                status: 'Aktif',
-                join_date: '10 Jan 2026',
-                reject_reason: '',
-                inits: 'CN',
-                bg: '#FCE8DC',
-                color: '#ED6B1D'
-            },
-            {
-                id: 'REQ-2',
-                name: 'Nusantara Devs',
-                full_name: 'Budi Santoso',
-                email: 'contact@cybernet.id',
-                address: 'Jl. Pemuda No. 12, Surabaya, Jawa Timur 60271',
-                reason: 'Ingin berkontribusi menyediakan rumput prosedural dan shader vegetasi bergaya stylized untuk pengembang game Unity lokal.',
-                attachment: 'stylized_grass_pack.unitypackage',
-                attachment_size: '14,0 MB',
-                asset_desc: 'Sistem rumput interaktif URP dengan LOD dan wind gust shader.',
-                portfolio: 'artstation.com/nusantaradevs',
-                submission_date: '04 Feb 2026',
-                status: 'Menunggu',
-                join_date: '04 Feb 2026',
-                reject_reason: '',
-                inits: 'ND',
-                bg: '#FEEFD8',
-                color: '#B76E00'
-            },
-            {
-                id: 'REQ-3',
-                name: 'Rian_Devs Studio',
-                full_name: 'Rian Prasetya',
-                email: 'rian.prasetya@gmail.com',
-                address: 'Jl. Melati No. 14, RT 03/RW 05, Kel. Lowokwaru, Kec. Lowokwaru, Kota Malang, Jawa Timur 65141',
-                reason: 'Saya sudah lama membuat shader dan tekstur untuk kebutuhan pribadi. Saya ingin mulai menjualnya di IndoFX agar bisa menjangkau lebih banyak pengembang Unity lokal.',
-                attachment: 'rain_shader_pack.unitypackage',
-                attachment_size: '18,4 MB',
-                asset_desc: 'Kumpulan shader stylized untuk pipeline URP beserta material contoh dan demo scene.',
-                portfolio: 'artstation.com/riandevs',
-                submission_date: '08 Nov 2026',
-                status: 'Diterima',
-                join_date: '18 Mar 2026',
-                reject_reason: '',
-                inits: 'RD',
-                bg: '#FCE4D6',
-                color: '#C55A11'
-            },
-            {
-                id: 'REQ-4',
-                name: 'Super Administrator',
-                full_name: 'IndoFX Root Admin',
-                email: 'contact@cybernet.id',
-                address: 'Graha IndoFX Lt. 3, Malang, Jawa Timur',
-                reason: 'Akun pengujian verifikasi sistem marketplace internal.',
-                attachment: 'system_core_sample.unitypackage',
-                attachment_size: '5,2 MB',
-                asset_desc: 'Asset template demonstrasi sistem.',
-                portfolio: 'indofx.id/admin',
-                submission_date: '01 Jan 2026',
-                status: 'Diterima',
-                join_date: '01 Jan 2026',
-                reject_reason: '',
-                inits: 'AD',
-                bg: '#FADBD8',
-                color: '#C0392B'
-            },
-            {
-                id: 'REQ-5',
-                name: 'Fake Asset Spammer',
-                full_name: 'Unknown User',
-                email: 'contact@cybernet.id',
-                address: 'Alamat anonim',
-                reason: 'Spamming konten tidak berlisensi.',
-                attachment: 'corrupted_archive.zip',
-                attachment_size: '1,1 MB',
-                asset_desc: 'Berkas tanpa dokumentasi lengkap dan melanggar hak cipta.',
-                portfolio: 'none',
-                submission_date: '12 Mei 2026',
-                status: 'Ditolak',
-                join_date: '12 Mei 2026',
-                reject_reason: 'Lampiran berkas rusak dan melanggar ketentuan lisensi hak cipta aset IndoFX.',
-                inits: 'FX',
-                bg: '#F5CBA7',
-                color: '#B9770E'
-            }
-        ];
-
-        let sellerRequests = [];
         let modalViewInstance = null;
-        let selectedSellerRequestId = null;
 
-        // Konfigurasi Paginasi: 5 baris per halaman
-        const itemsPerPage = 5;
-        let currentPage = 1;
+        function openViewSellerModal(btn) {
+            const userId = btn.getAttribute('data-user-id') || '';
+            const fullName = btn.getAttribute('data-full-name') || '-';
+            const storeName = btn.getAttribute('data-store-name') || '-';
+            const status = btn.getAttribute('data-status') || 'Menunggu';
+            const hasSample = btn.getAttribute('data-has-sample') === '1';
+            const attachmentName = btn.getAttribute('data-attachment') || 'Tidak ada berkas';
 
-        function resolveDisplayName(item) {
-            const raw = item.name || item.full_name || item.store_name || (item.email ? item.email.split('@')[0] : 'Pengguna');
-            return (!raw || raw === 'undefined') ? 'Pengguna' : raw;
-        }
+            document.getElementById('approveSellerUserId').value = userId;
+            document.getElementById('rejectSellerUserId').value = userId;
 
-        function resolveDisplayDate(item) {
-            const raw = item.join_date || item.submission_date || item.created_at || '-';
-            return (!raw || raw === 'undefined') ? '-' : raw;
-        }
+            document.getElementById('detailFullName').textContent = storeName !== '-' ? `${fullName} (${storeName})` : fullName;
+            document.getElementById('detailEmail').textContent = btn.getAttribute('data-email') || '-';
+            document.getElementById('detailAddress').textContent = btn.getAttribute('data-address') || '-';
+            document.getElementById('detailReason').textContent = btn.getAttribute('data-reason') || '-';
+            document.getElementById('detailAssetDesc').textContent = btn.getAttribute('data-asset-desc') || '-';
+            document.getElementById('detailPortfolio').textContent = btn.getAttribute('data-portfolio') || '-';
+            document.getElementById('detailSubmissionDate').textContent = btn.getAttribute('data-date') || '-';
 
-        // 1. SINKRONISASI DATA DINAMIS DARI LOCALSTORAGE
-        function loadSellerRequestsData() {
-            try {
-                const stored = localStorage.getItem('indofx_seller_requests');
-                if (stored) {
-                    sellerRequests = JSON.parse(stored);
-                } else {
-                    sellerRequests = [...fallbackSellerRequests];
-                    localStorage.setItem('indofx_seller_requests', JSON.stringify(sellerRequests));
-                }
-            } catch (e) {
-                sellerRequests = [...fallbackSellerRequests];
+            const attachLink = document.getElementById('detailAttachmentLink');
+            const attachHint = document.getElementById('detailAttachmentHint');
+            attachLink.textContent = attachmentName;
+            if (hasSample) {
+                attachLink.href = `/admin/seller-sample/download?user_id=${encodeURIComponent(userId)}`;
+                attachLink.classList.remove('pe-none', 'text-muted');
+                attachHint.style.display = 'block';
+            } else {
+                attachLink.href = '#';
+                attachLink.classList.add('pe-none', 'text-muted');
+                attachHint.style.display = 'none';
             }
-
-            const pendingRequests = sellerRequests.filter(r => r.status === 'Menunggu');
-            document.getElementById('sidebarSellerBadge').innerText = pendingRequests.length;
-
-            try {
-                const queue = JSON.parse(localStorage.getItem('indofx_moderation_queue')) || [];
-                const pQueue = queue.filter(q => q.status === 'Pending' || q.status === 'Pending Review').length;
-                document.getElementById('sidebarModerationBadge').innerText = pQueue;
-            } catch (e) {}
-
-            syncUsersMetricCards();
-            renderSellerTable();
-        }
-
-        // 2. SINKRONISASI KARTU METRIK MURNI DINAMIS
-        function syncUsersMetricCards() {
-            let userList = [];
-            try {
-                userList = JSON.parse(localStorage.getItem('indofx_admin_users')) || [];
-            } catch (e) {
-                userList = [];
-            }
-
-            if (userList.length === 0) {
-                userList = [{
-                        id: 1,
-                        name: 'CyberNet Studio',
-                        role: 'Penjual',
-                        status: 'Aktif'
-                    },
-                    {
-                        id: 2,
-                        name: 'Nusantara Devs',
-                        role: 'Penjual',
-                        status: 'Aktif'
-                    },
-                    {
-                        id: 3,
-                        name: 'Arga Studio',
-                        role: 'Penjual',
-                        status: 'Aktif'
-                    },
-                    {
-                        id: 4,
-                        name: 'Rian_Devs Studio',
-                        role: 'Pembeli',
-                        status: 'Aktif'
-                    },
-                    {
-                        id: 5,
-                        name: 'Super Administrator',
-                        role: 'Admin',
-                        status: 'Aktif'
-                    }
-                ];
-                localStorage.setItem('indofx_admin_users', JSON.stringify(userList));
-            }
-
-            const total = userList.length;
-            const sellers = userList.filter(u => u.role === 'Penjual').length;
-            const buyers = userList.filter(u => u.role === 'Pembeli').length;
-            const blocked = userList.filter(u => u.status === 'Diblokir').length;
-
-            document.getElementById('statTotalUsers').innerText = total.toLocaleString('id-ID');
-            document.getElementById('statUsersSub').innerText = `${sellers} Penjual | ${buyers} Pembeli`;
-            document.getElementById('statSellers').innerText = sellers;
-            document.getElementById('statBuyers').innerText = buyers;
-            document.getElementById('statBlocked').innerText = blocked;
-        }
-
-        // 3. RENDER TABEL DENGAN PAGINASI 5 DATA PER HALAMAN
-        function renderSellerTable() {
-            const tbody = document.getElementById('sellerTableBody');
-            const keyword = document.getElementById('sellerSearchInput').value.toLowerCase().trim();
-            const statusFilter = document.getElementById('filterStatusSelect').value;
-
-            const filtered = sellerRequests.filter(item => {
-                const dispName = resolveDisplayName(item).toLowerCase();
-                const matchKeyword = !keyword ||
-                    dispName.includes(keyword) ||
-                    (item.email && item.email.toLowerCase().includes(keyword));
-
-                const matchStatus = statusFilter === 'all' || item.status === statusFilter;
-                return matchKeyword && matchStatus;
-            });
-
-            const totalItems = filtered.length;
-            const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
-
-            if (currentPage > totalPages) currentPage = totalPages;
-            if (currentPage < 1) currentPage = 1;
-
-            if (totalItems === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="5" class="text-center py-4 text-muted small">
-                            Tidak ada pengajuan penjual yang cocok dengan kriteria pencarian.
-                        </td>
-                    </tr>
-                `;
-                document.getElementById('sellerPaginationInfoText').innerText = 'Menampilkan 0 dari 0 pengajuan';
-                document.getElementById('sellerPaginationBtnsContainer').innerHTML = '';
-                return;
-            }
-
-            const startIndex = (currentPage - 1) * itemsPerPage;
-            const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
-            const pageData = filtered.slice(startIndex, endIndex);
-
-            tbody.innerHTML = pageData.map(item => {
-                const dispName = resolveDisplayName(item);
-                const dispDate = resolveDisplayDate(item);
-                let statusBadge = '';
-                let actionColumnContent = '';
-
-                if (item.status === 'Aktif' || item.status === 'Diterima') {
-                    statusBadge = `<span class="badge-status-active">${item.status}</span>`;
-                    actionColumnContent = `
-                        <span class="btn-action-check" title="Pengajuan Telah Diterima">
-                            <i class="bi bi-check-lg"></i>
-                        </span>
-                    `;
-                } else if (item.status === 'Menunggu') {
-                    statusBadge = `<span class="badge-status-waiting">Menunggu</span>`;
-                    actionColumnContent = `
-                        <button type="button" class="btn-action-view" onclick="openViewSellerModal('${item.id}')">
-                            <i class="bi bi-eye"></i> Lihat
-                        </button>
-                    `;
-                } else {
-                    statusBadge = `<span class="badge-status-blocked">Ditolak</span>`;
-                    actionColumnContent = `
-                        <button type="button" class="btn-action-view" onclick="openViewSellerModal('${item.id}')">
-                            <i class="bi bi-eye"></i> Lihat
-                        </button>
-                    `;
-                }
-
-                return `
-                    <tr>
-                        <td>
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="user-avatar-tag" style="background-color: ${item.bg || '#FEEFD8'}; color: ${item.color || '#B76E00'};">
-                                    ${item.inits || 'US'}
-                                </span>
-                                <span class="fw-bold text-dark">${dispName}</span>
-                            </div>
-                        </td>
-                        <td class="text-muted">${item.email || '-'}</td>
-                        <td>${statusBadge}</td>
-                        <td class="text-muted">${dispDate}</td>
-                        <td class="text-end pe-4">
-                            ${actionColumnContent}
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-
-            document.getElementById('sellerPaginationInfoText').innerText =
-                `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} pengajuan`;
-            renderSellerPaginationControls(totalPages);
-        }
-
-        function renderSellerPaginationControls(totalPages) {
-            const container = document.getElementById('sellerPaginationBtnsContainer');
-            let btnsHtml = '';
-
-            btnsHtml += `
-                <button type="button" class="btn-page-admin" ${currentPage === 1 ? 'disabled' : ''} onclick="goToSellerPage(${currentPage - 1})">
-                    <i class="bi bi-chevron-left"></i>
-                </button>
-            `;
-
-            for (let i = 1; i <= totalPages; i++) {
-                btnsHtml += `
-                    <button type="button" class="btn-page-admin ${i === currentPage ? 'active' : ''}" onclick="goToSellerPage(${i})">
-                        ${i}
-                    </button>
-                `;
-            }
-
-            btnsHtml += `
-                <button type="button" class="btn-page-admin" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToSellerPage(${currentPage + 1})">
-                    <i class="bi bi-chevron-right"></i>
-                </button>
-            `;
-
-            container.innerHTML = btnsHtml;
-        }
-
-        function goToSellerPage(page) {
-            currentPage = page;
-            renderSellerTable();
-        }
-
-        // 4. BUKA MODAL DETAIL PENGAJUAN
-        function openViewSellerModal(id) {
-            const item = sellerRequests.find(s => String(s.id) === String(id));
-            if (!item) return;
-
-            selectedSellerRequestId = id;
-
-            document.getElementById('detailFullName').innerText = resolveDisplayName(item);
-            document.getElementById('detailEmail').innerText = item.email || '-';
-            document.getElementById('detailAddress').innerText = item.address || 'Alamat tidak dicantumkan';
-            document.getElementById('detailReason').innerText = item.reason || 'Tidak ada alasan yang dicantumkan';
-            document.getElementById('detailAttachmentName').innerText = item.attachment || 'portofolio_file.unitypackage';
-            document.getElementById('detailAttachmentSize').innerText = item.attachment_size || '12,0 MB';
-            document.getElementById('detailAssetDesc').innerText = item.asset_desc || 'Kumpulan aset buatan pengembang lokal.';
-            document.getElementById('detailPortfolio').innerText = item.portfolio || '-';
-            document.getElementById('detailSubmissionDate').innerText = resolveDisplayDate(item);
 
             const badgeContainer = document.getElementById('detailStatusBadgeModal');
-            if (item.status === 'Ditolak') {
-                badgeContainer.innerHTML = `<span class="badge-status-blocked">Ditolak</span>`;
-            } else if (item.status === 'Menunggu') {
-                badgeContainer.innerHTML = `<span class="badge-status-waiting">Menunggu Verifikasi</span>`;
-            } else {
-                badgeContainer.innerHTML = `<span class="badge-status-active">${item.status}</span>`;
-            }
-
             const boxRejected = document.getElementById('boxRejectedReason');
             const boxNoteInput = document.getElementById('boxAdminNoteInput');
-            const footerEl = document.getElementById('modalSellerFooter');
+            const btnCloseOnly = document.getElementById('btnCloseRejectedModal');
+            const decisionForms = document.getElementById('pendingDecisionForms');
 
-            if (item.status === 'Ditolak') {
+            if (status === 'Ditolak') {
+                badgeContainer.innerHTML = '<span class="badge-status-blocked">Ditolak</span>';
                 boxRejected.style.display = 'block';
-                document.getElementById('displayRejectedReasonText').innerText = item.reject_reason || 'Alasan penolakan tidak dicantumkan oleh administrator.';
+                document.getElementById('displayRejectedReasonText').textContent = btn.getAttribute('data-reject-reason') || 'Alasan penolakan tidak dicantumkan.';
                 boxNoteInput.style.display = 'none';
-                footerEl.innerHTML = `
-                    <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Tutup</button>
-                `;
+                btnCloseOnly.style.display = 'inline-block';
+                decisionForms.classList.remove('d-flex');
+                decisionForms.style.display = 'none';
             } else {
+                badgeContainer.innerHTML = '<span class="badge-status-waiting">Menunggu Verifikasi</span>';
                 boxRejected.style.display = 'none';
                 boxNoteInput.style.display = 'block';
+                btnCloseOnly.style.display = 'none';
+                decisionForms.style.display = '';
+                decisionForms.classList.add('d-flex');
+
                 const noteEl = document.getElementById('sellerAdminNote');
                 noteEl.value = '';
                 noteEl.classList.remove('is-invalid-note');
-
-                footerEl.innerHTML = `
-                    <button type="button" class="btn-seller-reject" onclick="handleRejectSeller()">
-                        <i class="bi bi-x-lg"></i> Tolak
-                    </button>
-                    <button type="button" class="btn-seller-approve" onclick="handleApproveSeller()">
-                        <i class="bi bi-check2"></i> Setujui
-                    </button>
-                `;
             }
 
             modalViewInstance.show();
         }
 
-        function syncTargetSellerAccountState(targetReq, isApproved) {
-            if (!targetReq) return;
-
-            const matchedKeys = new Set();
-            if (targetReq.user_key) {
-                matchedKeys.add(String(targetReq.user_key));
-            }
-
-            Object.keys(localStorage).forEach(k => {
-                if (k.startsWith('indofx_seller_profile_')) {
-                    try {
-                        const prof = JSON.parse(localStorage.getItem(k)) || {};
-                        if (targetReq.email && prof.email && prof.email.toLowerCase() === targetReq.email.toLowerCase()) {
-                            matchedKeys.add(k.replace('indofx_seller_profile_', ''));
-                        }
-                    } catch (e) {}
-                }
-            });
-
-            matchedKeys.forEach(uKey => {
-                localStorage.setItem('indofx_is_seller_' + uKey, isApproved ? 'true' : 'false');
-                try {
-                    const existingProf = JSON.parse(localStorage.getItem('indofx_seller_profile_' + uKey)) || {};
-                    existingProf.user_id = uKey;
-                    existingProf.is_seller = isApproved;
-                    existingProf.is_active = isApproved;
-                    existingProf.status = isApproved ? 'approved' : 'rejected';
-                    existingProf.store_name = existingProf.store_name || targetReq.store_name || targetReq.name || targetReq.full_name;
-                    if (targetReq.email) existingProf.email = targetReq.email;
-                    localStorage.setItem('indofx_seller_profile_' + uKey, JSON.stringify(existingProf));
-                } catch (e) {}
-            });
-        }
-
-        // 5. AKSI SETUJUI PENGAJUAN PENJUAL
-        function handleApproveSeller() {
-            if (!selectedSellerRequestId) return;
-
-            let approvedUser = null;
-
-            sellerRequests = sellerRequests.map(s => {
-                if (String(s.id) === String(selectedSellerRequestId)) {
-                    s.status = 'Diterima';
-                    s.reject_reason = '';
-                    approvedUser = s;
-                }
-                return s;
-            });
-            localStorage.setItem('indofx_seller_requests', JSON.stringify(sellerRequests));
-
-            if (approvedUser) {
-                try {
-                    let userList = JSON.parse(localStorage.getItem('indofx_admin_users')) || [];
-                    const userIdx = userList.findIndex(u =>
-                        (approvedUser.user_key && String(u.id) === String(approvedUser.user_key)) ||
-                        (approvedUser.email && u.email && u.email.toLowerCase() === approvedUser.email.toLowerCase())
-                    );
-
-                    if (userIdx !== -1) {
-                        userList[userIdx].role = 'Penjual';
-                        userList[userIdx].status = 'Aktif';
-                        userList[userIdx].verified = true;
-                    } else {
-                        userList.push({
-                            id: approvedUser.user_key || Date.now(),
-                            name: resolveDisplayName(approvedUser),
-                            verified: true,
-                            email: approvedUser.email,
-                            role: 'Penjual',
-                            status: 'Aktif',
-                            join_date: resolveDisplayDate(approvedUser),
-                            stats: '0 Aset (Baru)'
-                        });
-                    }
-                    localStorage.setItem('indofx_admin_users', JSON.stringify(userList));
-                } catch (e) {}
-
-                syncTargetSellerAccountState(approvedUser, true);
-            }
-
-            modalViewInstance.hide();
-            loadSellerRequestsData();
-        }
-
-        // 6. AKSI TOLAK PENGAJUAN
-        function handleRejectSeller() {
-            if (!selectedSellerRequestId) return;
-
+        function prepareRejectSellerSubmit() {
             const noteEl = document.getElementById('sellerAdminNote');
-            const noteVal = noteEl.value.trim();
-
-            if (!noteVal) {
+            const val = noteEl.value.trim();
+            if (!val) {
                 noteEl.classList.add('is-invalid-note');
                 noteEl.focus();
-                return;
+                return false;
             }
-
-            let rejectedUser = null;
-            sellerRequests = sellerRequests.map(s => {
-                if (String(s.id) === String(selectedSellerRequestId)) {
-                    s.status = 'Ditolak';
-                    s.reject_reason = noteVal;
-                    rejectedUser = s;
-                }
-                return s;
-            });
-
-            localStorage.setItem('indofx_seller_requests', JSON.stringify(sellerRequests));
-
-            if (rejectedUser) {
-                syncTargetSellerAccountState(rejectedUser, false);
-            }
-
-            modalViewInstance.hide();
-            loadSellerRequestsData();
+            document.getElementById('rejectSellerReasonHidden').value = val;
+            return true;
         }
 
         document.addEventListener('DOMContentLoaded', function() {
             modalViewInstance = new bootstrap.Modal(document.getElementById('modalViewSeller'));
 
-            loadSellerRequestsData();
-
-            document.getElementById('sellerSearchInput').addEventListener('input', function() {
-                currentPage = 1;
-                renderSellerTable();
-            });
-            document.getElementById('filterStatusSelect').addEventListener('change', function() {
-                currentPage = 1;
-                renderSellerTable();
-            });
-
-            document.getElementById('sellerAdminNote').addEventListener('input', function() {
-                if (this.value.trim()) {
-                    this.classList.remove('is-invalid-note');
-                }
-            });
+            const noteEl = document.getElementById('sellerAdminNote');
+            if (noteEl) {
+                noteEl.addEventListener('input', function() {
+                    if (this.value.trim()) {
+                        this.classList.remove('is-invalid-note');
+                    }
+                });
+            }
 
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');

@@ -4,8 +4,18 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     exit;
 }
 
-$adminName = 'Super Admin IndoFX';
-$adminInitials = 'AP';
+$assetId      = (int) ($asset['id'] ?? 0);
+$priceNum     = (float) ($asset['price'] ?? 0);
+$priceText    = $priceNum <= 0 ? 'Gratis' : 'Rp ' . number_format($priceNum, 0, ',', '.');
+$pipelines    = array_values(array_filter(array_map('trim', explode(',', (string) ($asset['render_pipeline'] ?? 'URP')))));
+$primaryPipe  = $pipelines[0] ?? 'URP';
+$pipeLower    = strtolower($primaryPipe);
+$pipeClass    = str_contains($pipeLower, 'hdrp') ? 'badge-pipe-hdrp' : (str_contains($pipeLower, 'built') ? 'badge-pipe-builtin' : 'badge-pipe-urp');
+$videoUrl     = trim((string) ($asset['preview_video_url'] ?? ''));
+$latestFile   = $asset['latest_file'] ?? null;
+$fileNameDisp = (string) ($latestFile['original_name'] ?? 'package_asset.unitypackage');
+$isPublished  = ($statusLabel === 'Published');
+$isRejected   = ($statusLabel === 'Ditolak');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -13,15 +23,13 @@ $adminInitials = 'AP';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Detail Review Aset - IndoFX</title>
+    <title>Detail Review: <?= htmlspecialchars((string) $asset['title'], ENT_QUOTES, 'UTF-8') ?> - IndoFX</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
 
@@ -32,12 +40,10 @@ $adminInitials = 'AP';
             color: #2b2623;
             font-size: 0.88rem;
         }
-
         .review-thumb-item {
             cursor: pointer;
             transition: border-color 0.15s ease, transform 0.12s ease;
         }
-
         .review-thumb-item.active {
             border: 2.5px solid #ED6B1D !important;
         }
@@ -63,8 +69,8 @@ $adminInitials = 'AP';
 
             <div class="admin-dropdown-wrap">
                 <button type="button" class="btn-admin-profile" id="adminDropdownBtn">
-                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials) ?></span>
-                    <span><?= htmlspecialchars($adminName) ?></span>
+                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials, ENT_QUOTES, 'UTF-8') ?></span>
+                    <span><?= htmlspecialchars($adminName, ENT_QUOTES, 'UTF-8') ?></span>
                 </button>
 
                 <div class="admin-dropdown-menu" id="adminDropdownMenu">
@@ -84,7 +90,7 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/assets" class="admin-sidebar-link active">
                     <span><i class="bi bi-card-checklist me-2"></i>Moderasi Aset</span>
-                    <span class="admin-sidebar-badge" id="sidebarModerationBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_assets'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/categories" class="admin-sidebar-link">
                     <span><i class="bi bi-tags me-2"></i>Kelola Kategori</span>
@@ -94,14 +100,14 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/seller-requests" class="admin-sidebar-link">
                     <span><i class="bi bi-person-badge me-2"></i>Pengajuan Penjual</span>
-                    <span class="admin-sidebar-badge" id="sidebarSellerBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_sellers'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/transactions" class="admin-sidebar-link">
                     <span><i class="bi bi-currency-dollar me-2"></i>Monitor Transaksi</span>
                 </a>
                 <a href="/admin/payouts" class="admin-sidebar-link">
                     <span><i class="bi bi-person-check me-2"></i>Verifikasi Payout</span>
-                    <span class="admin-sidebar-badge" id="sidebarPayoutBadge">2</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_payouts'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/service-fees" class="admin-sidebar-link">
                     <span><i class="bi bi-bank me-2"></i>Biaya Layanan</span>
@@ -115,7 +121,21 @@ $adminInitials = 'AP';
                 <a href="/admin/dashboard">Dashboard</a> / <a href="/admin/assets">Moderasi Aset</a> / <span>Detail Review</span>
             </div>
 
-            <h1 class="admin-page-title mb-4" id="reviewHeaderTitle">Detail Review: Memuat Data Aset...</h1>
+            <h1 class="admin-page-title mb-4">Detail Review: <?= htmlspecialchars((string) $asset['title'], ENT_QUOTES, 'UTF-8') ?></h1>
+
+            <?php if (!empty($_SESSION['success_msg'])): ?>
+                <div class="alert alert-success py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-check-circle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['success_msg']); ?>
+            <?php endif; ?>
+
+            <?php if (!empty($_SESSION['error_msg'])): ?>
+                <div class="alert alert-danger py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['error_msg']); ?>
+            <?php endif; ?>
 
             <div class="row g-4">
                 <!-- Kolom Kiri: Detail Aset, Preview, Deskripsi & Berkas -->
@@ -124,33 +144,45 @@ $adminInitials = 'AP';
                     <div class="review-card">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h5 class="review-card-title mb-0">Detail Aset</h5>
-                            <span class="badge-pipe-admin badge-pipe-urp" id="badgePipelineHeader">URP</span>
+                            <span class="badge-pipe-admin <?= $pipeClass ?>"><?= htmlspecialchars($primaryPipe, ENT_QUOTES, 'UTF-8') ?></span>
                         </div>
 
                         <!-- Gambar Utama 16:9 -->
                         <div class="review-main-preview">
-                            <img id="mainPreviewImg" src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80" alt="Preview Aset">
+                            <img id="mainPreviewImg" src="<?= htmlspecialchars($galleryUrls[0], ENT_QUOTES, 'UTF-8') ?>" alt="Preview Aset">
                         </div>
 
-                        <!-- Galeri Thumbnail Dinamis (Sesuai Jumlah Gambar Unggahan) -->
-                        <div class="review-thumb-grid" id="reviewThumbGrid"></div>
+                        <!-- Galeri Thumbnail -->
+                        <div class="review-thumb-grid" id="reviewThumbGrid">
+                            <?php foreach ($galleryUrls as $idx => $url): ?>
+                                <div class="review-thumb-item <?= $idx === 0 ? 'active' : '' ?>"
+                                     data-src="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"
+                                     onclick="switchAdminReviewThumb(this)">
+                                    <img src="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>" alt="Thumb <?= $idx + 1 ?>">
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
 
                         <!-- Link Video Preview URL -->
                         <div class="review-video-box">
                             <div class="review-video-label">Video Preview URL:</div>
-                            <a href="#" target="_blank" class="review-video-link" id="reviewVideoLink">Tidak ada URL video</a>
+                            <?php if ($videoUrl !== ''): ?>
+                                <a href="<?= htmlspecialchars($videoUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" class="review-video-link">
+                                    <?= htmlspecialchars($videoUrl, ENT_QUOTES, 'UTF-8') ?>
+                                </a>
+                            <?php else: ?>
+                                <span class="text-muted small">Tidak ada URL video pratinjau yang dicantumkan</span>
+                            <?php endif; ?>
                         </div>
                     </div>
 
-                    <!-- Kartu 2: Deskripsi & Panduan Penggunaan Dinamis -->
+                    <!-- Kartu 2: Deskripsi & Panduan Penggunaan -->
                     <div class="review-card">
                         <h5 class="review-card-title">Deskripsi &amp; Panduan Penggunaan</h5>
 
                         <div class="mb-4">
                             <div class="seller-label mb-1 fw-bold text-dark">Deskripsi Aset:</div>
-                            <div class="section-text-dynamic" id="reviewAssetDescription">
-                                Memuat deskripsi...
-                            </div>
+                            <div class="section-text-dynamic"><?= htmlspecialchars(trim((string) ($asset['description'] ?? '')) ?: 'Penjual tidak mencantumkan deskripsi khusus.', ENT_QUOTES, 'UTF-8') ?></div>
                         </div>
 
                         <hr style="border: none; border-top: 1px solid #ebdcd1; margin: 20px 0;">
@@ -158,9 +190,7 @@ $adminInitials = 'AP';
                         <div>
                             <div class="seller-label mb-1 fw-bold text-dark">Panduan Penggunaan:</div>
                             <div class="review-guide-box">
-                                <div class="section-text-dynamic" id="reviewAssetHowToUse">
-                                    Memuat panduan penggunaan...
-                                </div>
+                                <div class="section-text-dynamic"><?= htmlspecialchars(trim((string) ($asset['how_to_use'] ?? '')) ?: 'Penjual tidak mencantumkan langkah panduan penggunaan khusus.', ENT_QUOTES, 'UTF-8') ?></div>
                             </div>
                         </div>
                     </div>
@@ -175,13 +205,13 @@ $adminInitials = 'AP';
                                     <i class="bi bi-box-seam"></i>
                                 </div>
                                 <div>
-                                    <div class="fw-bold text-dark" id="reviewFileNameDisplay">package_asset.unitypackage</div>
-                                    <div class="text-muted small" id="reviewFileSizeDate">Ukuran: 18.5 MB | Diunggah: Hari ini</div>
+                                    <div class="fw-bold text-dark"><?= htmlspecialchars($fileNameDisp, ENT_QUOTES, 'UTF-8') ?></div>
+                                    <div class="text-muted small">Ukuran: <?= htmlspecialchars($fileSizeText, ENT_QUOTES, 'UTF-8') ?> | Diunggah: <?= htmlspecialchars($fileDateText, ENT_QUOTES, 'UTF-8') ?></div>
                                 </div>
                             </div>
-                            <button type="button" class="btn-review-download" onclick="simulateDownloadPackage()">
+                            <a href="/admin/assets/download?id=<?= $assetId ?>" class="btn-review-download text-decoration-none">
                                 <i class="bi bi-download"></i> Unduh &amp; Periksa Berkas
-                            </button>
+                            </a>
                         </div>
                     </div>
                 </div>
@@ -189,34 +219,42 @@ $adminInitials = 'AP';
                 <!-- Kolom Kanan: Ringkasan Harga, Spek, Lisensi & Tombol Keputusan -->
                 <div class="col-12 col-xl-4">
                     <div class="review-card">
-                        <h4 class="fw-bold text-dark mb-1 fs-5" id="sidebarAssetTitle">Nama Aset</h4>
-                        <div class="text-muted small mb-3" id="sidebarCreatorName">Oleh Kreator</div>
+                        <h4 class="fw-bold text-dark mb-1 fs-5"><?= htmlspecialchars((string) $asset['title'], ENT_QUOTES, 'UTF-8') ?></h4>
+                        <div class="text-muted small mb-3">Oleh <?= htmlspecialchars((string) ($asset['studio_name'] ?? 'Studio Kreator'), ENT_QUOTES, 'UTF-8') ?></div>
 
                         <div class="review-price-label text-muted small">Harga Aset:</div>
-                        <div class="review-price-val" id="sidebarPriceVal">Rp 150.000</div>
+                        <div class="review-price-val"><?= htmlspecialchars($priceText, ENT_QUOTES, 'UTF-8') ?></div>
 
                         <table class="review-spec-table">
                             <tr>
                                 <td>Versi Unity Minimum:</td>
-                                <td id="sidebarUnityVer">2022.3 LTS</td>
+                                <td><?= htmlspecialchars((string) ($asset['unity_version'] ?? '2022.3 LTS'), ENT_QUOTES, 'UTF-8') ?></td>
                             </tr>
                             <tr>
                                 <td>Render Pipeline:</td>
-                                <td id="sidebarPipeline">URP</td>
+                                <td><?= htmlspecialchars(implode(', ', $pipelines), ENT_QUOTES, 'UTF-8') ?></td>
                             </tr>
                             <tr>
                                 <td>Lisensi:</td>
-                                <td id="sidebarLicense">Komersial</td>
+                                <td><?= htmlspecialchars((string) ($asset['lisensi'] ?? 'Komersial'), ENT_QUOTES, 'UTF-8') ?></td>
                             </tr>
                             <tr>
                                 <td>Tanggal Pengajuan:</td>
-                                <td id="sidebarSubmissionDate">Hari ini</td>
+                                <td><?= date('d M Y', strtotime((string) ($asset['created_at'] ?? 'now'))) ?></td>
                             </tr>
                         </table>
 
                         <div class="mb-1">
                             <span class="seller-label mb-1">Status Moderasi Saat Ini:</span>
-                            <div id="sidebarStatusBadge"><span class="badge-status-review">Pending Review</span></div>
+                            <div>
+                                <?php if ($isPublished): ?>
+                                    <span class="badge-status-published">Published</span>
+                                <?php elseif ($isRejected): ?>
+                                    <span class="badge-status-blocked">Ditolak</span>
+                                <?php else: ?>
+                                    <span class="badge-status-review">Pending Review</span>
+                                <?php endif; ?>
+                            </div>
                         </div>
                     </div>
 
@@ -224,35 +262,108 @@ $adminInitials = 'AP';
                     <div class="review-card">
                         <h5 class="review-card-title">Keputusan Admin</h5>
 
-                        <button type="button" class="btn-decision-approve" onclick="approveAndPublishAsset()">
-                            <i class="bi bi-check2"></i> Setujui &amp; Publish Aset
-                        </button>
-                        <button type="button" class="btn-decision-reject" onclick="openRejectDialog()">
-                            <i class="bi bi-x-lg"></i> Tolak Pengajuan Aset
-                        </button>
+                        <?php if ($isPublished): ?>
+                            <div class="p-3 rounded-3 mb-3 small fw-semibold" style="background-color: #e6f4ea; color: #1e7e34; border: 1px solid #b7dfbf;">
+                                <i class="bi bi-check-circle-fill me-1"></i> Aset telah disetujui dan terpublikasi di katalog.
+                            </div>
+                            <a href="/admin/assets" class="btn btn-outline-secondary w-100 fw-bold py-2">
+                                &larr; Kembali ke Daftar Moderasi
+                            </a>
+                        <?php elseif ($isRejected): ?>
+                            <div class="p-3 rounded-3 mb-2 small fw-semibold" style="background-color: #fdecea; color: #b91c1c; border: 1px solid #f5c2c7;">
+                                <i class="bi bi-x-circle-fill me-1"></i> Aset ditolak dengan catatan.
+                            </div>
+                            <?php if (!empty($asset['reject_reason'])): ?>
+                                <div class="p-2 px-3 rounded-2 bg-light border small text-muted mb-3">
+                                    <strong>Catatan:</strong> <?= htmlspecialchars((string) $asset['reject_reason'], ENT_QUOTES, 'UTF-8') ?>
+                                </div>
+                            <?php endif; ?>
+                            <a href="/admin/assets" class="btn btn-outline-secondary w-100 fw-bold py-2">
+                                &larr; Kembali ke Daftar Moderasi
+                            </a>
+                        <?php else: ?>
+                            <button type="button" class="btn-decision-approve" data-bs-toggle="modal" data-bs-target="#modalApproveAsset">
+                                <i class="bi bi-check2"></i> Setujui &amp; Publish Aset
+                            </button>
+                            <button type="button" class="btn-decision-reject" data-bs-toggle="modal" data-bs-target="#modalRejectAsset">
+                                <i class="bi bi-x-lg"></i> Tolak Pengajuan Aset
+                            </button>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
         </main>
     </div>
 
+    <!-- MODAL KONFIRMASI SETUJUI PUBLIKASI ASET -->
+    <div class="modal fade" id="modalApproveAsset" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
+            <div class="modal-content modal-category-card p-4">
+                <form method="POST" action="/admin/assets/approve">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="asset_id" value="<?= $assetId ?>">
+                    <input type="hidden" name="redirect_to" value="/admin/assets/review?id=<?= $assetId ?>">
+
+                    <div class="mb-3">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-3" style="width: 40px; height: 40px; background: #fff3eb; color: #ed6b1d; border: 1px solid #fbd3b8;">
+                            <i class="bi bi-check2-square fs-5"></i>
+                        </span>
+                    </div>
+
+                    <h5 class="fw-bold text-dark mb-2">Setujui publikasi aset?</h5>
+                    <p class="text-muted small mb-3">
+                        Aset yang disetujui akan langsung dipublikasikan di katalog IndoFX dan dapat diakses oleh pengguna.
+                    </p>
+
+                    <div class="p-3 rounded-3 bg-light border mb-3">
+                        <div class="fw-bold text-dark small"><?= htmlspecialchars((string) $asset['title'], ENT_QUOTES, 'UTF-8') ?></div>
+                        <div class="text-muted" style="font-size: 0.76rem;">
+                            Oleh <?= htmlspecialchars((string) ($asset['studio_name'] ?? 'Studio Kreator'), ENT_QUOTES, 'UTF-8') ?> &bull; Kategori: <?= htmlspecialchars((string) ($asset['category_name'] ?? 'Umum'), ENT_QUOTES, 'UTF-8') ?>
+                        </div>
+                        <div class="text-muted" style="font-size: 0.76rem;">
+                            Tanggal Pengajuan: <?= date('d M Y', strtotime((string) ($asset['created_at'] ?? 'now'))) ?>
+                        </div>
+                    </div>
+
+                    <p class="text-muted mb-4" style="font-size: 0.78rem;">
+                        Pastikan aset telah memenuhi standar kualitas dan ketentuan lisensi sebelum melanjutkan.
+                    </p>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-dark fw-bold px-4" style="border-radius: 8px; font-size: 0.85rem;">
+                            Setujui &amp; Publikasikan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL PENOLAKAN ASET -->
     <div class="modal fade" id="modalRejectAsset" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-            <div class="modal-content modal-category-card">
-                <div class="modal-category-header">
-                    <h5 class="modal-category-title text-danger">Tolak Pengajuan Aset</h5>
-                </div>
-                <div class="modal-category-body">
-                    <p class="text-muted small mb-2">Tuliskan alasan atau catatan perbaikan untuk kreator:</p>
-                    <textarea id="rejectAssetReasonInput" class="seller-textarea" style="height: 100px;" placeholder="Contoh: Lampiran file demo scene corrupt, mohon re-export..."></textarea>
-                </div>
-                <div class="modal-category-footer">
-                    <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Batal</button>
-                    <button type="button" class="btn-modal-confirm-delete" onclick="confirmRejectAsset()">
-                        <i class="bi bi-x-lg"></i> Konfirmasi Tolak
-                    </button>
-                </div>
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
+            <div class="modal-content modal-category-card p-4">
+                <form method="POST" action="/admin/assets/reject">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="asset_id" value="<?= $assetId ?>">
+                    <input type="hidden" name="redirect_to" value="/admin/assets/review?id=<?= $assetId ?>">
+
+                    <h5 class="fw-bold text-dark mb-1">Tolak aset?</h5>
+                    <p class="text-muted small mb-3">Berikan alasan kamu menolak pengajuan aset ini.</p>
+
+                    <div class="mb-4">
+                        <label class="form-label-admin" for="rejectAssetReasonInput">Catatan Admin*</label>
+                        <textarea id="rejectAssetReasonInput" name="reject_reason" class="seller-textarea" style="height: 110px;" placeholder="Tuliskan catatan revisi/alasan penolakan di sini (wajib diisi)..." required></textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn-modal-confirm-delete">
+                            Tolak Pengajuan
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -278,324 +389,18 @@ $adminInitials = 'AP';
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- ENGINE PENINJAUAN ASET: DINAMIS MULTI-FOTO, VIDEO, LISENSI & KATALOG PUBLIK -->
     <script>
-        let currentAsset = null;
-        let allQueue = [];
-        let modalReject = null;
-
-        function getAssetIdFromUrl() {
-            const params = new URLSearchParams(window.location.search);
-            return params.get('id');
-        }
-
-        function switchAdminReviewThumb(el, srcUrl) {
+        function switchAdminReviewThumb(el) {
             const mainImg = document.getElementById('mainPreviewImg');
-            if (mainImg && srcUrl) mainImg.src = srcUrl;
+            const srcUrl = el ? el.getAttribute('data-src') : '';
+            if (mainImg && srcUrl) {
+                mainImg.src = srcUrl;
+            }
             document.querySelectorAll('#reviewThumbGrid .review-thumb-item').forEach(t => t.classList.remove('active'));
             if (el) el.classList.add('active');
         }
 
-        function loadAssetDetail() {
-            const assetId = getAssetIdFromUrl();
-
-            try {
-                allQueue = JSON.parse(localStorage.getItem('indofx_moderation_queue')) || [];
-            } catch (e) {
-                allQueue = [];
-            }
-
-            if (assetId) {
-                currentAsset = allQueue.find(a => String(a.id) === String(assetId) || a.title === assetId);
-            }
-
-            if (!currentAsset && allQueue.length > 0) {
-                currentAsset = allQueue[0];
-            }
-
-            if (!currentAsset) {
-                currentAsset = {
-                    id: 'mod-demo',
-                    title: 'Asset Tanpa Judul',
-                    pipeline: 'URP',
-                    pipelines: ['URP'],
-                    category: 'VFX Partikel',
-                    license: 'Komersial',
-                    file_info: 'File: asset_package.unitypackage (14 MB)',
-                    studio: 'Studio Kreator',
-                    creator: 'Studio Kreator',
-                    unity_ver: '2022.3 LTS',
-                    price: 'Gratis',
-                    price_num: 0,
-                    date: 'Hari ini',
-                    status: 'Pending Review',
-                    description: '',
-                    how_to_use: '',
-                    images: []
-                };
-            }
-
-            // Cross-check lengkap dari storage penjual jika ada field tambahan
-            const searchKeys = new Set();
-            if (currentAsset.seller_storage_key) searchKeys.add(currentAsset.seller_storage_key);
-            if (currentAsset.seller_key) searchKeys.add(currentAsset.seller_key);
-            Object.keys(localStorage).forEach(k => {
-                if (k.startsWith('indofx_seller_assets_')) searchKeys.add(k);
-            });
-
-            searchKeys.forEach(sKey => {
-                try {
-                    const sAssets = JSON.parse(localStorage.getItem(sKey)) || [];
-                    const foundInSeller = sAssets.find(s => String(s.id) === String(currentAsset.id) || s.title === currentAsset.title);
-                    if (foundInSeller) {
-                        if (!currentAsset.description && foundInSeller.description) currentAsset.description = foundInSeller.description;
-                        if (!currentAsset.how_to_use && foundInSeller.how_to_use) currentAsset.how_to_use = foundInSeller.how_to_use;
-                        if (!currentAsset.license && foundInSeller.license) currentAsset.license = foundInSeller.license;
-                        if (!currentAsset.image && foundInSeller.image) currentAsset.image = foundInSeller.image;
-                        if ((!Array.isArray(currentAsset.images) || currentAsset.images.length === 0) && Array.isArray(foundInSeller.images)) {
-                            currentAsset.images = foundInSeller.images;
-                        }
-                        if (!currentAsset.video_url && foundInSeller.video_url) currentAsset.video_url = foundInSeller.video_url;
-                    }
-                } catch (e) {}
-            });
-
-            // Tampilkan Judul & Meta Informasi
-            document.getElementById('reviewHeaderTitle').innerText = 'Detail Review: ' + currentAsset.title;
-            document.getElementById('sidebarAssetTitle').innerText = currentAsset.title;
-            document.getElementById('sidebarCreatorName').innerText = 'Oleh ' + (currentAsset.studio || currentAsset.creator || 'Studio Kreator');
-            document.getElementById('sidebarPriceVal').innerText = currentAsset.price || (currentAsset.price_num === 0 ? 'Gratis' : 'Rp' + Number(currentAsset.price_num).toLocaleString('id-ID'));
-            document.getElementById('sidebarUnityVer').innerText = currentAsset.unity_ver || currentAsset.unity_version || '2022.3 LTS';
-            document.getElementById('sidebarPipeline').innerText = Array.isArray(currentAsset.pipelines) ? currentAsset.pipelines.join(', ') : (currentAsset.pipeline || 'URP');
-            document.getElementById('sidebarLicense').innerText = currentAsset.license || 'Komersial';
-            document.getElementById('sidebarSubmissionDate').innerText = currentAsset.date || currentAsset.created_at || 'Hari ini';
-
-            // 1. Deskripsi & Panduan Penggunaan
-            const descEl = document.getElementById('reviewAssetDescription');
-            descEl.innerText = (currentAsset.description && currentAsset.description.trim() !== '') ?
-                currentAsset.description.trim() :
-                'Penjual tidak mencantumkan deskripsi khusus.';
-
-            const howToUseEl = document.getElementById('reviewAssetHowToUse');
-            howToUseEl.innerText = (currentAsset.how_to_use && currentAsset.how_to_use.trim() !== '') ?
-                currentAsset.how_to_use.trim() :
-                'Penjual tidak mencantumkan langkah panduan penggunaan khusus.';
-
-            // 2. Galeri Multi-Gambar Dinamis
-            let galleryImages = [];
-            if (Array.isArray(currentAsset.images) && currentAsset.images.length > 0) {
-                galleryImages = currentAsset.images.filter(u => u && (String(u).startsWith('data:') || String(u).includes('/')));
-            }
-            if (galleryImages.length === 0 && currentAsset.image && (String(currentAsset.image).startsWith('data:') || String(currentAsset.image).includes('/'))) {
-                galleryImages = [currentAsset.image];
-            }
-            if (galleryImages.length === 0) {
-                galleryImages = [
-                    'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80'
-                ];
-            }
-
-            document.getElementById('mainPreviewImg').src = galleryImages[0];
-            const thumbGrid = document.getElementById('reviewThumbGrid');
-            if (thumbGrid) {
-                thumbGrid.innerHTML = galleryImages.map((srcUrl, idx) => `
-                    <div class="review-thumb-item ${idx === 0 ? 'active' : ''}" onclick="switchAdminReviewThumb(this, '${srcUrl.replace(/'/g, "\\'")}')">
-                        <img src="${srcUrl}" alt="Thumb ${idx + 1}">
-                    </div>
-                `).join('');
-            }
-
-            // Pipeline Badge
-            const pipe = currentAsset.pipeline || (Array.isArray(currentAsset.pipelines) ? currentAsset.pipelines[0] : 'URP');
-            const pipeBadge = document.getElementById('badgePipelineHeader');
-            pipeBadge.innerText = pipe;
-            pipeBadge.className = 'badge-pipe-admin ' + (pipe.toLowerCase().includes('hdrp') ? 'badge-pipe-hdrp' : (pipe.toLowerCase().includes('built') ? 'badge-pipe-builtin' : 'badge-pipe-urp'));
-
-            // Status Badge
-            const isPublished = (currentAsset.status === 'Published' || currentAsset.status === 'Disetujui');
-            const isRejected = (currentAsset.status === 'Ditolak');
-            let statusBadgeHtml = `<span class="badge-status-review">Pending Review</span>`;
-            if (isPublished) statusBadgeHtml = `<span class="badge-status-published">Published</span>`;
-            if (isRejected) statusBadgeHtml = `<span class="badge-status-blocked">Ditolak</span>`;
-            document.getElementById('sidebarStatusBadge').innerHTML = statusBadgeHtml;
-
-            // Berkas Unity
-            const cleanFileName = currentAsset.file_info ? currentAsset.file_info.replace(/^File:\s*/i, '') : ((currentAsset.title.toLowerCase().replace(/[^a-z0-9]/g, '_')) + '.unitypackage');
-            document.getElementById('reviewFileNameDisplay').innerText = cleanFileName;
-            document.getElementById('reviewFileSizeDate').innerText = 'Ukuran: 18.5 MB | Diunggah: ' + (currentAsset.date || currentAsset.created_at || 'Hari ini');
-
-            // Video Link
-            const videoEl = document.getElementById('reviewVideoLink');
-            if (currentAsset.video_url && currentAsset.video_url.trim() !== '') {
-                videoEl.href = currentAsset.video_url.trim();
-                videoEl.innerText = currentAsset.video_url.trim();
-            } else {
-                videoEl.removeAttribute('href');
-                videoEl.innerText = 'Tidak ada URL video pratinjau yang dicantumkan';
-                videoEl.classList.remove('review-video-link');
-                videoEl.classList.add('text-muted');
-            }
-
-            // Update Badge Sidebar
-            const pCount = allQueue.filter(q => q.status === 'Pending' || q.status === 'Pending Review').length;
-            document.getElementById('sidebarModerationBadge').innerText = pCount;
-            try {
-                const sReqs = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
-                document.getElementById('sidebarSellerBadge').innerText = sReqs.filter(r => r.status === 'Menunggu').length;
-            } catch (e) {}
-        }
-
-        // AKSI 1: ADMIN SETUJUI & PUBLIKASIKAN (TERUSKAN MULTI-GAMBAR, VIDEO & LISENSI KE KATALOG PUBLIK)
-        function approveAndPublishAsset() {
-            if (!currentAsset) return;
-
-            allQueue = allQueue.map(item => {
-                if (String(item.id) === String(currentAsset.id) || item.title === currentAsset.title) {
-                    item.status = 'Published';
-                }
-                return item;
-            });
-            localStorage.setItem('indofx_moderation_queue', JSON.stringify(allQueue));
-
-            const creatorUsername = currentAsset.studio || currentAsset.creator || currentAsset.seller || 'Studio Kreator';
-            const sellerStorageKey = currentAsset.seller_storage_key || ('indofx_seller_assets_' + creatorUsername);
-            try {
-                let sellerAssets = JSON.parse(localStorage.getItem(sellerStorageKey)) || [];
-                sellerAssets = sellerAssets.map(sa => {
-                    if (String(sa.id) === String(currentAsset.id) || sa.title === currentAsset.title) {
-                        return {
-                            ...sa,
-                            status: 'Disetujui'
-                        };
-                    }
-                    return sa;
-                });
-                localStorage.setItem(sellerStorageKey, JSON.stringify(sellerAssets));
-            } catch (e) {}
-
-            // Masukkan Lengkap ke indofx_public_catalog
-            let publicCatalog = [];
-            try {
-                publicCatalog = JSON.parse(localStorage.getItem('indofx_public_catalog')) || [];
-            } catch (e) {
-                publicCatalog = [];
-            }
-
-            publicCatalog = publicCatalog.filter(c => String(c.id) !== String(currentAsset.id) && c.title !== currentAsset.title);
-
-            const rawPrice = (typeof currentAsset.price_num === 'number') ?
-                currentAsset.price_num :
-                (parseFloat(String(currentAsset.price).replace(/[^0-9]/g, '')) || 0);
-
-            const pipelinesArray = Array.isArray(currentAsset.pipelines) && currentAsset.pipelines.length > 0 ?
-                currentAsset.pipelines : [currentAsset.pipeline || 'URP'];
-
-            const allImages = Array.isArray(currentAsset.images) && currentAsset.images.length > 0 ?
-                currentAsset.images :
-                (currentAsset.image ? [currentAsset.image] : []);
-
-            const coverImage = allImages[0] || currentAsset.image || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=800&q=80';
-
-            const newCatalogEntry = {
-                id: currentAsset.id,
-                slug: String(currentAsset.title || currentAsset.id).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-                title: currentAsset.title,
-                creator: creatorUsername,
-                seller_name: creatorUsername,
-                price: rawPrice,
-                price_text: rawPrice === 0 ? 'Gratis' : ('Rp' + rawPrice.toLocaleString('id-ID')),
-                category: currentAsset.category || 'VFX Partikel',
-                license: currentAsset.license || 'Komersial',
-                pipelines: pipelinesArray,
-                unity_version: currentAsset.unity_ver || currentAsset.unity_version || '2022.3 LTS',
-                format: currentAsset.file_info ? (currentAsset.file_info.includes('.zip') ? '.zip' : '.unitypackage') : '.unitypackage',
-                downloads: '0x Terjual',
-                image: coverImage,
-                images: allImages,
-                video_url: currentAsset.video_url || '',
-                rating: 5.0,
-                reviews_count: 0,
-                published_at: new Date().toISOString(),
-                description: currentAsset.description || '',
-                how_to_use: currentAsset.how_to_use || ''
-            };
-
-            publicCatalog.unshift(newCatalogEntry);
-            try {
-                localStorage.setItem('indofx_public_catalog', JSON.stringify(publicCatalog));
-            } catch (e) {
-                // Fallback jika kuota penuh: simpan maksimal 1 foto untuk aset lama
-                const compacted = publicCatalog.map((entry, idx) => idx > 0 && Array.isArray(entry.images) ? {
-                    ...entry,
-                    images: entry.images.slice(0, 1)
-                } : entry);
-                localStorage.setItem('indofx_public_catalog', JSON.stringify(compacted));
-            }
-
-            alert('Sukses! Aset "' + currentAsset.title + '" telah disetujui dan kartu aset kini sudah tayang di Katalog & Explore!');
-            window.location.href = '/admin/assets';
-        }
-
-        // AKSI 2: ADMIN TOLAK PENGAJUAN
-        function openRejectDialog() {
-            document.getElementById('rejectAssetReasonInput').value = '';
-            modalReject.show();
-        }
-
-        function confirmRejectAsset() {
-            const reason = document.getElementById('rejectAssetReasonInput').value.trim();
-            if (!reason) {
-                alert('Silakan tuliskan alasan penolakan terlebih dahulu.');
-                document.getElementById('rejectAssetReasonInput').focus();
-                return;
-            }
-
-            allQueue = allQueue.map(item => {
-                if (String(item.id) === String(currentAsset.id) || item.title === currentAsset.title) {
-                    item.status = 'Ditolak';
-                    item.reject_reason = reason;
-                }
-                return item;
-            });
-            localStorage.setItem('indofx_moderation_queue', JSON.stringify(allQueue));
-
-            const creatorUsername = currentAsset.studio || currentAsset.creator || currentAsset.seller || 'Studio Kreator';
-            const sellerStorageKey = currentAsset.seller_storage_key || ('indofx_seller_assets_' + creatorUsername);
-            try {
-                let sellerAssets = JSON.parse(localStorage.getItem(sellerStorageKey)) || [];
-                sellerAssets = sellerAssets.map(sa => {
-                    if (String(sa.id) === String(currentAsset.id) || sa.title === currentAsset.title) {
-                        return {
-                            ...sa,
-                            status: 'Ditolak',
-                            reject_reason: reason
-                        };
-                    }
-                    return sa;
-                });
-                localStorage.setItem(sellerStorageKey, JSON.stringify(sellerAssets));
-            } catch (e) {}
-
-            try {
-                let publicCatalog = JSON.parse(localStorage.getItem('indofx_public_catalog')) || [];
-                publicCatalog = publicCatalog.filter(c => String(c.id) !== String(currentAsset.id) && c.title !== currentAsset.title);
-                localStorage.setItem('indofx_public_catalog', JSON.stringify(publicCatalog));
-            } catch (e) {}
-
-            modalReject.hide();
-            alert('Pengajuan aset ditolak. Catatan perbaikan telah dikirimkan ke penjual.');
-            window.location.href = '/admin/assets';
-        }
-
-        function simulateDownloadPackage() {
-            alert('Memulai unduhan berkas package ' + document.getElementById('reviewFileNameDisplay').innerText + ' untuk verifikasi...');
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
-            modalReject = new bootstrap.Modal(document.getElementById('modalRejectAsset'));
-            loadAssetDetail();
-
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');
             if (btn && menu) {

@@ -124,55 +124,39 @@ $checkAdminAccess = function () {
     }
 };
 
-$router->add('GET', '/admin', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/dashboard.php';
-});
+$router->add('GET', '/admin', 'AdminController', 'dashboard');
+$router->add('GET', '/admin/dashboard', 'AdminController', 'dashboard');
 
-$router->add('GET', '/admin/dashboard', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/dashboard.php';
-});
+$router->add('GET', '/admin/assets', 'AdminController', 'assets');
+$router->add('GET', '/admin/assets/review', 'AdminController', 'reviewAsset');
+$router->add('GET', '/admin/assets/download', 'AdminController', 'downloadAssetPackage');
+$router->add('POST', '/admin/assets/approve', 'AdminController', 'approveAsset');
+$router->add('POST', '/admin/assets/reject', 'AdminController', 'rejectAsset');
 
-$router->add('GET', '/admin/users', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/users.php';
-});
+$router->add('GET', '/admin/categories', 'AdminController', 'categories');
+$router->add('POST', '/admin/categories/store', 'AdminController', 'storeCategory');
+$router->add('POST', '/admin/categories/update', 'AdminController', 'updateCategory');
+$router->add('POST', '/admin/categories/delete', 'AdminController', 'deleteCategory');
 
-$router->add('GET', '/admin/assets', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/assets.php';
-});
+$router->add('GET', '/admin/users', 'AdminController', 'users');
+$router->add('POST', '/admin/users/update', 'AdminController', 'updateUser');
 
-$router->add('GET', '/admin/assets/review', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/asset_review.php';
-});
+$router->add('GET', '/admin/seller-requests', 'AdminController', 'sellerRequests');
+$router->add('POST', '/admin/seller-requests/approve', 'AdminController', 'approveSellerRequest');
+$router->add('POST', '/admin/seller-requests/reject', 'AdminController', 'rejectSellerRequest');
 
-$router->add('GET', '/admin/categories', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/categories.php';
-});
+// Monitor Transaksi & Midtrans Gateway
+$router->add('GET', '/admin/transactions', 'AdminController', 'transactions');
+$router->add('GET', '/admin/transactions/export', 'AdminController', 'exportTransactionsCsv');
 
-$router->add('GET', '/admin/seller-requests', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/seller_requests.php';
-});
+// Verifikasi Payout / Penarikan Dana
+$router->add('GET', '/admin/payouts', 'AdminController', 'payouts');
+$router->add('POST', '/admin/payouts/approve', 'AdminController', 'approvePayout');
+$router->add('POST', '/admin/payouts/reject', 'AdminController', 'rejectPayout');
+$router->add('GET', '/admin/payouts/proof', 'AdminController', 'downloadPayoutProof');
 
-$router->add('GET', '/admin/transactions', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/transactions.php';
-});
-
-$router->add('GET', '/admin/payouts', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/payouts.php';
-});
-
-// Pengaturan Biaya Layanan & Komisi Penjualan
-$router->add('GET', '/admin/service-fees', function () use ($checkAdminAccess) {
-    $checkAdminAccess();
-    require __DIR__ . '/../resources/views/admin/service_fees.php';
-});
+// Biaya Layanan & Komisi Penjualan
+$router->add('GET', '/admin/service-fees', 'AdminController', 'serviceFees');
+$router->add('POST', '/admin/service-fees/update', 'AdminController', 'updateServiceFees');
 
 $router->add('GET', '/admin/seller-sample/download', 'AdminController', 'downloadSellerSample');

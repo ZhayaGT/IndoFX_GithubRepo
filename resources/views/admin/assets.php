@@ -4,14 +4,10 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     exit;
 }
 
-$adminName = (string) ($_SESSION['name'] ?? 'Super Admin IndoFX');
-$adminInitials = 'AP';
-$words = preg_split('/\s+/', trim($adminName)) ?: [];
-if (count($words) >= 2) {
-    $adminInitials = mb_strtoupper(mb_substr($words[0], 0, 1) . mb_substr($words[1], 0, 1));
-} elseif (!empty($words[0])) {
-    $adminInitials = mb_strtoupper(mb_substr($words[0], 0, 2));
-}
+$q          = (string) ($filters['q'] ?? '');
+$statusVal  = (string) ($filters['status'] ?? 'all');
+$catIdVal   = (int) ($filters['category_id'] ?? 0);
+$baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -24,10 +20,8 @@ if (count($words) >= 2) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
 </head>
@@ -51,8 +45,8 @@ if (count($words) >= 2) {
 
             <div class="admin-dropdown-wrap">
                 <button type="button" class="btn-admin-profile" id="adminDropdownBtn">
-                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials) ?></span>
-                    <span><?= htmlspecialchars($adminName) ?></span>
+                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials, ENT_QUOTES, 'UTF-8') ?></span>
+                    <span><?= htmlspecialchars($adminName, ENT_QUOTES, 'UTF-8') ?></span>
                 </button>
 
                 <div class="admin-dropdown-menu" id="adminDropdownMenu">
@@ -72,7 +66,7 @@ if (count($words) >= 2) {
                 </a>
                 <a href="/admin/assets" class="admin-sidebar-link active">
                     <span><i class="bi bi-card-checklist me-2"></i>Moderasi Aset</span>
-                    <span class="admin-sidebar-badge" id="sidebarModerationBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_assets'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/categories" class="admin-sidebar-link">
                     <span><i class="bi bi-tags me-2"></i>Kelola Kategori</span>
@@ -82,14 +76,14 @@ if (count($words) >= 2) {
                 </a>
                 <a href="/admin/seller-requests" class="admin-sidebar-link">
                     <span><i class="bi bi-person-badge me-2"></i>Pengajuan Penjual</span>
-                    <span class="admin-sidebar-badge" id="sidebarSellerBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_sellers'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/transactions" class="admin-sidebar-link">
                     <span><i class="bi bi-currency-dollar me-2"></i>Monitor Transaksi</span>
                 </a>
                 <a href="/admin/payouts" class="admin-sidebar-link">
                     <span><i class="bi bi-person-check me-2"></i>Verifikasi Payout</span>
-                    <span class="admin-sidebar-badge" id="sidebarPayoutBadge">2</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_payouts'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/service-fees" class="admin-sidebar-link">
                     <span><i class="bi bi-bank me-2"></i>Biaya Layanan</span>
@@ -102,34 +96,49 @@ if (count($words) >= 2) {
             <h1 class="admin-page-title">Daftar Antrean Moderasi Aset</h1>
             <p class="admin-page-sub">Klik tombol Detail pada aset untuk membuka subpage peninjauan dan pengambilan keputusan moderasi.</p>
 
-            <!-- Bar Filter -->
-            <div class="row g-2 align-items-center admin-filter-bar mb-3">
+            <?php if (!empty($_SESSION['success_msg'])): ?>
+                <div class="alert alert-success py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-check-circle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['success_msg']); ?>
+            <?php endif; ?>
+
+            <?php if (!empty($_SESSION['error_msg'])): ?>
+                <div class="alert alert-danger py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['error_msg']); ?>
+            <?php endif; ?>
+
+            <!-- Bar Filter Server-Side -->
+            <form method="GET" action="/admin/assets" id="filterModerationForm" class="row g-2 align-items-center admin-filter-bar mb-3">
                 <div class="col-12 col-md-6">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
-                        <input type="text" id="adminFilterAssetInput" class="form-control admin-search-input" placeholder="Cari Nama Aset...">
+                        <input type="text" name="q" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" class="form-control admin-search-input" placeholder="Cari Nama Aset atau Studio...">
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <select class="form-select admin-select" id="filterModerationStatus">
-                        <option value="all" selected>Semua Status Moderasi</option>
-                        <option value="Pending Review">Pending Review</option>
-                        <option value="Published">Published</option>
-                        <option value="Ditolak">Ditolak</option>
+                    <select class="form-select admin-select" name="status" onchange="this.form.submit()">
+                        <option value="all" <?= $statusVal === 'all' ? 'selected' : '' ?>>Semua Status Moderasi</option>
+                        <option value="Pending Review" <?= $statusVal === 'Pending Review' ? 'selected' : '' ?>>Pending Review</option>
+                        <option value="Published" <?= $statusVal === 'Published' ? 'selected' : '' ?>>Published</option>
+                        <option value="Ditolak" <?= $statusVal === 'Ditolak' ? 'selected' : '' ?>>Ditolak</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-3">
-                    <select class="form-select admin-select" id="filterModerationCategory">
-                        <option value="all" selected>Semua Kategori</option>
-                        <option value="Shader">Shader</option>
-                        <option value="VFX Partikel">VFX Partikel</option>
-                        <option value="Model 3D">Model 3D</option>
-                        <option value="Script / Tool">Script / Tool</option>
+                    <select class="form-select admin-select" name="category_id" onchange="this.form.submit()">
+                        <option value="0">Semua Kategori</option>
+                        <?php foreach ($categories as $cat): ?>
+                            <option value="<?= (int) $cat['id'] ?>" <?= $catIdVal === (int) $cat['id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars((string) $cat['name'], ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
-            </div>
+            </form>
 
-            <!-- Tabel Antrean Moderasi Berpaginasi 5 Aset per Halaman -->
+            <!-- Tabel Antrean Moderasi -->
             <div class="admin-table-card">
                 <div class="table-responsive">
                     <table class="table table-admin align-middle">
@@ -144,16 +153,100 @@ if (count($words) >= 2) {
                                 <th scope="col" class="text-end pe-3 cell-nowrap">Aksi Peninjauan</th>
                             </tr>
                         </thead>
-                        <tbody id="moderationTableBody">
-                            <!-- Diisi secara dinamis oleh JavaScript -->
+                        <tbody>
+                            <?php if (empty($assets)): ?>
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 text-muted small">
+                                        Tidak ada antrean moderasi yang cocok dengan kriteria pencarian.
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($assets as $item): ?>
+                                    <?php
+                                    $pipeLower = strtolower($item['pipeline']);
+                                    $pipeClass = str_contains($pipeLower, 'hdrp') ? 'badge-pipe-hdrp' : (str_contains($pipeLower, 'built') ? 'badge-pipe-builtin' : 'badge-pipe-urp');
+                                    $isPublished = ($item['status'] === 'Published');
+                                    $isRejected  = ($item['status'] === 'Ditolak');
+                                    $publicUrl   = '/asset/detail?id=' . urlencode((string) ($item['public_id'] ?: $item['id']));
+                                    ?>
+                                    <tr>
+                                        <td>
+                                            <div class="d-inline-flex align-items-center gap-2 flex-nowrap">
+                                                <span class="fw-bold text-dark text-nowrap"><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></span>
+                                                <span class="badge-pipe-admin <?= $pipeClass ?>"><?= htmlspecialchars($item['pipeline'], ENT_QUOTES, 'UTF-8') ?></span>
+                                            </div>
+                                            <div class="text-muted small" style="font-size: 0.73rem;"><?= htmlspecialchars($item['file_info'], ENT_QUOTES, 'UTF-8') ?></div>
+                                        </td>
+                                        <td class="fw-bold text-dark cell-nowrap"><?= htmlspecialchars($item['studio'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="text-dark cell-nowrap"><?= htmlspecialchars($item['unity_ver'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="fw-bold text-dark cell-nowrap"><?= htmlspecialchars($item['price_text'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="cell-nowrap">
+                                            <div class="text-dark"><?= htmlspecialchars($item['date_text'], ENT_QUOTES, 'UTF-8') ?></div>
+                                            <div class="text-muted small" style="font-size: 0.72rem;"><?= htmlspecialchars($item['relative_date'], ENT_QUOTES, 'UTF-8') ?></div>
+                                        </td>
+                                        <td class="cell-nowrap">
+                                            <?php if ($isPublished): ?>
+                                                <span class="badge-status-published">Published</span>
+                                            <?php elseif ($isRejected): ?>
+                                                <span class="badge-status-blocked">Ditolak</span>
+                                            <?php else: ?>
+                                                <span class="badge-status-review">Pending Review</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-end pe-3 cell-nowrap">
+                                            <?php if ($isPublished): ?>
+                                                <a href="<?= htmlspecialchars($publicUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn-admin-public">
+                                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
+                                                        <rect x="2" y="2" width="12" height="12" rx="2.5" />
+                                                        <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
+                                                        <line x1="5.5" y1="8" x2="10.5" y2="8" />
+                                                        <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
+                                                    </svg>
+                                                    <span>Halaman Publik</span>
+                                                </a>
+                                            <?php else: ?>
+                                                <a href="/admin/assets/review?id=<?= (int) $item['id'] ?>" class="btn-admin-detail">
+                                                    <i class="bi bi-file-earmark-text"></i> Detail
+                                                </a>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
 
-                <!-- Footer Navigasi Paginasi Dinamis -->
-                <div class="admin-pagination-bar" id="assetPaginationBar">
-                    <span id="assetPaginationInfoText">Menampilkan 0 dari 0 aset</span>
-                    <div class="admin-pagination-btns" id="assetPaginationBtnsContainer"></div>
+                <!-- Footer Navigasi Paginasi Server-Side -->
+                <div class="admin-pagination-bar">
+                    <span>
+                        <?= $totalItems > 0 ? "Menampilkan {$startIndex}-{$endIndex} dari {$totalItems} aset" : 'Menampilkan 0 dari 0 aset' ?>
+                    </span>
+                    <?php if ($totalItems > 0): ?>
+                        <div class="admin-pagination-btns">
+                            <?php
+                            $prevUrl = '/admin/assets?' . http_build_query(array_merge($baseParams, ['page' => max(1, $currentPage - 1)]));
+                            $nextUrl = '/admin/assets?' . http_build_query(array_merge($baseParams, ['page' => min($totalPages, $currentPage + 1)]));
+                            ?>
+                            <a href="<?= $currentPage <= 1 ? '#' : htmlspecialchars($prevUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $currentPage <= 1 ? 'disabled pe-none opacity-50' : '' ?>">
+                                <i class="bi bi-chevron-left"></i>
+                            </a>
+
+                            <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                                <?php $pageUrl = '/admin/assets?' . http_build_query(array_merge($baseParams, ['page' => $i])); ?>
+                                <a href="<?= htmlspecialchars($pageUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $i === $currentPage ? 'active' : '' ?>">
+                                    <?= $i ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <a href="<?= $currentPage >= $totalPages ? '#' : htmlspecialchars($nextUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $currentPage >= $totalPages ? 'disabled pe-none opacity-50' : '' ?>">
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </main>
@@ -180,382 +273,8 @@ if (count($words) >= 2) {
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
     <script>
-        const initialQueue = [{
-                id: 'mod-1',
-                title: 'Sci-Fi Holo UI Shader Package',
-                pipeline: 'HDRP',
-                category: 'Shader',
-                file_info: 'File: scifi_holo_v1.zip (32 MB)',
-                studio: 'CyberNet Studio',
-                unity_ver: 'Unity 2022.3 LTS',
-                price: 'Rp150.000',
-                price_num: 150000,
-                date: '15 Okt 2026',
-                time: '09:15 WIB',
-                status: 'Pending Review'
-            },
-            {
-                id: 'mod-2',
-                title: 'Procedural Stylized Grass System',
-                pipeline: 'URP',
-                category: 'VFX Partikel',
-                file_info: 'File: stylized_grass_v2.unitypackage (14 MB)',
-                studio: 'Nusantara Devs',
-                unity_ver: 'Unity 2021.3 LTS',
-                price: 'Gratis',
-                price_num: 0,
-                date: '16 Okt 2026',
-                time: '14:20 WIB',
-                status: 'Pending Review'
-            },
-            {
-                id: 'mod-3',
-                title: 'Volumetric Rain & Storm URP',
-                pipeline: 'URP',
-                category: 'VFX Partikel',
-                file_info: 'File: volumetric_rain_v1.2.unitypackage (48 MB)',
-                studio: 'Arga Studio',
-                unity_ver: 'Unity 2021.3 LTS',
-                price: 'Rp150.000',
-                price_num: 150000,
-                date: '14 Okt 2026',
-                time: '11:00 WIB',
-                status: 'Published'
-            }
-        ];
-
-        let moderationAssets = [];
-        const itemsPerPage = 5;
-        let currentPage = 1;
-
-        function parseIndoDateToObj(dateStr, fallbackId) {
-            if (dateStr) {
-                const raw = String(dateStr).trim();
-                const lower = raw.toLowerCase();
-                if (lower === 'hari ini') return new Date();
-                if (lower === 'kemarin') {
-                    const d = new Date();
-                    d.setDate(d.getDate() - 1);
-                    return d;
-                }
-                const monthMap = {
-                    jan: 0,
-                    januari: 0,
-                    feb: 1,
-                    februari: 1,
-                    mar: 2,
-                    maret: 2,
-                    apr: 3,
-                    april: 3,
-                    mei: 4,
-                    may: 4,
-                    jun: 5,
-                    juni: 5,
-                    jul: 6,
-                    juli: 6,
-                    agu: 7,
-                    agt: 7,
-                    agustus: 7,
-                    aug: 7,
-                    sep: 8,
-                    sept: 8,
-                    september: 8,
-                    okt: 9,
-                    oktober: 9,
-                    oct: 9,
-                    nov: 10,
-                    november: 10,
-                    des: 11,
-                    desember: 11,
-                    dec: 11
-                };
-                const indoMatch = lower.match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})/);
-                if (indoMatch) {
-                    const day = parseInt(indoMatch[1], 10);
-                    const monIdx = monthMap[indoMatch[2]];
-                    const year = parseInt(indoMatch[3], 10);
-                    if (monIdx !== undefined && !isNaN(day) && !isNaN(year)) {
-                        return new Date(year, monIdx, day);
-                    }
-                }
-                const parsedDirect = new Date(raw);
-                if (!isNaN(parsedDirect.getTime())) return parsedDirect;
-            }
-            if (fallbackId) {
-                const tsMatch = String(fallbackId).match(/(\d{13})/);
-                if (tsMatch) {
-                    const fromTs = new Date(parseInt(tsMatch[1], 10));
-                    if (!isNaN(fromTs.getTime())) return fromTs;
-                }
-            }
-            return null;
-        }
-
-        function formatDaysAgoRealTime(dateStr, fallbackId, storedTime) {
-            const targetDate = parseIndoDateToObj(dateStr, fallbackId);
-            if (!targetDate) {
-                return (storedTime && storedTime !== 'Baru saja' && storedTime !== 'WIB') ? storedTime : 'Hari ini';
-            }
-            const now = new Date();
-            const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const startTarget = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
-            const diffDays = Math.floor((startToday - startTarget) / (1000 * 60 * 60 * 24));
-            if (diffDays <= 0) return 'Hari ini';
-            if (diffDays === 1) return 'Kemarin';
-            return `${diffDays} hari yang lalu`;
-        }
-
-        function syncCategoryFilterOptions() {
-            const selectEl = document.getElementById('filterModerationCategory');
-            if (!selectEl) return;
-
-            try {
-                const adminCats = JSON.parse(localStorage.getItem('indofx_admin_categories'));
-                if (Array.isArray(adminCats) && adminCats.length > 0) {
-                    const currentVal = selectEl.value;
-                    selectEl.innerHTML = '<option value="all">Semua Kategori</option>' +
-                        adminCats.map(cat =>
-                            `<option value="${String(cat.name).replace(/"/g, '&quot;')}">${cat.name}</option>`
-                        ).join('');
-                    selectEl.value = currentVal || 'all';
-                }
-            } catch (e) {}
-        }
-
-        function loadModerationData() {
-            try {
-                const stored = localStorage.getItem('indofx_moderation_queue');
-                if (stored) {
-                    moderationAssets = JSON.parse(stored);
-                } else {
-                    moderationAssets = [...initialQueue];
-                    localStorage.setItem('indofx_moderation_queue', JSON.stringify(moderationAssets));
-                }
-            } catch (e) {
-                moderationAssets = [...initialQueue];
-            }
-
-            Object.keys(localStorage).forEach(key => {
-                if (key.startsWith('indofx_seller_assets_')) {
-                    try {
-                        const sAssets = JSON.parse(localStorage.getItem(key)) || [];
-                        sAssets.forEach(sa => {
-                            const exists = moderationAssets.some(m => String(m.id) === String(sa.id) || m.title === sa.title);
-                            if (!exists) {
-                                moderationAssets.unshift({
-                                    id: sa.id || ('asset-' + Date.now()),
-                                    title: sa.title,
-                                    pipeline: Array.isArray(sa.pipelines) ? (sa.pipelines[0] || 'Built-in') : (sa.pipelines || 'Built-in'),
-                                    pipelines: Array.isArray(sa.pipelines) ? sa.pipelines : [sa.pipelines || 'Built-in'],
-                                    category: sa.category || 'VFX Partikel',
-                                    license: sa.license || 'Komersial',
-                                    file_info: sa.file_info || ('File: ' + sa.title.toLowerCase().replace(/[^a-z0-9]/g, '_') + '.unitypackage (24 MB)'),
-                                    studio: sa.creator || sa.seller || 'Studio Kreator',
-                                    unity_ver: sa.unity_version ? ('Unity ' + sa.unity_version + ' LTS') : 'Unity 2022.3 LTS',
-                                    price: typeof sa.price === 'number' ? ('Rp' + sa.price.toLocaleString('id-ID')) : (sa.price || 'Gratis'),
-                                    price_num: parseFloat(String(sa.price).replace(/[^0-9]/g, '')) || 0,
-                                    date: sa.created_at || sa.date || 'Hari ini',
-                                    description: sa.description || '',
-                                    how_to_use: sa.how_to_use || '',
-                                    image: sa.image || '',
-                                    images: Array.isArray(sa.images) ? sa.images : (sa.image ? [sa.image] : []),
-                                    video_url: sa.video_url || '',
-                                    status: sa.status === 'Disetujui' ? 'Published' : (sa.status || 'Pending Review'),
-                                    seller_key: key
-                                });
-                            }
-                        });
-                    } catch (e) {}
-                }
-            });
-
-            localStorage.setItem('indofx_moderation_queue', JSON.stringify(moderationAssets));
-
-            const pendingCount = moderationAssets.filter(a => a.status === 'Pending' || a.status === 'Pending Review').length;
-            document.getElementById('sidebarModerationBadge').innerText = pendingCount;
-
-            try {
-                const sReqs = JSON.parse(localStorage.getItem('indofx_seller_requests')) || [];
-                const pReqs = sReqs.filter(r => r.status === 'Menunggu').length;
-                document.getElementById('sidebarSellerBadge').innerText = pReqs;
-            } catch (e) {}
-
-            renderModerationTable();
-        }
-
-        function renderModerationTable() {
-            const tbody = document.getElementById('moderationTableBody');
-            const keyword = document.getElementById('adminFilterAssetInput').value.toLowerCase().trim();
-            const statusFilter = document.getElementById('filterModerationStatus').value;
-            const categoryFilter = document.getElementById('filterModerationCategory').value;
-
-            const filtered = moderationAssets.filter(item => {
-                const matchKeyword = !keyword ||
-                    (item.title && item.title.toLowerCase().includes(keyword)) ||
-                    (item.studio && item.studio.toLowerCase().includes(keyword));
-
-                const itemStatusNormalized = (item.status === 'Disetujui' ? 'Published' : (item.status === 'Pending' ? 'Pending Review' : item.status));
-                const matchStatus = statusFilter === 'all' || itemStatusNormalized === statusFilter;
-                const matchCategory = categoryFilter === 'all' ||
-                    (item.category && item.category.toLowerCase().trim() === categoryFilter.toLowerCase().trim());
-
-                return matchKeyword && matchStatus && matchCategory;
-            });
-
-            const totalItems = filtered.length;
-            const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
-
-            if (currentPage > totalPages) currentPage = totalPages;
-            if (currentPage < 1) currentPage = 1;
-
-            if (totalItems === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="7" class="text-center py-4 text-muted small">
-                            Tidak ada antrean moderasi yang cocok dengan kriteria pencarian.
-                        </td>
-                    </tr>
-                `;
-                document.getElementById('assetPaginationInfoText').innerText = 'Menampilkan 0 dari 0 aset';
-                document.getElementById('assetPaginationBtnsContainer').innerHTML = '';
-                return;
-            }
-
-            const startIndex = (currentPage - 1) * itemsPerPage;
-            const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
-            const pageData = filtered.slice(startIndex, endIndex);
-
-            tbody.innerHTML = pageData.map(item => {
-                const pipe = item.pipeline || (Array.isArray(item.pipelines) ? item.pipelines[0] : 'URP');
-                let pipeClass = 'badge-pipe-urp';
-                if (pipe.toLowerCase().includes('hdrp')) pipeClass = 'badge-pipe-hdrp';
-                if (pipe.toLowerCase().includes('built')) pipeClass = 'badge-pipe-builtin';
-
-                const isPublished = (item.status === 'Published' || item.status === 'Disetujui');
-                const isRejected = (item.status === 'Ditolak');
-
-                let statusBadge = `<span class="badge-status-review">Pending Review</span>`;
-                if (isPublished) {
-                    statusBadge = `<span class="badge-status-published">Published</span>`;
-                } else if (isRejected) {
-                    statusBadge = `<span class="badge-status-blocked">Ditolak</span>`;
-                }
-
-                const rawPriceNum = (typeof item.price_num === 'number') ?
-                    item.price_num :
-                    (parseFloat(String(item.price || '0').replace(/[^0-9]/g, '')) || 0);
-                const allPipesParam = Array.isArray(item.pipelines) && item.pipelines.length > 0 ?
-                    item.pipelines.join(', ') :
-                    pipe;
-
-                const publicDetailUrl = `/asset/detail?id=${encodeURIComponent(item.id)}` +
-                    `&title=${encodeURIComponent(item.title)}` +
-                    `&category=${encodeURIComponent(item.category || 'VFX Partikel')}` +
-                    `&creator=${encodeURIComponent(item.studio || 'Studio Kreator')}` +
-                    `&price=${encodeURIComponent(rawPriceNum)}` +
-                    `&pipeline=${encodeURIComponent(allPipesParam)}`;
-
-                const actionBtn = isPublished ?
-                    `
-                        <a href="${publicDetailUrl}" class="btn-admin-public">
-                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
-                                <rect x="2" y="2" width="12" height="12" rx="2.5" />
-                                <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
-                                <line x1="5.5" y1="8" x2="10.5" y2="8" />
-                                <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
-                            </svg>
-                            <span>Halaman Publik</span>
-                        </a>
-                    ` :
-                    `
-                        <a href="/admin/assets/review?id=${encodeURIComponent(item.id)}" class="btn-admin-detail">
-                            <i class="bi bi-file-earmark-text"></i> Detail
-                        </a>
-                    `;
-
-                const displayDate = item.date || item.created_at || 'Hari ini';
-                const relativeDayLabel = formatDaysAgoRealTime(displayDate, item.id, item.time);
-
-                return `
-                    <tr>
-                        <td>
-                            <div class="d-inline-flex align-items-center gap-2 flex-nowrap">
-                                <span class="fw-bold text-dark text-nowrap">${item.title}</span>
-                                <span class="badge-pipe-admin ${pipeClass}">${pipe}</span>
-                            </div>
-                            <div class="text-muted small" style="font-size: 0.73rem;">${item.file_info}</div>
-                        </td>
-                        <td class="fw-bold text-dark cell-nowrap">${item.studio}</td>
-                        <td class="text-dark cell-nowrap">${item.unity_ver || 'Unity 2022.3 LTS'}</td>
-                        <td class="fw-bold text-dark cell-nowrap">${item.price}</td>
-                        <td class="cell-nowrap">
-                            <div class="text-dark">${displayDate}</div>
-                            <div class="text-muted small" style="font-size: 0.72rem;">${relativeDayLabel}</div>
-                        </td>
-                        <td class="cell-nowrap">${statusBadge}</td>
-                        <td class="text-end pe-3 cell-nowrap">${actionBtn}</td>
-                    </tr>
-                `;
-            }).join('');
-
-            document.getElementById('assetPaginationInfoText').innerText =
-                `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} aset`;
-            renderAssetPaginationControls(totalPages);
-        }
-
-        function renderAssetPaginationControls(totalPages) {
-            const container = document.getElementById('assetPaginationBtnsContainer');
-            let btnsHtml = '';
-
-            btnsHtml += `
-                <button type="button" class="btn-page-admin" ${currentPage === 1 ? 'disabled' : ''} onclick="goToAssetPage(${currentPage - 1})">
-                    <i class="bi bi-chevron-left"></i>
-                </button>
-            `;
-
-            for (let i = 1; i <= totalPages; i++) {
-                btnsHtml += `
-                    <button type="button" class="btn-page-admin ${i === currentPage ? 'active' : ''}" onclick="goToAssetPage(${i})">
-                        ${i}
-                    </button>
-                `;
-            }
-
-            btnsHtml += `
-                <button type="button" class="btn-page-admin" ${currentPage === totalPages ? 'disabled' : ''} onclick="goToAssetPage(${currentPage + 1})">
-                    <i class="bi bi-chevron-right"></i>
-                </button>
-            `;
-
-            container.innerHTML = btnsHtml;
-        }
-
-        function goToAssetPage(page) {
-            currentPage = page;
-            renderModerationTable();
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
-            syncCategoryFilterOptions();
-            loadModerationData();
-
-            document.getElementById('adminFilterAssetInput').addEventListener('input', function() {
-                currentPage = 1;
-                renderModerationTable();
-            });
-
-            document.getElementById('filterModerationStatus').addEventListener('change', function() {
-                currentPage = 1;
-                renderModerationTable();
-            });
-
-            document.getElementById('filterModerationCategory').addEventListener('change', function() {
-                currentPage = 1;
-                renderModerationTable();
-            });
-
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');
             if (btn && menu) {
