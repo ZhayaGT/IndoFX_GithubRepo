@@ -27,9 +27,18 @@ class SupabaseStorage
                 ? $this->baseUrl . '/storage/v1/object/public/' . $bucket . '/' . ltrim($objectPath, '/')
                 : $objectPath;
         }
+        if ($bucket === 'game-assets' && str_starts_with($objectPath, 'payout-proofs/')) {
+            return 'storage/uploads/payout-proofs/' . basename($objectPath);
+        }
         $folder = $bucket === 'asset-previews' ? 'asset_previews'
             : (str_starts_with($objectPath, 'Files/seller_samples/') ? 'seller_samples' : 'asset_files');
         return '/uploads/' . $folder . '/' . basename($objectPath);
+    }
+
+    private function localFile(string $bucket, string $objectPath): string
+    {
+        $path = $this->storedPath($bucket, $objectPath);
+        return BASE_PATH . (str_starts_with($path, 'storage/') ? '/' : '/public') . $path;
     }
 
     /**
@@ -38,7 +47,7 @@ class SupabaseStorage
     public function upload(string $bucket, string $objectPath, string $tmpFilePath, string $mimeType = 'application/octet-stream'): bool
     {
         if ($this->usesLocalStorage()) {
-            $destination = BASE_PATH . '/public' . $this->storedPath($bucket, $objectPath);
+            $destination = $this->localFile($bucket, $objectPath);
             if (!is_dir(dirname($destination)) && !mkdir(dirname($destination), 0775, true)) {
                 throw new \RuntimeException('Direktori unggahan tidak dapat dibuat.');
             }
@@ -91,7 +100,7 @@ class SupabaseStorage
     public function delete(string $bucket, string $objectPath): bool
     {
         if ($this->usesLocalStorage()) {
-            $file = BASE_PATH . '/public' . $this->storedPath($bucket, $objectPath);
+            $file = $this->localFile($bucket, $objectPath);
             return !is_file($file) || unlink($file);
         }
         $objectPath = ltrim($objectPath, '/');

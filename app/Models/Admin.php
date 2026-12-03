@@ -184,4 +184,238 @@ class Admin extends Model
         }
         return $id;
     }
+
+    public function getSidebarBadges(): array
+    {
+        $pendingAssets = (int) $this->db->query("
+            SELECT COUNT(*) FROM assets
+            WHERE deleted_at IS NULL AND LOWER(status::text) IN ('pending', 'pending review')
+        ")->fetchColumn();
+
+        $pendingSellers = 0;
+        try {
+            $pendingSellers = (int) $this->db->query("
+                SELECT COUNT(*) FROM seller_profiles
+                WHERE LOWER(COALESCE(status, 'pending')) = 'pending'
+            ")->fetchColumn();
+        } catch (\Throwable $e) {
+            $pendingSellers = 0;
+        }
+
+        $pendingPayouts = 0;
+        try {
+            $pendingPayouts = (int) $this->db->query("
+                SELECT COUNT(*) FROM payout_requests
+                WHERE LOWER(status::text) IN ('pending', 'menunggu')
+            ")->fetchColumn();
+        } catch (\Throwable $e) {
+            $pendingPayouts = 0;
+        }
+
+        return [
+            'pending_assets'  => $pendingAssets,
+            'pending_sellers' => $pendingSellers,
+            'pending_payouts' => $pendingPayouts,
+        ];
+    }
+
+    public function getCommissionPercent(): float
+    {
+        $fallback = (float) ($_ENV['PLATFORM_COMMISSION_PERCENT'] ?? getenv('PLATFORM_COMMISSION_PERCENT') ?: 15);
+        try {
+            $stmt = $this->db->query("SELECT setting_value FROM platform_settings WHERE setting_key = 'commission_percent' LIMIT 1");
+            $val  = $stmt ? $stmt->fetchColumn() : false;
+            if ($val !== false && is_numeric($val)) {
+                return max(0.0, min(100.0, (float) $val));
+            }
+        } catch (\Throwable $e) {
+        }
+        return max(0.0, min(100.0, $fallback));
+    }
+
+    public function getPaginatedPayoutRequests(array $filters = [], int $limit = 10, int $offset = 0): array
+    {
+        $where  = ["1=1"];
+        $params = [];
+
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            $where[]      = "(pr.withdrawal_code ILIKE :q OR COALESCE(sp.store_name, up.name, u.email) ILIKE :seller_query)";
+            $params[':q'] = $params[':seller_query'] = '%' . $search . '%';
+        }
+
+        $status = trim((string) ($filters['status'] ?? 'all'));
+        if ($status !== '' && $status !== 'all') {
+            if ($status === 'Menunggu') {
+                $where[] = "LOWER(pr.status) IN ('pending', 'menunggu')";
+            } elseif ($status === 'Berhasil') {
+                $where[] = "LOWER(pr.status) IN ('approved', 'success', 'berhasil')";
+            } elseif ($status === 'Gagal') {
+                $where[] = "LOWER(pr.status) IN ('rejected', 'failed', 'gagal')";
+            }
+        }
+
+        $sortSql = ($filters['sort'] ?? 'newest') === 'oldest'
+            ? "pr.created_at ASC"
+            : "CASE WHEN LOWER(pr.status) IN ('pending', 'menunggu') THEN 0 ELSE 1 END ASC, pr.created_at DESC";
+
+        $whereSql = implode(' AND ', $where);
+
+        $countStmt = $this->db->prepare("
+            SELECT COUNT(*)
+            FROM payout_requests pr
+            INNER JOIN users u ON pr.seller_id = u.id
+            LEFT JOIN seller_profiles sp ON pr.seller_id = sp.user_id
+            LEFT JOIN user_profiles up ON pr.seller_id = up.user_id
+            WHERE {$whereSql}
+        ");
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetchColumn();
+
+        $sql = "
+            SELECT
+                pr.*,
+                COALESCE(NULLIF(sp.store_name, ''), NULLIF(up.name, ''), split_part(u.email, '@', 1)) AS seller_name
+            FROM payout_requests pr
+            INNER JOIN users u ON pr.seller_id = u.id
+            LEFT JOIN seller_profiles sp ON pr.seller_id = sp.user_id
+            LEFT JOIN user_profiles up ON pr.seller_id = up.user_id
+            WHERE {$whereSql}
+            ORDER BY {$sortSql}
+            LIMIT :limit OFFSET :offset
+        ";
+
+        $stmt = $this->db->prepare($sql);
+        foreach ($params as $k => $v) {
+            $stmt->bindValue($k, $v);
+        }
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return [
+            'items' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+            'total' => $total,
+        ];
+    }
+
+    public function getPayoutById(int $id): ?array
+    {
+        $stmt = $this->db->prepare("
+            SELECT
+                pr.*,
+                COALESCE(NULLIF(sp.store_name, ''), NULLIF(up.name, ''), split_part(u.email, '@', 1)) AS seller_name
+            FROM payout_requests pr
+            INNER JOIN users u ON pr.seller_id = u.id
+            LEFT JOIN seller_profiles sp ON pr.seller_id = sp.user_id
+            LEFT JOIN user_profiles up ON pr.seller_id = up.user_id
+            WHERE pr.id = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    public function approvePayoutRequest(int $id, string $refNumber, string $proofPath, string $proofName, int $adminId): bool
+    {
+        $stmt = $this->db->prepare("
+            UPDATE payout_requests
+            SET status = 'approved',
+                ref_number = :ref,
+                proof_file_path = :path,
+                proof_file_name = :fname,
+                reject_reason = NULL,
+                reviewed_by = :admin_id,
+                reviewed_at = NOW(),
+                updated_at = NOW()
+            WHERE id = :id AND LOWER(status) IN ('pending', 'menunggu')
+        ");
+        $stmt->execute([
+            ':id'       => $id,
+            ':ref'      => $refNumber,
+            ':path'     => $proofPath,
+            ':fname'    => $proofName,
+            ':admin_id' => $adminId,
+        ]);
+        return $stmt->rowCount() > 0;
+    }
+
+    public function rejectPayoutRequest(int $id, string $reason, int $adminId): bool
+    {
+        $stmt = $this->db->prepare("
+            UPDATE payout_requests
+            SET status = 'rejected',
+                reject_reason = :reason,
+                reviewed_by = :admin_id,
+                reviewed_at = NOW(),
+                updated_at = NOW()
+            WHERE id = :id AND LOWER(status) IN ('pending', 'menunggu')
+        ");
+        $stmt->execute([
+            ':id'       => $id,
+            ':reason'   => $reason,
+            ':admin_id' => $adminId,
+        ]);
+        return $stmt->rowCount() > 0;
+    }
+
+    // =========================================================================
+    // PENGATURAN BIAYA LAYANAN & KOMISI (/admin/service-fees)
+    // =========================================================================
+
+    public function getPlatformFeeLogs(int $limit = 15): array
+    {
+        try {
+            $stmt = $this->db->prepare("
+                SELECT id, commission_percent, note, created_at
+                FROM platform_fee_logs
+                ORDER BY created_at DESC, id DESC
+                LIMIT :limit
+            ");
+            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    public function updatePlatformCommission(float $commissionPercent, string $note, int $adminId): void
+    {
+        $cleanPercent = round(max(0.0, min(100.0, $commissionPercent)), 2);
+        $cleanNote    = trim($note) !== ''
+            ? trim($note)
+            : 'Pembaruan persentase komisi platform menjadi ' . $cleanPercent . '%.';
+
+        $this->db->beginTransaction();
+        try {
+            $stmtSet = $this->db->prepare("
+                INSERT INTO platform_settings (setting_key, setting_value, updated_by, updated_at)
+                VALUES ('commission_percent', :val, :admin_id, NOW())
+                ON CONFLICT (setting_key)
+                DO UPDATE SET setting_value = EXCLUDED.setting_value,
+                              updated_by = EXCLUDED.updated_by,
+                              updated_at = NOW()
+            ");
+            $stmtSet->execute([
+                ':val'      => (string) $cleanPercent,
+                ':admin_id' => $adminId,
+            ]);
+
+            $stmtLog = $this->db->prepare("
+                INSERT INTO platform_fee_logs (commission_percent, note, changed_by, created_at)
+                VALUES (:comm, :note, :admin_id, NOW())
+            ");
+            $stmtLog->execute([
+                ':comm'     => $cleanPercent,
+                ':note'     => $cleanNote,
+                ':admin_id' => $adminId,
+            ]);
+
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
 }

@@ -90,6 +90,12 @@ $adminInitials = 'AP';
                 <a href="/admin/transactions" class="admin-sidebar-link">
                     <span><i class="bi bi-currency-dollar me-2"></i>Monitor Transaksi</span>
                 </a>
+                <a href="/admin/payouts" class="admin-sidebar-link">
+                    <span><i class="bi bi-wallet2 me-2"></i>Verifikasi Penarikan</span>
+                </a>
+                <a href="/admin/service-fees" class="admin-sidebar-link">
+                    <span><i class="bi bi-gear me-2"></i>Biaya Layanan</span>
+                </a>
             </nav>
         </aside>
 

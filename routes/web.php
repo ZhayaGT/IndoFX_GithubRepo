@@ -31,6 +31,7 @@ $router->add('GET', '/seller/register', 'AuthController', 'sellerRegister');
 // 3. PROFIL & KELOLA PROFIL
 // ==========================================
 $router->add('GET', '/dashboard/withdrawals', 'SellerDashboardController', 'withdrawals');
+$router->add('POST', '/dashboard/withdrawals', 'SellerDashboardController', 'storeWithdrawal');
 
 // 1. Profil Publik (Tanpa Sidebar - Untuk dilihat orang lain)
 $router->add('GET', '/creator/profile', 'ProfileController', 'publicProfile');
@@ -118,9 +119,17 @@ $router->post('/api/reviews/add', function () {
 // ==========================================
 
 foreach (['/admin', '/admin/dashboard', '/admin/users', '/admin/assets', '/admin/assets/review',
-    '/admin/categories', '/admin/seller-requests', '/admin/transactions', '/admin/payouts', '/admin/service-fees'] as $path) {
+    '/admin/categories', '/admin/seller-requests', '/admin/transactions'] as $path) {
     $router->add('GET', $path, 'AdminController', 'page');
 }
 $router->add('GET', '/api/admin/data', 'AdminController', 'data');
 $router->add('POST', '/api/admin/save', 'AdminController', 'save');
 $router->add('GET', '/admin/download', 'AdminController', 'download');
+
+$router->add('GET', '/admin/payouts', 'AdminController', 'payouts');
+$router->add('POST', '/admin/payouts/approve', 'AdminController', 'approvePayout');
+$router->add('POST', '/admin/payouts/reject', 'AdminController', 'rejectPayout');
+$router->add('GET', '/admin/payouts/proof', 'AdminController', 'downloadPayoutProof');
+$router->add('GET', '/admin/service-fees', 'AdminController', 'serviceFees');
+$router->add('POST', '/admin/service-fees/update', 'AdminController', 'updateServiceFees');
+$router->add('GET', '/dashboard/withdrawals/proof', 'AdminController', 'downloadPayoutProof');
