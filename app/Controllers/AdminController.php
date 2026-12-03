@@ -140,7 +140,8 @@ class AdminController extends Controller
             http_response_code(404);
             exit('Berkas tidak ditemukan.');
         }
-        $sql = ($_GET['type'] ?? '') === 'sample'
+        $isSample = ($_GET['type'] ?? '') === 'sample';
+        $sql = $isSample
             ? 'SELECT sample_asset_path AS file_path FROM seller_profiles WHERE user_id=:id'
             : 'SELECT file_path FROM asset_files WHERE id=:id';
         $stmt = Database::getInstance()->getConnection()->prepare($sql);
@@ -149,6 +150,12 @@ class AdminController extends Controller
         if (!$path) {
             http_response_code(404);
             exit('Berkas tidak ditemukan.');
+        }
+        if ($isSample && preg_match('~^Files/seller_samples/([a-zA-Z0-9_.-]+)$~D', $path, $matches)) {
+            $localSample = BASE_PATH . '/public/uploads/seller_samples/' . $matches[1];
+            if (is_file($localSample) && !is_link($localSample)) {
+                $path = '/uploads/seller_samples/' . $matches[1];
+            }
         }
         if (str_starts_with($path, 'Files/')) {
             $url = (new \IndoFX\Services\SupabaseStorage())->createSignedUrl('game-assets', $path, 120);

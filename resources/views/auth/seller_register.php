@@ -2,8 +2,8 @@
 $userName        = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? '');
 $userEmail       = (string) ($_SESSION['email'] ?? '');
 $existingRequest = $existingRequest ?? null;
-$reqStatus       = strtolower((string) ($existingRequest['status'] ?? ''));
-$isPending       = ($reqStatus === 'pending review');
+$reqStatus       = strtolower(trim((string) ($existingRequest['status'] ?? '')));
+$isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -22,8 +22,8 @@ $isPending       = ($reqStatus === 'pending review');
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    <!-- Stylesheet Eksternal Murni -->
     <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/seller-register.css">
 </head>
 
 <body class="seller-register-body d-flex flex-column min-vh-100">
@@ -117,7 +117,8 @@ $isPending       = ($reqStatus === 'pending review');
                 <div class="mb-3">
                     <label class="form-label-custom" for="regAssetFile">Contoh Aset</label>
                     <input type="file" name="sample_asset" id="regAssetFile" class="form-control form-control-custom"
-                        accept=".unitypackage,.zip,.rar,.fbx" required <?= $isPending ? 'disabled' : '' ?>>
+                        accept=".unitypackage,.zip,.rar,.fbx" aria-describedby="sampleAssetHelp" required <?= $isPending ? 'disabled' : '' ?>>
+                    <div class="form-text" id="sampleAssetHelp">Format Unitypackage, ZIP, RAR, atau FBX. Maksimal 50 MB.</div>
                 </div>
 
                 <!-- 6. Deskripsi Aset -->
@@ -138,8 +139,9 @@ $isPending       = ($reqStatus === 'pending review');
                 <div class="mb-3 form-check-terms">
                     <input class="form-check-input" type="checkbox" name="agree_terms" id="checkTerms" value="1" required <?= $isPending ? 'disabled' : '' ?>>
                     <label class="form-check-label" for="checkTerms">
-                        Saya telah menyetujui <span class="link-terms" onclick="openTermsModal()">Syarat dan Ketentuan</span>
+                        Saya menyetujui
                     </label>
+                    <button type="button" class="link-terms btn btn-link p-0 text-start" data-bs-toggle="modal" data-bs-target="#modalTerms">Syarat dan Ketentuan</button>
                 </div>
 
                 <!-- 9. Tombol Daftar Oranye -->
@@ -196,16 +198,6 @@ $isPending       = ($reqStatus === 'pending review');
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <script>
-        let modalTermsInstance = null;
-
-        function openTermsModal() {
-            if (!modalTermsInstance) {
-                modalTermsInstance = new bootstrap.Modal(document.getElementById('modalTerms'));
-            }
-            modalTermsInstance.show();
-        }
-    </script>
 </body>
 
 </html>

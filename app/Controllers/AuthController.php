@@ -234,7 +234,7 @@ class AuthController extends Controller
         $db = \IndoFX\Core\Database::getInstance()->getConnection();
         $stmtCheck = $db->prepare("SELECT status FROM seller_profiles WHERE user_id = :id LIMIT 1");
         $stmtCheck->execute([':id' => $userId]);
-        if (strtolower((string) $stmtCheck->fetchColumn()) === 'pending') {
+        if (in_array(strtolower(trim((string) $stmtCheck->fetchColumn())), ['pending', 'pending review'], true)) {
             $_SESSION['error_msg'] = 'Pengajuan Anda sebelumnya masih dalam proses peninjauan Admin.';
             $this->redirect('/seller/register');
         }
@@ -308,7 +308,7 @@ class AuthController extends Controller
                 'address'           => $address,
                 'reason'            => $reason,
                 'portfolio_url'     => $portfolioUrl !== '' ? $portfolioUrl : null,
-                'sample_asset_path' => $storage->storedPath('game-assets', $sampleAssetPath),
+                'sample_asset_path' => $sampleAssetPath,
                 'sample_asset_desc' => $assetDesc
             ]);
 
