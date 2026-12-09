@@ -155,7 +155,7 @@ $adminInitials = 'AP';
                                 <th scope="col" class="cell-nowrap">Penjual / Studio</th>
                                 <th scope="col" class="cell-nowrap">Versi Unity</th>
                                 <th scope="col" class="cell-nowrap">Harga</th>
-                                <th scope="col" class="cell-nowrap">Tanggal Masuk &darr;</th>
+                                <th scope="col" class="cell-nowrap" id="sortDateHeader" onclick="toggleDateSortOrder()" title="Klik untuk mengurutkan berdasarkan Tanggal Masuk (ASC / DESC)" style="cursor: pointer; user-select: none;">Tanggal Masuk &darr;</th>
                                 <th scope="col" class="cell-nowrap">Status Moderasi</th>
                                 <th scope="col" class="text-end pe-3 cell-nowrap">Aksi Peninjauan</th>
                             </tr>
@@ -350,6 +350,24 @@ $adminInitials = 'AP';
 
         let allModerationAssets = [];
         let modalReviewInstance = null;
+        let dateSortDirection = null; // null = default awal, 'asc' = Terlama -> Terbaru (↑), 'desc' = Terbaru -> Terlama (↓)
+
+        function toggleDateSortOrder() {
+            dateSortDirection = (dateSortDirection === 'asc') ? 'desc' : 'asc';
+            const headerEl = document.getElementById('sortDateHeader');
+            if (headerEl) {
+                headerEl.innerHTML = dateSortDirection === 'asc' ?
+                    'Tanggal Masuk &uarr;' :
+                    'Tanggal Masuk &darr;';
+            }
+            renderModerationTable();
+        }
+
+        function getItemSortTimestamp(item) {
+            const rawDate = item.date || item.created_at || '';
+            const parsed = parseIndoDateToObj(rawDate, item.id);
+            return parsed ? parsed.getTime() : 0;
+        }
 
         function getPlatformCommissionPercent() {
             try {
@@ -655,7 +673,14 @@ $adminInitials = 'AP';
                 return;
             }
 
-            const displayItems = allModerationAssets.slice(0, 5);
+            let sourceList = [...allModerationAssets];
+            if (dateSortDirection === 'asc') {
+                sourceList.sort((a, b) => getItemSortTimestamp(a) - getItemSortTimestamp(b));
+            } else if (dateSortDirection === 'desc') {
+                sourceList.sort((a, b) => getItemSortTimestamp(b) - getItemSortTimestamp(a));
+            }
+
+            const displayItems = sourceList.slice(0, 5);
 
             tbody.innerHTML = displayItems.map(item => {
                 const pipe = item.pipeline || (Array.isArray(item.pipelines) ? item.pipelines[0] : 'URP');

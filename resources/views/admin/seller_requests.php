@@ -167,7 +167,7 @@ $adminInitials = 'AP';
                                 <th scope="col" style="width: 28%;">Pengguna</th>
                                 <th scope="col" style="width: 26%;">Email</th>
                                 <th scope="col" style="width: 16%;">Status Akun</th>
-                                <th scope="col" style="width: 18%;">Tanggal Bergabung</th>
+                                <th scope="col" id="sortJoinDateHeader" onclick="toggleJoinDateSortOrder()" title="Klik untuk mengurutkan berdasarkan Tanggal Bergabung (ASC / DESC)" style="width: 18%; cursor: pointer; user-select: none;">Tanggal Bergabung &darr;</th>
                                 <th scope="col" class="text-end pe-4" style="width: 12%;">Aksi</th>
                             </tr>
                         </thead>
@@ -417,6 +417,90 @@ $adminInitials = 'AP';
         // Konfigurasi Paginasi: 5 baris per halaman
         const itemsPerPage = 5;
         let currentPage = 1;
+        let joinDateSortDirection = null; // null = default awal, 'asc' = Terlama -> Terbaru (↑), 'desc' = Terbaru -> Terlama (↓)
+
+        function toggleJoinDateSortOrder() {
+            joinDateSortDirection = (joinDateSortDirection === 'asc') ? 'desc' : 'asc';
+            const headerEl = document.getElementById('sortJoinDateHeader');
+            if (headerEl) {
+                headerEl.innerHTML = joinDateSortDirection === 'asc' ?
+                    'Tanggal Bergabung &uarr;' :
+                    'Tanggal Bergabung &darr;';
+            }
+            currentPage = 1;
+            renderSellerTable();
+        }
+
+        function parseIndoDateToTimestamp(dateStr, fallbackId) {
+            if (dateStr && dateStr !== '-') {
+                const raw = String(dateStr).trim();
+                const lower = raw.toLowerCase();
+
+                if (lower === 'hari ini') return new Date().getTime();
+                if (lower === 'kemarin') {
+                    const d = new Date();
+                    d.setDate(d.getDate() - 1);
+                    return d.getTime();
+                }
+
+                const monthMap = {
+                    jan: 0,
+                    januari: 0,
+                    feb: 1,
+                    februari: 1,
+                    mar: 2,
+                    maret: 2,
+                    apr: 3,
+                    april: 3,
+                    mei: 4,
+                    may: 4,
+                    jun: 5,
+                    juni: 5,
+                    jul: 6,
+                    juli: 6,
+                    agu: 7,
+                    agt: 7,
+                    agustus: 7,
+                    aug: 7,
+                    sep: 8,
+                    sept: 8,
+                    september: 8,
+                    okt: 9,
+                    oktober: 9,
+                    oct: 9,
+                    nov: 10,
+                    november: 10,
+                    des: 11,
+                    desember: 11,
+                    dec: 11
+                };
+
+                const indoMatch = lower.match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})/);
+                if (indoMatch) {
+                    const day = parseInt(indoMatch[1], 10);
+                    const monIdx = monthMap[indoMatch[2]];
+                    const year = parseInt(indoMatch[3], 10);
+                    if (monIdx !== undefined && !isNaN(day) && !isNaN(year)) {
+                        return new Date(year, monIdx, day).getTime();
+                    }
+                }
+
+                const parsedDirect = new Date(raw);
+                if (!isNaN(parsedDirect.getTime())) {
+                    return parsedDirect.getTime();
+                }
+            }
+
+            if (fallbackId) {
+                const tsMatch = String(fallbackId).match(/(\d{13})/);
+                if (tsMatch) {
+                    const fromTs = new Date(parseInt(tsMatch[1], 10));
+                    if (!isNaN(fromTs.getTime())) return fromTs.getTime();
+                }
+            }
+
+            return 0;
+        }
 
         function resolveDisplayName(item) {
             const raw = item.name || item.full_name || item.store_name || (item.email ? item.email.split('@')[0] : 'Pengguna');
@@ -511,7 +595,7 @@ $adminInitials = 'AP';
             document.getElementById('statBlocked').innerText = blocked;
         }
 
-        // 3. RENDER TABEL DENGAN PAGINASI 5 DATA PER HALAMAN
+        // 3. RENDER TABEL DENGAN PAGINASI 5 DATA PER HALAMAN + SORTING TANGGAL BERGABUNG
         function renderSellerTable() {
             const tbody = document.getElementById('sellerTableBody');
             const keyword = document.getElementById('sellerSearchInput').value.toLowerCase().trim();
@@ -526,6 +610,18 @@ $adminInitials = 'AP';
                 const matchStatus = statusFilter === 'all' || item.status === statusFilter;
                 return matchKeyword && matchStatus;
             });
+
+            if (joinDateSortDirection === 'asc') {
+                filtered.sort((a, b) =>
+                    parseIndoDateToTimestamp(resolveDisplayDate(a), a.id) -
+                    parseIndoDateToTimestamp(resolveDisplayDate(b), b.id)
+                );
+            } else if (joinDateSortDirection === 'desc') {
+                filtered.sort((a, b) =>
+                    parseIndoDateToTimestamp(resolveDisplayDate(b), b.id) -
+                    parseIndoDateToTimestamp(resolveDisplayDate(a), a.id)
+                );
+            }
 
             const totalItems = filtered.length;
             const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
@@ -848,3 +944,4 @@ $adminInitials = 'AP';
 </body>
 
 </html>
+```[cite: 18]
