@@ -1,11 +1,3 @@
-<?php
-// Menangkap SUPABASE_URL dari .env menggunakan 3 metode untuk kompatibilitas server lokal/produksi
-$supabaseUrl = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
-
-// Merakit kerangka URL storage (pastikan .env kamu berisi URL yang benar)
-$storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
-?>
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -266,68 +258,68 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                     </div>
 
                     <!-- Wadah Kartu Katalog Dinamis (Looping PHP dari Database) -->
-                    <div class="row g-3">
-                        <?php foreach ($assets as $asset): ?>
-                            <div class="col-12 col-sm-6 col-lg-4"> 
-                                <div class="asset-card-figma h-100 d-flex flex-column">
-                                    
-                                    <!-- Thumbnail -->
-                                    <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
-                                        <?php 
-                                            $thumbnailFile = $asset['thumbnail'] ?? ''; 
-                                        
-                                            if (empty($thumbnailFile)) {
-                                                $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                            } elseif (strpos($thumbnailFile, 'http') === 0 || strpos($thumbnailFile, '/') === 0) {
-                                                $imageUrl = $thumbnailFile;
-                                            } else {
-                                                $imageUrl = $storageBasePath . $thumbnailFile;
-                                            }
-                                        ?>
-                                        <img src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($asset['title'] ?? 'Aset IndoFX') ?>" style="width: 100%; height: 175px; object-fit: cover;">
-                                    </a>
+                    <div id="catalogResultsContainer">
+                        <div class="row g-3">
+                            <?php foreach ($assets as $idx => $asset): ?>
+                                <?php
+                                $img       = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? ''), true, 480, 75);
+                                $loadAttrs = ($idx < 3) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+                                ?>
+                                <div class="col-12 col-sm-6 col-lg-4">
+                                    <div class="asset-card-figma h-100 d-flex flex-column">
+                                        <a href="/asset/detail?id=<?= urlencode((string) ($asset['public_id'] ?? '')) ?>" class="asset-thumb-wrapper d-block">
+                                            <?php
+                                            $img       = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? ''));
+                                            $loadAttrs = ($idx < 3) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+                                            ?>
+                                            <img src="<?= htmlspecialchars($img['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                                alt="<?= htmlspecialchars((string) ($asset['title'] ?? 'Aset IndoFX'), ENT_QUOTES, 'UTF-8') ?>"
+                                                <?= $loadAttrs ?>
+                                                style="width: 100%; height: 175px; aspect-ratio: 16 / 10; object-fit: cover;">
+                                        </a>
 
-                                    <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
-                                        <div>
-                                            <!-- Tautan Penjual Dinamis Menuju Profil -->
-                                            <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="text-decoration-none text-muted small seller-link-hover d-block mb-1">
-                                                <?= htmlspecialchars($asset['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
-                                            </a>
-                                            
-                                            <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="text-decoration-none d-block">
-                                                <h6 class="asset-name"><?= htmlspecialchars($asset['title'] ?? '') ?></h6>
-                                            </a>
-                                            
-                                            <!-- Badge Render Pipeline Dinamis -->
-                                            <div class="d-flex gap-1 mb-2 flex-wrap">
-                                                <?php 
-                                                $pipeline = $asset['render_pipeline'] ?? '';
+                                        <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
+                                            <div>
+                                                <!-- Tautan Penjual Dinamis Menuju Profil -->
+                                                <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="text-decoration-none text-muted small seller-link-hover d-block mb-1">
+                                                    <?= htmlspecialchars($asset['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
+                                                </a>
                                                 
-                                                if (stripos($pipeline, 'Built-in') !== false) {
-                                                    echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
-                                                }
-                                                if (stripos($pipeline, 'URP') !== false) {
-                                                    echo '<span class="badge-pipeline badge-pipeline-urp">URP</span> ';
-                                                }
-                                                if (stripos($pipeline, 'HDRP') !== false) {
-                                                    echo '<span class="badge-pipeline badge-pipeline-hdrp">HDRP</span> ';
-                                                }
-                                                if (stripos($pipeline, 'Any') !== false) {
-                                                    echo '<span class="badge-pipeline bg-secondary text-white border-0 px-2 rounded-1" style="font-size: 0.75rem;">Any</span>';
-                                                }
-                                                ?>
-                                            </div>
-                                        
-                                            <div class="d-flex justify-content-between align-items-center pt-1">
-                                                <span class="asset-price">
-                                                    <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
-                                                </span>
+                                                <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="text-decoration-none d-block">
+                                                    <h6 class="asset-name"><?= htmlspecialchars($asset['title'] ?? '') ?></h6>
+                                                </a>
+                                                
+                                                <!-- Badge Render Pipeline Dinamis -->
+                                                <div class="d-flex gap-1 mb-2 flex-wrap">
+                                                    <?php 
+                                                    $pipeline = $asset['render_pipeline'] ?? '';
+                                                    
+                                                    if (stripos($pipeline, 'Built-in') !== false) {
+                                                        echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
+                                                    }
+                                                    if (stripos($pipeline, 'URP') !== false) {
+                                                        echo '<span class="badge-pipeline badge-pipeline-urp">URP</span> ';
+                                                    }
+                                                    if (stripos($pipeline, 'HDRP') !== false) {
+                                                        echo '<span class="badge-pipeline badge-pipeline-hdrp">HDRP</span> ';
+                                                    }
+                                                    if (stripos($pipeline, 'Any') !== false) {
+                                                        echo '<span class="badge-pipeline bg-secondary text-white border-0 px-2 rounded-1" style="font-size: 0.75rem;">Any</span>';
+                                                    }
+                                                    ?>
+                                                </div>
+                                            
+                                                <div class="d-flex justify-content-between align-items-center pt-1">
+                                                    <span class="asset-price">
+                                                        <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        <?php endforeach; ?>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
                     
                     <?php 
@@ -397,6 +389,87 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/assets/js/navbar-auth.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const filterForm = document.getElementById('filterSidebarForm');
+            const sortForm = document.getElementById('sortForm');
+            const resultsContainer = document.getElementById('catalogResultsContainer');
+            let debounceTimer = null;
+
+            async function fetchFilteredCatalog(url) {
+                if (!resultsContainer) {
+                    window.location.href = url;
+                    return;
+                }
+                resultsContainer.style.opacity = '0.55';
+                resultsContainer.style.pointerEvents = 'none';
+
+                try {
+                    const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    const html = await res.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const nextContent = doc.getElementById('catalogResultsContainer');
+
+                    if (nextContent) {
+                        resultsContainer.innerHTML = nextContent.innerHTML;
+                        window.history.pushState({}, '', url);
+                    } else {
+                        window.location.href = url;
+                    }
+                } catch (err) {
+                    window.location.href = url;
+                } finally {
+                    resultsContainer.style.opacity = '1';
+                    resultsContainer.style.pointerEvents = 'auto';
+                }
+            }
+
+            function buildCatalogUrl() {
+                const params = new URLSearchParams(new FormData(filterForm));
+                if (sortForm) {
+                    const sortVal = new FormData(sortForm).get('sort');
+                    if (sortVal) params.set('sort', sortVal);
+                }
+                return '/catalog/explore?' + params.toString();
+            }
+
+            if (filterForm) {
+                filterForm.addEventListener('change', (e) => {
+                    if (e.target.type !== 'number') {
+                        fetchFilteredCatalog(buildCatalogUrl());
+                    }
+                });
+                filterForm.querySelectorAll('input[type="number"]').forEach((input) => {
+                    input.addEventListener('input', () => {
+                        clearTimeout(debounceTimer);
+                        debounceTimer = setTimeout(() => fetchFilteredCatalog(buildCatalogUrl()), 400);
+                    });
+                });
+            }
+
+            if (sortForm) {
+                sortForm.addEventListener('change', () => fetchFilteredCatalog(buildCatalogUrl()));
+            }
+
+            // Prefetch halaman detail saat hover > 120ms di atas kartu
+            const prefetched = new Set();
+            let hoverTimer = null;
+            document.addEventListener('mouseover', (e) => {
+                const link = e.target.closest('a[href*="/asset/detail"]');
+                if (!link || prefetched.has(link.href)) return;
+                hoverTimer = setTimeout(() => {
+                    const tag = document.createElement('link');
+                    tag.rel = 'prefetch';
+                    tag.href = link.href;
+                    document.head.appendChild(tag);
+                    prefetched.add(link.href);
+                }, 120);
+            });
+            document.addEventListener('mouseout', (e) => {
+                if (e.target.closest('a[href*="/asset/detail"]')) clearTimeout(hoverTimer);
+            });
+        });
+    </script>
 </body>
 
 </html>
