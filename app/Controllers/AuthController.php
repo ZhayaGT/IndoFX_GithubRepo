@@ -41,7 +41,7 @@ class AuthController extends Controller {
                 $_SESSION['login_old']   = ['email' => $email];
                 $this->redirect('/login');
             }
-            
+
             session_regenerate_id(true);
 
             $_SESSION['user_id'] = $user['id'];
@@ -58,11 +58,8 @@ class AuthController extends Controller {
 
             // Fitur "Ingat Saya"
             if (isset($_POST['remember_me'])) {
-                // Buat token acak sepanjang 64 karakter
-                $token = bin2hex(random_bytes(32)); 
-                // Simpan token ke PostgreSQL
-                $userModel->updateRememberToken($user['id'], hash('sha256', $token));    
-                // Tanam cookie di browser pengguna selama 30 hari
+                $token = bin2hex(random_bytes(32));
+                $userModel->updateRememberToken($user['id'], hash('sha256', $token));
                 setcookie('remember_token', $token, [
                     'expires'  => time() + (86400 * 30),
                     'path'     => '/',
@@ -159,17 +156,14 @@ class AuthController extends Controller {
 
     // 5. Menghapus sesi pengguna
     public function logout() {
-        // Hapus token dari database jika user masih memiliki sesi aktif
         if (isset($_SESSION['user_id'])) {
             $userModel = new \IndoFX\Models\User();
-            // Mengosongkan kolom remember_token dengan mengirimkan nilai null
             $userModel->updateRememberToken($_SESSION['user_id'], null);
         }
 
         session_unset();
         session_destroy();
 
-        // Hapus cookie remember_token di browser pengguna
         if (isset($_COOKIE['remember_token'])) {
             setcookie('remember_token', '', [
                 'expires'  => time() - 3600,
@@ -183,6 +177,7 @@ class AuthController extends Controller {
         $this->redirect('/login');
     }
 
+    // 6. Menampilkan halaman Pendaftaran Penjual
     public function sellerRegister() {
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('/login');
@@ -197,7 +192,12 @@ class AuthController extends Controller {
         }
 
         $db = \IndoFX\Core\Database::getInstance()->getConnection();
-        $stmt = $db->prepare("SELECT store_name, status, reject_reason FROM seller_profiles WHERE user_id = :id LIMIT 1");
+        $stmt = $db->prepare(
+            "SELECT store_name, address, reason, portfolio_url, sample_asset_path, sample_asset_desc, status, reject_reason
+             FROM seller_profiles
+             WHERE user_id = :id
+             LIMIT 1"
+        );
         $stmt->execute([':id' => (int) $_SESSION['user_id']]);
         $existingRequest = $stmt->fetch(\PDO::FETCH_ASSOC) ?: null;
 
@@ -206,6 +206,7 @@ class AuthController extends Controller {
         ]);
     }
 
+    // 7. Memproses Pendaftaran Penjual (POST)
     public function processSellerRegister() {
         if (!isset($_SESSION['user_id'])) {
             $this->redirect('/login');
@@ -221,11 +222,15 @@ class AuthController extends Controller {
             $this->redirect('/admin/dashboard');
         }
 
-        // Cegah pengajuan ganda jika status masih pending
+        // Cegah pengajuan ganda jika status masih pending / pending review
         $db = \IndoFX\Core\Database::getInstance()->getConnection();
-        $stmtCheck = $db->prepare("SELECT status FROM seller_profiles WHERE user_id = :id LIMIT 1");
+        $stmtCheck = $db->prepare("SELECT status, sample_asset_path FROM seller_profiles WHERE user_id = :id LIMIT 1");
         $stmtCheck->execute([':id' => $userId]);
-        if (strtolower((string) $stmtCheck->fetchColumn()) === 'pending') {
+        $prevProfile   = $stmtCheck->fetch(\PDO::FETCH_ASSOC) ?: null;
+        $currentStatus = strtolower(trim((string) ($prevProfile['status'] ?? '')));
+        $oldSamplePath = trim((string) ($prevProfile['sample_asset_path'] ?? ''));
+
+        if (in_array($currentStatus, ['pending', 'pending review'], true)) {
             $_SESSION['error_msg'] = 'Pengajuan Anda sebelumnya masih dalam proses peninjauan Admin.';
             $this->redirect('/seller/register');
         }
@@ -256,39 +261,52 @@ class AuthController extends Controller {
             }
         }
 
-        // 2. Upload File Contoh Aset ke Bucket Supabase (game-assets/Files/seller_samples/)
+        // 2. Upload File Contoh Aset ke Bucket Supabase: game-assets/seller-samples/{user_id}/sample_{random}.zip
         $sampleAssetPath = null;
         $maxFileSize     = 50 * 1024 * 1024; // 50MB
         $storage         = null;
 
-        if (isset($_FILES['sample_asset']) && $_FILES['sample_asset']['error'] === UPLOAD_ERR_OK) {
-            if ($_FILES['sample_asset']['size'] > $maxFileSize) {
-                $_SESSION['error_msg'] = 'Ukuran file contoh aset maksimal 50MB.';
+        if (!isset($_FILES['sample_asset']) || $_FILES['sample_asset']['error'] === UPLOAD_ERR_NO_FILE) {
+            $_SESSION['error_msg'] = 'File contoh aset (.zip) wajib diunggah.';
+            $this->redirect('/seller/register');
+        }
+
+        if ($_FILES['sample_asset']['error'] !== UPLOAD_ERR_OK) {
+            $_SESSION['error_msg'] = 'Gagal mengunggah file contoh aset. Pastikan ukuran file maksimal 50MB.';
+            $this->redirect('/seller/register');
+        }
+
+        if ($_FILES['sample_asset']['size'] > $maxFileSize) {
+            $_SESSION['error_msg'] = 'Ukuran file contoh aset maksimal 50MB.';
+            $this->redirect('/seller/register');
+        }
+
+        $ext = strtolower(pathinfo((string) $_FILES['sample_asset']['name'], PATHINFO_EXTENSION));
+        if ($ext !== 'zip') {
+            $_SESSION['error_msg'] = 'Format file contoh aset harus berupa arsip .zip.';
+            $this->redirect('/seller/register');
+        }
+
+        // Validasi MIME asli file menggunakan finfo
+        if (class_exists(\finfo::class)) {
+            $finfo    = new \finfo(FILEINFO_MIME_TYPE);
+            $realMime = (string) $finfo->file($_FILES['sample_asset']['tmp_name']);
+            $allowedMimes = ['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'multipart/x-zip'];
+            if ($realMime !== '' && !in_array($realMime, $allowedMimes, true)) {
+                $_SESSION['error_msg'] = 'File yang diunggah bukan arsip ZIP yang valid.';
                 $this->redirect('/seller/register');
             }
+        }
 
-            $ext = strtolower(pathinfo($_FILES['sample_asset']['name'], PATHINFO_EXTENSION));
-            $allowedExt = ['unitypackage', 'zip', 'rar', 'fbx'];
+        $fileName        = 'sample_' . bin2hex(random_bytes(4)) . '.zip';
+        $sampleAssetPath = "seller-samples/{$userId}/{$fileName}";
 
-            if (!in_array($ext, $allowedExt, true)) {
-                $_SESSION['error_msg'] = 'Format file harus .unitypackage, .zip, .rar, atau .fbx.';
-                $this->redirect('/seller/register');
-            }
-
-            $fileName        = 'sample_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-            $sampleAssetPath = 'Files/seller_samples/' . $fileName;
-            $mimeType        = $_FILES['sample_asset']['type'] ?: 'application/octet-stream';
-
-            try {
-                $storage = new SupabaseStorage();
-                $storage->upload('game-assets', $sampleAssetPath, $_FILES['sample_asset']['tmp_name'], $mimeType);
-            } catch (\Exception $e) {
-                error_log('Supabase Upload Error: ' . $e->getMessage());
-                $_SESSION['error_msg'] = 'Gagal mengunggah file contoh aset ke penyimpanan cloud.';
-                $this->redirect('/seller/register');
-            }
-        } else {
-            $_SESSION['error_msg'] = 'File contoh aset wajib diunggah.';
+        try {
+            $storage = new SupabaseStorage();
+            $storage->upload('game-assets', $sampleAssetPath, $_FILES['sample_asset']['tmp_name'], 'application/zip');
+        } catch (\Exception $e) {
+            error_log('Supabase Upload Error: ' . $e->getMessage());
+            $_SESSION['error_msg'] = 'Gagal mengunggah file contoh aset ke penyimpanan cloud.';
             $this->redirect('/seller/register');
         }
 
@@ -302,6 +320,11 @@ class AuthController extends Controller {
                 'sample_asset_path' => $sampleAssetPath,
                 'sample_asset_desc' => $assetDesc
             ]);
+
+            // Hapus file sampel lama jika pengguna mengajukan ulang setelah ditolak
+            if ($storage && $oldSamplePath !== '' && $oldSamplePath !== $sampleAssetPath) {
+                $storage->delete('game-assets', $oldSamplePath);
+            }
 
             $_SESSION['success_msg'] = 'Pengajuan menjadi Penjual berhasil dikirim! Menunggu verifikasi Admin IndoFX.';
             $this->redirect('/seller/register');

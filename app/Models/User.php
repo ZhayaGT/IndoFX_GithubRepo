@@ -23,27 +23,38 @@ class User extends Model {
 
     // Menyimpan pengguna baru (Register).
     public function create($name, $email, $passwordHash, $role = 'buyer') {
-        $sql = "INSERT INTO users (email, password, role) 
-                VALUES (:email, :password, :role)
-                RETURNING id";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
-            ':email'    => $email,
-            ':password' => $passwordHash,
-            ':role'     => $role
-        ]);
+        try {
+            $this->db->beginTransaction();
 
-        $newUserId = $stmt->fetchColumn();
-        $sqlprofile = "INSERT INTO user_profiles (user_id, name) 
-                       VALUES (:user_id, :name)";
-        $stmtProfile = $this->db->prepare($sqlprofile);
-        $stmtProfile->execute([
-            ':user_id' => $newUserId,
-            ':name'    => $name,
-        ]);
+            $stmtUser = $this->db->prepare("
+                INSERT INTO users (email, password, role, is_active, created_at, updated_at)
+                VALUES (:email, :password, :role, TRUE, NOW(), NOW())
+                RETURNING id
+            ");
+            $stmtUser->execute([
+                ':email'    => $email,
+                ':password' => $passwordHash,
+                ':role'     => $role,
+            ]);
+            $userId = (int) $stmtUser->fetchColumn();
 
-        // Mengembalikan data user yang baru saja berhasil dibuat
-        return $this->findByEmail($email);
+            $stmtProfile = $this->db->prepare("
+                INSERT INTO user_profiles (user_id, name, created_at, updated_at)
+                VALUES (:user_id, :name, NOW(), NOW())
+            ");
+            $stmtProfile->execute([
+                ':user_id' => $userId,
+                ':name'    => $name,
+            ]);
+
+            $this->db->commit();
+            return $userId;
+        } catch (\Exception $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
     // Memperbarui token Remember Me di database
@@ -74,7 +85,8 @@ class User extends Model {
     // Mengambil user berdasarkan ID Internal (Untuk Session/Dashboard)
     public function getUserById($id) {
         $sql = "SELECT u.id, u.public_id, u.email, u.role, p.name, p.bio, 
-                       s.store_name, s.portfolio_url, s.website_url, 
+                       s.store_name, s.address, s.reason, s.portfolio_url, s.website_url, 
+                       s.sample_asset_path, s.sample_asset_desc, s.status AS seller_status,
                        s.payout_number, s.payout_account_name
                 FROM users u
                 LEFT JOIN user_profiles p ON u.id = p.user_id
@@ -139,7 +151,7 @@ class User extends Model {
                           sample_asset_path, sample_asset_desc, status, created_at, updated_at
                       ) VALUES (
                           :user_id, :store_name, :address, :reason, :portfolio_url,
-                          :sample_asset_path, :sample_asset_desc, 'pending', NOW(), NOW()
+                          :sample_asset_path, :sample_asset_desc, 'pending review', NOW(), NOW()
                       )
                       ON CONFLICT (user_id) DO UPDATE SET
                           store_name        = EXCLUDED.store_name,
