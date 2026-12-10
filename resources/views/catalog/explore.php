@@ -276,7 +276,7 @@
                         <div class="row g-3">
                             <?php foreach ($assets as $idx => $asset): ?>
                                 <?php
-                                $img       = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? ''), true, 480, 75);
+                                $img       = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? ''));
                                 $loadAttrs = ($idx < 3) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
                                 ?>
                                 <div class="col-12 col-sm-6 col-lg-4">

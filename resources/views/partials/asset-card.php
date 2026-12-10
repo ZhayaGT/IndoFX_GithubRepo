@@ -1,7 +1,7 @@
 <?php
 // Variabel yang diharapkan: $asset (array), $isPriority (bool, default false)
 $isPriority = $isPriority ?? false;
-$img        = asset_image_url($asset['thumbnail_path'] ?? '', true, 480, 75);
+$img        = asset_image_url($asset['thumbnail_path'] ?? '');
 $loadAttrs  = $isPriority
     ? 'fetchpriority="high" decoding="async"'
     : 'loading="lazy" decoding="async"';

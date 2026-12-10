@@ -5,7 +5,7 @@ namespace IndoFX\Controllers;
 use IndoFX\Core\Controller;
 use IndoFX\Models\Asset;
 use IndoFX\Models\Library;
-use IndoFX\Services\SupabaseStorage;
+use IndoFX\Services\AssetStorage;
 
 class LibraryController extends Controller
 {
@@ -272,7 +272,7 @@ class LibraryController extends Controller
         }
 
         try {
-            $storage   = new SupabaseStorage();
+            $storage   = new AssetStorage();
             $signedUrl = $storage->createSignedUrl('game-assets', $filePath, 120);
         } catch (\Exception $e) {
             error_log('Library Download Error: ' . $e->getMessage());

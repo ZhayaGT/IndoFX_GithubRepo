@@ -4,7 +4,7 @@ namespace IndoFX\Controllers;
 
 use IndoFX\Core\Controller;
 use IndoFX\Models\User;
-use IndoFX\Services\SupabaseStorage;
+use IndoFX\Services\AssetStorage;
 
 class AuthController extends Controller
 {
@@ -310,7 +310,7 @@ class AuthController extends Controller
         $sampleAssetPath = "seller-samples/{$userId}/{$fileName}";
 
         try {
-            $storage = new SupabaseStorage();
+            $storage = new AssetStorage();
             $storage->upload('game-assets', $sampleAssetPath, $_FILES['sample_asset']['tmp_name'], 'application/zip');
         } catch (\Exception $e) {
             error_log('Supabase Upload Error: ' . $e->getMessage());

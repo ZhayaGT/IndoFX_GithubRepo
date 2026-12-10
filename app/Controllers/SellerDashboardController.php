@@ -4,7 +4,7 @@ namespace IndoFX\Controllers;
 
 use IndoFX\Core\Controller;
 use IndoFX\Core\Database;
-use IndoFX\Services\SupabaseStorage;
+use IndoFX\Services\AssetStorage;
 use PDO;
 
 class SellerDashboardController extends Controller
@@ -425,7 +425,7 @@ class SellerDashboardController extends Controller
         $slug               = strtolower(trim((string) preg_replace('/[^A-Za-z0-9-]+/', '-', $title), '-')) . '-' . time();
         $uploadedObjects    = [];
         $tempFilesToCleanup = [];
-        $storage            = new SupabaseStorage();
+        $storage            = new AssetStorage();
         $maxImageTotal      = 10 * 1024 * 1024; // 10 MB total
         $maxFileSize        = 50 * 1024 * 1024; // 50 MB
 
@@ -679,7 +679,7 @@ class SellerDashboardController extends Controller
         $uploadedObjects    = [];
         $objectsToDelete    = [];
         $tempFilesToCleanup = [];
-        $storage            = new SupabaseStorage();
+        $storage            = new AssetStorage();
         $maxImageTotal      = 10 * 1024 * 1024;
         $maxFileSize        = 50 * 1024 * 1024;
 

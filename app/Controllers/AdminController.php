@@ -5,7 +5,7 @@ namespace IndoFX\Controllers;
 use IndoFX\Core\Controller;
 use IndoFX\Core\Database;
 use IndoFX\Models\Admin;
-use IndoFX\Services\SupabaseStorage;
+use IndoFX\Services\AssetStorage;
 use PDO;
 
 class AdminController extends Controller
@@ -310,7 +310,7 @@ class AdminController extends Controller
             return;
         }
         try {
-            $storage   = new SupabaseStorage();
+            $storage   = new AssetStorage();
             $signedUrl = $storage->createSignedUrl('game-assets', $path, 120);
         } catch (\Throwable $e) {
             error_log('Admin Asset Download Error: ' . $e->getMessage());
@@ -463,7 +463,7 @@ class AdminController extends Controller
         }
 
         try {
-            $storage   = new SupabaseStorage();
+            $storage   = new AssetStorage();
             $signedUrl = $storage->createSignedUrl('game-assets', $path, 120);
         } catch (\Throwable $e) {
             error_log('Admin Sample Download Error: ' . $e->getMessage());
@@ -1025,7 +1025,7 @@ class AdminController extends Controller
         // 3. Unggah bukti transfer ke bucket game-assets
         $storage = null;
         try {
-            $storage = new \IndoFX\Services\SupabaseStorage();
+            $storage = new AssetStorage();
             $storage->upload('game-assets', $storagePath, $_FILES['proof_file']['tmp_name'], $realMime);
         } catch (\Throwable $e) {
             error_log('Payout Proof Upload Error: ' . $e->getMessage());
@@ -1114,7 +1114,7 @@ class AdminController extends Controller
         }
 
         try {
-            $storage   = new SupabaseStorage();
+            $storage   = new AssetStorage();
             $signedUrl = $storage->createSignedUrl('game-assets', ltrim((string) $payout['proof_file_path'], '/'), 300);
         } catch (\Throwable $e) {
             error_log('Payout Proof Signed URL Error: ' . $e->getMessage());

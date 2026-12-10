@@ -49,9 +49,15 @@ if (!function_exists('asset_image_url')) {
             return ['src' => $cleanPath, 'fallback' => $cleanPath];
         }
 
-        // Bersihkan prefix lama agar langsung berbentuk "{seller_id}/{asset_id}/nama_file.webp"
-        $trimmed   = ltrim($cleanPath, '/');
-        $cleanPath = preg_replace('#^(asset-previews/|catalog/)#i', '', $trimmed) ?? $trimmed;
+        if (str_starts_with($cleanPath, 'asset-previews/')) {
+            $cleanPath = substr($cleanPath, strlen('asset-previews/'));
+        }
+
+        // Pratinjau lama menyimpan nama file saja, sementara objeknya ada di catalog/.
+        if (!str_contains($cleanPath, '/')) {
+            $cleanPath = 'catalog/' . $cleanPath;
+        }
+        $cleanPath = implode('/', array_map('rawurlencode', explode('/', $cleanPath)));
 
         $envUrl      = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? (getenv('SUPABASE_URL') ?: '');
         $supabaseUrl = rtrim((string) $envUrl, '/');

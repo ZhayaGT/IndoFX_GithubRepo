@@ -11,30 +11,10 @@ class SupabaseStorage
     {
         $this->baseUrl    = rtrim((string) ($_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?: ''), '/');
         $this->serviceKey = (string) ($_ENV['SUPABASE_SERVICE_ROLE_KEY'] ?? $_SERVER['SUPABASE_SERVICE_ROLE_KEY'] ?? getenv('SUPABASE_SERVICE_ROLE_KEY') ?: '');
-    }
 
-    private function usesLocalStorage(): bool
-    {
-        return $this->baseUrl === '' || $this->serviceKey === '';
-    }
-
-    public function storedPath(string $bucket, string $objectPath): string
-    {
-        if (!$this->usesLocalStorage()) {
-            return $objectPath;
+        if ($this->baseUrl === '' || $this->serviceKey === '') {
+            throw new \RuntimeException('Konfigurasi SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diisi di .env');
         }
-        if ($bucket === 'game-assets' && str_starts_with($objectPath, 'payout-proofs/')) {
-            return 'storage/uploads/payout-proofs/' . basename($objectPath);
-        }
-        $folder = $bucket === 'asset-previews' ? 'asset_previews'
-            : (preg_match('~^/?(?:Files/seller_samples|seller-samples|uploads/seller_samples)/~', $objectPath) ? 'seller_samples' : 'asset_files');
-        return '/uploads/' . $folder . '/' . basename($objectPath);
-    }
-
-    private function localFile(string $bucket, string $objectPath): string
-    {
-        $path = $this->storedPath($bucket, $objectPath);
-        return BASE_PATH . (str_starts_with($path, 'storage/') ? '/' : '/public') . $path;
     }
 
     /**
@@ -68,22 +48,6 @@ class SupabaseStorage
     {
         if (!is_file($tmpFilePath)) {
             throw new \RuntimeException('File sementara tidak ditemukan.');
-        }
-
-        if ($this->usesLocalStorage()) {
-            $destination = $this->localFile($bucket, $objectPath);
-            $directory = dirname($destination);
-            if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
-                throw new \RuntimeException('Direktori unggahan tidak dapat dibuat.');
-            }
-            // Konversi WebP menghasilkan file sementara yang bukan unggahan HTTP langsung.
-            $saved = $bucket === 'asset-previews'
-                ? copy($tmpFilePath, $destination)
-                : move_uploaded_file($tmpFilePath, $destination);
-            if (!$saved) {
-                throw new \RuntimeException('Berkas unggahan gagal disimpan.');
-            }
-            return true;
         }
 
         $cleanPath   = $this->normalizeObjectPath($bucket, $objectPath);
@@ -138,18 +102,6 @@ class SupabaseStorage
      */
     public function delete(string $bucket, string $objectPath): bool
     {
-        if (str_starts_with($objectPath, '/uploads/')) {
-            $file = BASE_PATH . '/public' . $objectPath;
-            if (!preg_match('~^/uploads/(?:asset_previews|seller_samples)/[A-Za-z0-9_.-]+$~D', $objectPath)
-                || in_array(basename($file), ['.', '..'], true)) {
-                return false;
-            }
-            return !is_file($file) || unlink($file);
-        }
-        if ($this->usesLocalStorage()) {
-            $file = $this->localFile($bucket, $objectPath);
-            return !is_file($file) || unlink($file);
-        }
         $cleanPath   = $this->normalizeObjectPath($bucket, $objectPath);
         $encodedPath = $this->encodeObjectPath($cleanPath);
         $endpoint    = "{$this->baseUrl}/storage/v1/object/{$bucket}/{$encodedPath}";
@@ -185,9 +137,6 @@ class SupabaseStorage
      */
     public function createSignedUrl(string $bucket, string $objectPath, int $expiresInSeconds = 120): ?string
     {
-        if ($this->usesLocalStorage()) {
-            return null;
-        }
         $cleanPath   = $this->normalizeObjectPath($bucket, $objectPath);
         $encodedPath = $this->encodeObjectPath($cleanPath);
         $endpoint    = "{$this->baseUrl}/storage/v1/object/sign/{$bucket}/{$encodedPath}";
