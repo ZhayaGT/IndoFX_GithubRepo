@@ -3,29 +3,20 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     header('Location: /login');
     exit;
 }
-
-$adminName = (string) ($_SESSION['name'] ?? 'Admin IndoFX');
-$adminInitials = 'AP';
 ?>
 <!DOCTYPE html>
 <html lang="id">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="admin-csrf" content="<?= htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8') ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pengelolaan Kategori Aset - IndoFX</title>
 
-    <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-    <!-- Bootstrap 5 CSS & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-
-    <!-- Stylesheet Admin -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
 </head>
@@ -47,17 +38,14 @@ $adminInitials = 'AP';
                 <span class="brand-text text-white fw-bold fs-6">IndoFX</span>
             </a>
 
-            <!-- Profil Admin Kanan & Dropdown Menu Logout Sesuai Figma -->
             <div class="admin-dropdown-wrap">
                 <button type="button" class="btn-admin-profile" id="adminDropdownBtn">
-                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials) ?></span>
-                    <span><?= htmlspecialchars($adminName) ?></span>
+                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials, ENT_QUOTES, 'UTF-8') ?></span>
+                    <span><?= htmlspecialchars($adminName, ENT_QUOTES, 'UTF-8') ?></span>
                 </button>
 
                 <div class="admin-dropdown-menu" id="adminDropdownMenu">
-                    <a href="/logout" class="admin-logout-btn text-danger">
-                        Keluar
-                    </a>
+                    <a href="/logout" class="admin-logout-btn text-danger">Keluar</a>
                 </div>
             </div>
         </div>
@@ -66,7 +54,7 @@ $adminInitials = 'AP';
     <!-- 2. Kontainer Layout Utama -->
     <div class="admin-layout-container">
 
-        <!-- Sidebar Kiri Sesuai Figma image_1ee300 -->
+        <!-- Sidebar Kiri -->
         <aside class="admin-sidebar">
             <nav class="nav flex-column">
                 <a href="/admin/dashboard" class="admin-sidebar-link">
@@ -74,7 +62,7 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/assets" class="admin-sidebar-link">
                     <span><i class="bi bi-card-checklist me-2"></i>Moderasi Aset</span>
-                    <span class="admin-sidebar-badge" id="sidebarModerationBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_assets'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/categories" class="admin-sidebar-link active">
                     <span><i class="bi bi-tags me-2"></i>Kelola Kategori</span>
@@ -84,26 +72,46 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/seller-requests" class="admin-sidebar-link">
                     <span><i class="bi bi-person-badge me-2"></i>Pengajuan Penjual</span>
-                    <span class="admin-sidebar-badge" id="sidebarSellerBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_sellers'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/transactions" class="admin-sidebar-link">
                     <span><i class="bi bi-currency-dollar me-2"></i>Monitor Transaksi</span>
+                </a>
+                <a href="/admin/payouts" class="admin-sidebar-link">
+                    <span><i class="bi bi-person-check me-2"></i>Verifikasi Payout</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_payouts'] ?? 0) ?></span>
+                </a>
+                <a href="/admin/service-fees" class="admin-sidebar-link">
+                    <span><i class="bi bi-bank me-2"></i>Biaya Layanan</span>
                 </a>
             </nav>
         </aside>
 
         <!-- Konten Utama Kanan -->
         <main class="admin-main-content">
-            <!-- Header Judul & Tombol + Tambah Kategori -->
             <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
                 <h1 class="admin-page-title mb-0">Pengelolaan Kategori Aset</h1>
-                <button type="button" class="btn-category-add" onclick="openAddCategoryModal()">
+                <button type="button" class="btn-category-add" data-bs-toggle="modal" data-bs-target="#modalAddCategory">
                     <i class="bi bi-plus-lg"></i> Tambah Kategori
                 </button>
             </div>
-            <p class="admin-page-sub">Atur kategori pengelompokan aset Unity yang tampil di katalog IndoFX.</p>
+            <p class="admin-page-sub">Atur kategori pengelompokan aset Unity yang tampil di katalog &amp; filter Explore IndoFX.</p>
 
-            <!-- Tabel Daftar Kategori Sesuai Figma image_1ee300 -->
+            <?php if (!empty($_SESSION['success_msg'])): ?>
+                <div class="alert alert-success py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-check-circle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['success_msg']); ?>
+            <?php endif; ?>
+
+            <?php if (!empty($_SESSION['error_msg'])): ?>
+                <div class="alert alert-danger py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['error_msg']); ?>
+            <?php endif; ?>
+
+            <!-- Tabel Daftar Kategori -->
             <div class="admin-table-card">
                 <div class="table-responsive">
                     <table class="table table-admin align-middle">
@@ -116,44 +124,90 @@ $adminInitials = 'AP';
                                 <th scope="col" class="text-end pe-4" style="width: 14%;">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody id="categoryTableBody">
-                            <!-- Diisi dinamis oleh JavaScript -->
+                        <tbody>
+                            <?php if (empty($categories)): ?>
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted small">
+                                        Belum ada kategori yang ditambahkan.
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($categories as $index => $cat): ?>
+                                    <?php
+                                    $iconClass = htmlspecialchars((string) ($cat['icon'] ?: 'bi-tags'), ENT_QUOTES, 'UTF-8');
+                                    $totalAssets = (int) ($cat['published_asset_count'] ?? 0);
+                                    ?>
+                                    <tr>
+                                        <td class="text-muted fw-bold"><?= $index + 1 ?></td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="d-inline-flex align-items-center justify-content-center rounded-2"
+                                                      style="width: 30px; height: 30px; background: #FCE8DC; color: #ED6B1D; flex-shrink: 0;">
+                                                    <i class="bi <?= $iconClass ?>"></i>
+                                                </span>
+                                                <div>
+                                                    <div class="fw-bold text-dark" style="font-size: 0.88rem;"><?= htmlspecialchars((string) $cat['name'], ENT_QUOTES, 'UTF-8') ?></div>
+                                                    <div class="text-muted" style="font-size: 0.74rem;"><?= htmlspecialchars((string) ($cat['description'] ?: '-'), ENT_QUOTES, 'UTF-8') ?></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td style="color: #c05e19; font-weight: 500;">/kategori/<?= htmlspecialchars((string) $cat['slug'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td>
+                                            <span class="badge-category-count"><?= number_format($totalAssets, 0, ',', '.') ?> Aset</span>
+                                        </td>
+                                        <td class="text-end pe-4 text-nowrap">
+                                            <button type="button" class="btn-category-edit me-1"
+                                                    data-id="<?= (int) $cat['id'] ?>"
+                                                    data-name="<?= htmlspecialchars((string) $cat['name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-slug="<?= htmlspecialchars((string) $cat['slug'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-icon="<?= $iconClass ?>"
+                                                    data-desc="<?= htmlspecialchars((string) ($cat['description'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                                    onclick="openEditCategoryModal(this)">
+                                                <i class="bi bi-pencil-square"></i> Edit
+                                            </button>
+                                            <button type="button" class="btn-category-delete"
+                                                    data-id="<?= (int) $cat['id'] ?>"
+                                                    data-name="<?= htmlspecialchars((string) $cat['name'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    onclick="openDeleteCategoryModal(this)">
+                                                <i class="bi bi-trash3"></i> Hapus
+                                            </button>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
             </div>
-
         </main>
     </div>
 
-    <!-- 3. MODAL 1: TAMBAH KATEGORI BARU (Sesuai Figma image_1ee2de) -->
+    <!-- 3. MODAL 1: TAMBAH KATEGORI BARU -->
     <div class="modal fade" id="modalAddCategory" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content modal-category-card">
                 <div class="modal-category-header">
                     <h5 class="modal-category-title">Tambah Kategori Baru</h5>
                 </div>
-                <form id="formAddCategory" onsubmit="saveNewCategory(event)">
+                <form method="POST" action="/admin/categories/store">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <div class="modal-category-body">
-                        <!-- Nama Kategori -->
                         <div class="mb-3">
                             <label class="form-label-admin">Nama Kategori *</label>
-                            <input type="text" id="addCategoryName" class="form-control admin-search-input" style="padding-left: 12px;" placeholder="Contoh: Audio / SFX" required oninput="autoGenerateAddSlug(this.value)">
+                            <input type="text" name="name" id="addCategoryName" class="form-control admin-search-input" style="padding-left: 12px;" placeholder="Contoh: Audio / SFX" required oninput="autoGenerateAddSlug(this.value)">
                         </div>
 
-                        <!-- Slug URL -->
                         <div class="mb-3">
                             <label class="form-label-admin">Slug URL *</label>
                             <div class="input-group">
                                 <span class="input-group-text input-slug-prefix">/kategori/</span>
-                                <input type="text" id="addCategorySlug" class="form-control input-slug-field" placeholder="audio-sfx" required>
+                                <input type="text" name="slug" id="addCategorySlug" class="form-control input-slug-field" placeholder="audio-sfx" required>
                             </div>
                         </div>
 
-                        <!-- Ikon Bootstrap -->
                         <div class="mb-3">
                             <label class="form-label-admin">Ikon Bootstrap</label>
-                            <select id="addCategoryIcon" class="form-select admin-select">
+                            <select name="icon" class="form-select admin-select">
                                 <option value="bi-tags">bi-tags (Tag Umum)</option>
                                 <option value="bi-stars">bi-stars (VFX Partikel)</option>
                                 <option value="bi-palette">bi-palette (Shader &amp; Warna)</option>
@@ -163,10 +217,9 @@ $adminInitials = 'AP';
                             </select>
                         </div>
 
-                        <!-- Deskripsi Singkat -->
                         <div class="mb-1">
                             <label class="form-label-admin">Deskripsi Singkat</label>
-                            <textarea id="addCategoryDesc" class="form-control admin-search-input" style="padding-left: 12px; height: 90px; resize: none;" placeholder="Uraian singkat kategori..."></textarea>
+                            <textarea name="description" class="form-control admin-search-input" style="padding-left: 12px; height: 90px; resize: none;" placeholder="Uraian singkat kategori..."></textarea>
                         </div>
                     </div>
                     <div class="modal-category-footer">
@@ -180,35 +233,33 @@ $adminInitials = 'AP';
         </div>
     </div>
 
-    <!-- 4. MODAL 2: EDIT KATEGORI (Sesuai Figma image_1ee2de) -->
+    <!-- 4. MODAL 2: EDIT KATEGORI -->
     <div class="modal fade" id="modalEditCategory" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content modal-category-card">
                 <div class="modal-category-header">
                     <h5 class="modal-category-title">Edit Kategori</h5>
                 </div>
-                <form id="formEditCategory" onsubmit="saveEditCategory(event)">
-                    <input type="hidden" id="editCategoryId">
+                <form method="POST" action="/admin/categories/update">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="id" id="editCategoryId">
                     <div class="modal-category-body">
-                        <!-- Nama Kategori -->
                         <div class="mb-3">
                             <label class="form-label-admin">Nama Kategori *</label>
-                            <input type="text" id="editCategoryName" class="form-control admin-search-input" style="padding-left: 12px;" required>
+                            <input type="text" name="name" id="editCategoryName" class="form-control admin-search-input" style="padding-left: 12px;" required>
                         </div>
 
-                        <!-- Slug URL -->
                         <div class="mb-3">
                             <label class="form-label-admin">Slug URL *</label>
                             <div class="input-group">
                                 <span class="input-group-text input-slug-prefix">/kategori/</span>
-                                <input type="text" id="editCategorySlug" class="form-control input-slug-field" required>
+                                <input type="text" name="slug" id="editCategorySlug" class="form-control input-slug-field" required>
                             </div>
                         </div>
 
-                        <!-- Ikon Bootstrap -->
                         <div class="mb-3">
                             <label class="form-label-admin">Ikon Bootstrap</label>
-                            <select id="editCategoryIcon" class="form-select admin-select">
+                            <select name="icon" id="editCategoryIcon" class="form-select admin-select">
                                 <option value="bi-tags">bi-tags (Tag Umum)</option>
                                 <option value="bi-stars">bi-stars (VFX Partikel)</option>
                                 <option value="bi-palette">bi-palette (Shader &amp; Warna)</option>
@@ -218,10 +269,9 @@ $adminInitials = 'AP';
                             </select>
                         </div>
 
-                        <!-- Deskripsi Singkat -->
                         <div class="mb-1">
                             <label class="form-label-admin">Deskripsi Singkat</label>
-                            <textarea id="editCategoryDesc" class="form-control admin-search-input" style="padding-left: 12px; height: 90px; resize: none;"></textarea>
+                            <textarea name="description" id="editCategoryDesc" class="form-control admin-search-input" style="padding-left: 12px; height: 90px; resize: none;"></textarea>
                         </div>
                     </div>
                     <div class="modal-category-footer">
@@ -235,37 +285,39 @@ $adminInitials = 'AP';
         </div>
     </div>
 
-    <!-- 5. MODAL 3: WARNING HAPUS KATEGORI (Sesuai Figma image_1ee2de) -->
+    <!-- 5. MODAL 3: WARNING HAPUS KATEGORI -->
     <div class="modal fade" id="modalDeleteCategory" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 380px;">
             <div class="modal-content modal-category-card text-center p-4">
-                <input type="hidden" id="deleteCategoryId">
+                <form method="POST" action="/admin/categories/delete">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="id" id="deleteCategoryId">
 
-                <!-- Ikon Peringatan Segitiga Merah Figma -->
-                <div class="delete-warning-icon-wrap">
-                    <svg width="48" height="42" viewBox="0 0 48 42" fill="none">
-                        <path d="M24 2L46 39H2L24 2Z" fill="#C92A2A" stroke="#C92A2A" stroke-width="2" stroke-linejoin="round" />
-                        <line x1="24" y1="14" x2="24" y2="25" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" />
-                        <circle cx="24" cy="32" r="2.2" fill="#FFFFFF" />
-                    </svg>
-                </div>
+                    <div class="delete-warning-icon-wrap">
+                        <svg width="48" height="42" viewBox="0 0 48 42" fill="none">
+                            <path d="M24 2L46 39H2L24 2Z" fill="#C92A2A" stroke="#C92A2A" stroke-width="2" stroke-linejoin="round" />
+                            <line x1="24" y1="14" x2="24" y2="25" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" />
+                            <circle cx="24" cy="32" r="2.2" fill="#FFFFFF" />
+                        </svg>
+                    </div>
 
-                <h5 class="delete-warning-title">Hapus Kategori?</h5>
-                <p class="delete-warning-desc">
-                    Apakah Anda yakin ingin menghapus kategori '<strong id="deleteCategoryNameDisplay">Shader</strong>'?
-                </p>
+                    <h5 class="delete-warning-title">Hapus Kategori?</h5>
+                    <p class="delete-warning-desc">
+                        Apakah Anda yakin ingin menghapus kategori '<strong id="deleteCategoryNameDisplay">Shader</strong>'?
+                    </p>
 
-                <div class="delete-warning-info">
-                    <i class="bi bi-info-circle"></i>
-                    <span>Peringatan: tindakan ini tidak dapat dibatalkan.</span>
-                </div>
+                    <div class="delete-warning-info">
+                        <i class="bi bi-info-circle"></i>
+                        <span>Peringatan: tindakan ini tidak dapat dibatalkan.</span>
+                    </div>
 
-                <div class="d-flex justify-content-center gap-3">
-                    <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Batal</button>
-                    <button type="button" class="btn-modal-confirm-delete" onclick="confirmDeleteCategory()">
-                        <i class="bi bi-trash3"></i> Ya, Hapus
-                    </button>
-                </div>
+                    <div class="d-flex justify-content-center gap-3">
+                        <button type="button" class="btn-modal-cancel" style="border: 1.5px solid #2B2623;" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn-modal-confirm-delete">
+                            <i class="bi bi-trash3"></i> Ya, Hapus
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -277,7 +329,6 @@ $adminInitials = 'AP';
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
                     <span style="margin: 0 16px;">08123456xxxx</span>
@@ -291,171 +342,39 @@ $adminInitials = 'AP';
         </div>
     </footer>
 
-    <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- Helper escape output HTML -->
-    <script src="/assets/js/indofx-utils.js"></script>
-
-    <!-- Koneksi data admin -->
-    <script src="/assets/js/admin-api.js"></script>
-
     <script>
-        // Data Awal Kategori Sesuai Figma image_1ee300
-        let categories = [];
-        let modalAddInstance = null;
         let modalEditInstance = null;
         let modalDeleteInstance = null;
 
-        async function loadCategories() {
-            try {
-                categories = (await AdminApi.data()).categories;
-                renderCategoryTable();
-            } catch (error) { AdminApi.showError(error); }
-        }
-
-        function renderCategoryTable() {
-            const tbody = document.getElementById('categoryTableBody');
-            if (categories.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="5" class="text-center py-4 text-muted small">
-                            Belum ada kategori yang ditambahkan.
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-
-            tbody.innerHTML = categories.map((cat, index) => {
-                return `
-                    <tr>
-                        <td class="text-muted fw-bold">${index + 1}</td>
-                        <td>
-                            <div class="fw-bold text-dark" style="font-size: 0.88rem;">${esc(cat.name)}</div>
-                            <div class="text-muted" style="font-size: 0.74rem;">${esc(cat.desc || '-')}</div>
-                        </td>
-                        <td style="color: #c05e19; font-weight: 500;">/kategori/${esc(cat.slug)}</td>
-                        <td>
-                            <span class="badge-category-count">${esc(cat.count || '0 Aset')}</span>
-                        </td>
-                        <td class="text-end pe-4 text-nowrap">
-                            <button type="button" class="btn-category-edit me-1" data-category-action="edit" data-category-id="${esc(cat.id)}">
-                                <i class="bi bi-pencil-square"></i> Edit
-                            </button>
-                            <button type="button" class="btn-category-delete" data-category-action="delete" data-category-id="${esc(cat.id)}">
-                                <i class="bi bi-trash3"></i> Hapus
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        // AKSI 1: Buka Modal Tambah
-        function openAddCategoryModal() {
-            document.getElementById('formAddCategory').reset();
-            modalAddInstance.show();
-        }
-
         function autoGenerateAddSlug(val) {
-            const clean = val.toLowerCase().trim()
+            const slug = String(val || '')
+                .toLowerCase()
+                .trim()
                 .replace(/[^a-z0-9\s-]/g, '')
                 .replace(/\s+/g, '-');
-            document.getElementById('addCategorySlug').value = clean;
+            document.getElementById('addCategorySlug').value = slug;
         }
 
-        async function saveNewCategory(e) {
-            try {
-                e.preventDefault();
-                await AdminApi.save('category.save', {
-                    name: document.getElementById('addCategoryName').value.trim(),
-                    slug: document.getElementById('addCategorySlug').value.trim(),
-                    icon: document.getElementById('addCategoryIcon').value,
-                    desc: document.getElementById('addCategoryDesc').value.trim()
-                });
-                modalAddInstance.hide();
-                await loadCategories();
-            } catch (error) { AdminApi.showError(error); }
-        }
-
-        // AKSI 2: Buka Modal Edit
-        function openEditCategoryModal(id) {
-            const cat = categories.find(c => Number(c.id) === Number(id));
-            if (!cat) return;
-
-            document.getElementById('editCategoryId').value = cat.id;
-            document.getElementById('editCategoryName').value = cat.name;
-            document.getElementById('editCategorySlug').value = cat.slug;
-            document.getElementById('editCategoryIcon').value = cat.icon || 'bi-tags';
-            document.getElementById('editCategoryDesc').value = cat.desc || '';
-
+        function openEditCategoryModal(btn) {
+            document.getElementById('editCategoryId').value = btn.getAttribute('data-id') || '';
+            document.getElementById('editCategoryName').value = btn.getAttribute('data-name') || '';
+            document.getElementById('editCategorySlug').value = btn.getAttribute('data-slug') || '';
+            document.getElementById('editCategoryIcon').value = btn.getAttribute('data-icon') || 'bi-tags';
+            document.getElementById('editCategoryDesc').value = btn.getAttribute('data-desc') || '';
             modalEditInstance.show();
         }
 
-        async function saveEditCategory(e) {
-            try {
-                e.preventDefault();
-                await AdminApi.save('category.save', {
-                    id: document.getElementById('editCategoryId').value,
-                    name: document.getElementById('editCategoryName').value.trim(),
-                    slug: document.getElementById('editCategorySlug').value.trim(),
-                    icon: document.getElementById('editCategoryIcon').value,
-                    desc: document.getElementById('editCategoryDesc').value.trim()
-                });
-                modalEditInstance.hide();
-                await loadCategories();
-            } catch (error) { AdminApi.showError(error); }
-        }
-
-        // AKSI 3: Buka Modal Hapus
-        function openDeleteCategoryModal(id) {
-            const cat = categories.find(c => Number(c.id) === Number(id));
-            if (!cat) return;
-
-            document.getElementById('deleteCategoryId').value = cat.id;
-            document.getElementById('deleteCategoryNameDisplay').innerText = cat.name;
-
+        function openDeleteCategoryModal(btn) {
+            document.getElementById('deleteCategoryId').value = btn.getAttribute('data-id') || '';
+            document.getElementById('deleteCategoryNameDisplay').innerText = btn.getAttribute('data-name') || '';
             modalDeleteInstance.show();
         }
 
-        async function confirmDeleteCategory() {
-            try {
-                await AdminApi.save('category.delete', {id: document.getElementById('deleteCategoryId').value});
-                modalDeleteInstance.hide();
-                await loadCategories();
-            } catch (error) { AdminApi.showError(error); }
-        }
-
-        // Badge sidebar mengikuti antrean moderasi & pengajuan penjual
-        async function updateSidebarBadges() {
-            try {
-                await AdminApi.data();
-            } catch (error) { AdminApi.showError(error); }
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
-            modalAddInstance = new bootstrap.Modal(document.getElementById('modalAddCategory'));
             modalEditInstance = new bootstrap.Modal(document.getElementById('modalEditCategory'));
             modalDeleteInstance = new bootstrap.Modal(document.getElementById('modalDeleteCategory'));
 
-            loadCategories();
-            updateSidebarBadges();
-
-            // Delegasi tombol Edit/Hapus kategori
-            document.addEventListener('click', function(event) {
-                const actionBtn = event.target.closest('[data-category-action]');
-                if (!actionBtn) return;
-
-                const categoryId = actionBtn.getAttribute('data-category-id');
-                if (actionBtn.getAttribute('data-category-action') === 'edit') {
-                    openEditCategoryModal(categoryId);
-                } else {
-                    openDeleteCategoryModal(categoryId);
-                }
-            });
-
-            // Dropdown Profil Admin
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');
             if (btn && menu) {

@@ -405,6 +405,12 @@ $canReview = isset($canReview)
             <?php endif; ?>
 
             <div id="libraryContainer"></div>
+            <nav id="libraryMobilePaging" class="d-none d-md-none align-items-center justify-content-between gap-2 mt-3"
+                aria-label="Halaman Library">
+                <button type="button" id="libraryPrev" class="btn btn-outline-dark py-2">Kembali</button>
+                <span id="libraryPageInfo" class="small text-center" aria-live="polite"></span>
+                <button type="button" id="libraryNext" class="btn btn-outline-dark py-2">Berikutnya</button>
+            </nav>
         </div>
     </main>
 
@@ -497,6 +503,9 @@ $canReview = isset($canReview)
         const canUserReview = <?= $canReview ? 'true' : 'false' ?>;
 
         let currentFilter = 'semua';
+        const mobileLibrary = matchMedia('(max-width: 767.98px)');
+        const libraryPageSize = 10;
+        let libraryPage = 1;
         let currentSelectedRating = 5;
         let reviewModalInstance = null;
 
@@ -526,6 +535,16 @@ $canReview = isset($canReview)
                 filtered = items.filter(i => String(i.type || '').toLowerCase() === 'gratis');
             }
 
+            const paging = document.getElementById('libraryMobilePaging');
+            const totalPages = Math.max(1, Math.ceil(filtered.length / libraryPageSize));
+            libraryPage = Math.min(libraryPage, totalPages);
+            const showPaging = mobileLibrary.matches && totalPages > 1;
+            paging.classList.toggle('d-none', !showPaging);
+            paging.classList.toggle('d-flex', showPaging);
+            document.getElementById('libraryPrev').disabled = libraryPage <= 1;
+            document.getElementById('libraryNext').disabled = libraryPage >= totalPages;
+            document.getElementById('libraryPageInfo').textContent = `Halaman ${libraryPage} dari ${totalPages}`;
+
             if (filtered.length === 0) {
                 container.innerHTML = `
                     <div class="empty-library-card">
@@ -539,7 +558,9 @@ $canReview = isset($canReview)
                 return;
             }
 
-            container.innerHTML = filtered.map(item => {
+            const offset = (libraryPage - 1) * libraryPageSize;
+            const visibleItems = mobileLibrary.matches ? filtered.slice(offset, offset + libraryPageSize) : filtered;
+            container.innerHTML = visibleItems.map(item => {
                 const assetId = parseInt(item.id, 10) || 0;
                 const safeTitle = escapeHtml(item.title || 'Aset IndoFX');
                 const safeCreator = escapeHtml(item.creator || 'Kreator IndoFX');
@@ -591,6 +612,7 @@ $canReview = isset($canReview)
 
         function setFilter(filterType, el) {
             currentFilter = filterType;
+            libraryPage = 1;
             document.querySelectorAll('.filter-tab-btn').forEach(btn => btn.classList.remove('active'));
             if (el) el.classList.add('active');
             renderLibrary();
@@ -687,6 +709,18 @@ $canReview = isset($canReview)
             });
         }
 
+        function changeLibraryPage(delta) {
+            libraryPage += delta;
+            renderLibrary();
+            document.getElementById('libraryContainer').scrollIntoView({block: 'start'});
+        }
+
+        document.getElementById('libraryPrev').addEventListener('click', () => changeLibraryPage(-1));
+        document.getElementById('libraryNext').addEventListener('click', () => changeLibraryPage(1));
+        mobileLibrary.addEventListener('change', () => {
+            libraryPage = 1;
+            renderLibrary();
+        });
         document.addEventListener('DOMContentLoaded', renderLibrary);
     </script>
 </body>

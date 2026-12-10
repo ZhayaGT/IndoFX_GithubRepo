@@ -4,28 +4,24 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     exit;
 }
 
-$adminName = (string) ($_SESSION['name'] ?? 'Admin IndoFX');
-$adminInitials = 'AP';
+$q          = (string) ($filters['q'] ?? '');
+$statusVal  = (string) ($filters['status'] ?? 'all');
+$catIdVal   = (int) ($filters['category_id'] ?? 0);
+$baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
 ?>
 <!DOCTYPE html>
 <html lang="id">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="admin-csrf" content="<?= htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8') ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Daftar Antrean Moderasi Aset - IndoFX</title>
 
-    <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-    <!-- Bootstrap 5 CSS & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-
-    <!-- Stylesheet Admin -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
 </head>
@@ -49,8 +45,8 @@ $adminInitials = 'AP';
 
             <div class="admin-dropdown-wrap">
                 <button type="button" class="btn-admin-profile" id="adminDropdownBtn">
-                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials) ?></span>
-                    <span><?= htmlspecialchars($adminName) ?></span>
+                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials, ENT_QUOTES, 'UTF-8') ?></span>
+                    <span><?= htmlspecialchars($adminName, ENT_QUOTES, 'UTF-8') ?></span>
                 </button>
 
                 <div class="admin-dropdown-menu" id="adminDropdownMenu">
@@ -70,7 +66,7 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/assets" class="admin-sidebar-link active">
                     <span><i class="bi bi-card-checklist me-2"></i>Moderasi Aset</span>
-                    <span class="admin-sidebar-badge" id="sidebarModerationBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_assets'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/categories" class="admin-sidebar-link">
                     <span><i class="bi bi-tags me-2"></i>Kelola Kategori</span>
@@ -80,10 +76,17 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/seller-requests" class="admin-sidebar-link">
                     <span><i class="bi bi-person-badge me-2"></i>Pengajuan Penjual</span>
-                    <span class="admin-sidebar-badge" id="sidebarSellerBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_sellers'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/transactions" class="admin-sidebar-link">
                     <span><i class="bi bi-currency-dollar me-2"></i>Monitor Transaksi</span>
+                </a>
+                <a href="/admin/payouts" class="admin-sidebar-link">
+                    <span><i class="bi bi-person-check me-2"></i>Verifikasi Payout</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_payouts'] ?? 0) ?></span>
+                </a>
+                <a href="/admin/service-fees" class="admin-sidebar-link">
+                    <span><i class="bi bi-bank me-2"></i>Biaya Layanan</span>
                 </a>
             </nav>
         </aside>
@@ -93,32 +96,47 @@ $adminInitials = 'AP';
             <h1 class="admin-page-title">Daftar Antrean Moderasi Aset</h1>
             <p class="admin-page-sub">Klik tombol Detail pada aset untuk membuka subpage peninjauan dan pengambilan keputusan moderasi.</p>
 
-            <!-- Bar Filter -->
-            <div class="row g-2 align-items-center admin-filter-bar mb-3">
+            <?php if (!empty($_SESSION['success_msg'])): ?>
+                <div class="alert alert-success py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-check-circle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['success_msg']); ?>
+            <?php endif; ?>
+
+            <?php if (!empty($_SESSION['error_msg'])): ?>
+                <div class="alert alert-danger py-2 px-3 mb-3 rounded-3 small">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                </div>
+                <?php unset($_SESSION['error_msg']); ?>
+            <?php endif; ?>
+
+            <!-- Bar Filter Server-Side -->
+            <form method="GET" action="/admin/assets" id="filterModerationForm" class="row g-2 align-items-center admin-filter-bar mb-3">
                 <div class="col-12 col-md-6">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
-                        <input type="text" id="adminFilterAssetInput" class="form-control admin-search-input" placeholder="Cari Nama Aset...">
+                        <input type="text" name="q" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" class="form-control admin-search-input" placeholder="Cari Nama Aset atau Studio...">
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <select class="form-select admin-select" id="filterModerationStatus">
-                        <option value="all" selected>Semua Status Moderasi</option>
-                        <option value="Menunggu">Menunggu Peninjauan</option>
-                        <option value="Published">Published</option>
-                        <option value="Ditolak">Ditolak</option>
+                    <select class="form-select admin-select" name="status" onchange="this.form.submit()">
+                        <option value="all" <?= $statusVal === 'all' ? 'selected' : '' ?>>Semua Status Moderasi</option>
+                        <option value="Pending Review" <?= $statusVal === 'Pending Review' ? 'selected' : '' ?>>Pending Review</option>
+                        <option value="Published" <?= $statusVal === 'Published' ? 'selected' : '' ?>>Published</option>
+                        <option value="Ditolak" <?= $statusVal === 'Ditolak' ? 'selected' : '' ?>>Ditolak</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-3">
-                    <select class="form-select admin-select" id="filterModerationCategory">
-                        <option value="all" selected>Semua Kategori</option>
-                        <option value="Shader">Shader</option>
-                        <option value="VFX Partikel">VFX Partikel</option>
-                        <option value="Model 3D">Model 3D</option>
-                        <option value="Script / Tool">Script / Tool</option>
+                    <select class="form-select admin-select" name="category_id" onchange="this.form.submit()">
+                        <option value="0">Semua Kategori</option>
+                        <?php foreach ($categories as $cat): ?>
+                            <option value="<?= (int) $cat['id'] ?>" <?= $catIdVal === (int) $cat['id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars((string) $cat['name'], ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
-            </div>
+            </form>
 
             <!-- Tabel Antrean Moderasi -->
             <div class="admin-table-card">
@@ -135,10 +153,100 @@ $adminInitials = 'AP';
                                 <th scope="col" class="text-end pe-3 cell-nowrap">Aksi Peninjauan</th>
                             </tr>
                         </thead>
-                        <tbody id="moderationTableBody">
-                            <!-- Diisi secara dinamis oleh JavaScript -->
+                        <tbody>
+                            <?php if (empty($assets)): ?>
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 text-muted small">
+                                        Tidak ada antrean moderasi yang cocok dengan kriteria pencarian.
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($assets as $item): ?>
+                                    <?php
+                                    $pipeLower = strtolower($item['pipeline']);
+                                    $pipeClass = str_contains($pipeLower, 'hdrp') ? 'badge-pipe-hdrp' : (str_contains($pipeLower, 'built') ? 'badge-pipe-builtin' : 'badge-pipe-urp');
+                                    $isPublished = ($item['status'] === 'Published');
+                                    $isRejected  = ($item['status'] === 'Ditolak');
+                                    $publicUrl   = '/asset/detail?id=' . urlencode((string) ($item['public_id'] ?: $item['id']));
+                                    ?>
+                                    <tr>
+                                        <td>
+                                            <div class="d-inline-flex align-items-center gap-2 flex-nowrap">
+                                                <span class="fw-bold text-dark text-nowrap"><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></span>
+                                                <span class="badge-pipe-admin <?= $pipeClass ?>"><?= htmlspecialchars($item['pipeline'], ENT_QUOTES, 'UTF-8') ?></span>
+                                            </div>
+                                            <div class="text-muted small" style="font-size: 0.73rem;"><?= htmlspecialchars($item['file_info'], ENT_QUOTES, 'UTF-8') ?></div>
+                                        </td>
+                                        <td class="fw-bold text-dark cell-nowrap"><?= htmlspecialchars($item['studio'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="text-dark cell-nowrap"><?= htmlspecialchars($item['unity_ver'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="fw-bold text-dark cell-nowrap"><?= htmlspecialchars($item['price_text'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="cell-nowrap">
+                                            <div class="text-dark"><?= htmlspecialchars($item['date_text'], ENT_QUOTES, 'UTF-8') ?></div>
+                                            <div class="text-muted small" style="font-size: 0.72rem;"><?= htmlspecialchars($item['relative_date'], ENT_QUOTES, 'UTF-8') ?></div>
+                                        </td>
+                                        <td class="cell-nowrap">
+                                            <?php if ($isPublished): ?>
+                                                <span class="badge-status-published">Published</span>
+                                            <?php elseif ($isRejected): ?>
+                                                <span class="badge-status-blocked">Ditolak</span>
+                                            <?php else: ?>
+                                                <span class="badge-status-review">Pending Review</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-end pe-3 cell-nowrap">
+                                            <?php if ($isPublished): ?>
+                                                <a href="<?= htmlspecialchars($publicUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn-admin-public">
+                                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
+                                                        <rect x="2" y="2" width="12" height="12" rx="2.5" />
+                                                        <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
+                                                        <line x1="5.5" y1="8" x2="10.5" y2="8" />
+                                                        <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
+                                                    </svg>
+                                                    <span>Halaman Publik</span>
+                                                </a>
+                                            <?php else: ?>
+                                                <a href="/admin/assets/review?id=<?= (int) $item['id'] ?>" class="btn-admin-detail">
+                                                    <i class="bi bi-file-earmark-text"></i> Detail
+                                                </a>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
+                </div>
+
+                <!-- Footer Navigasi Paginasi Server-Side -->
+                <div class="admin-pagination-bar">
+                    <span>
+                        <?= $totalItems > 0 ? "Menampilkan {$startIndex}-{$endIndex} dari {$totalItems} aset" : 'Menampilkan 0 dari 0 aset' ?>
+                    </span>
+                    <?php if ($totalItems > 0): ?>
+                        <div class="admin-pagination-btns">
+                            <?php
+                            $prevUrl = '/admin/assets?' . http_build_query(array_merge($baseParams, ['page' => max(1, $currentPage - 1)]));
+                            $nextUrl = '/admin/assets?' . http_build_query(array_merge($baseParams, ['page' => min($totalPages, $currentPage + 1)]));
+                            ?>
+                            <a href="<?= $currentPage <= 1 ? '#' : htmlspecialchars($prevUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $currentPage <= 1 ? 'disabled pe-none opacity-50' : '' ?>">
+                                <i class="bi bi-chevron-left"></i>
+                            </a>
+
+                            <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                                <?php $pageUrl = '/admin/assets?' . http_build_query(array_merge($baseParams, ['page' => $i])); ?>
+                                <a href="<?= htmlspecialchars($pageUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $i === $currentPage ? 'active' : '' ?>">
+                                    <?= $i ?>
+                                </a>
+                            <?php endfor; ?>
+
+                            <a href="<?= $currentPage >= $totalPages ? '#' : htmlspecialchars($nextUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $currentPage >= $totalPages ? 'disabled pe-none opacity-50' : '' ?>">
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </main>
@@ -151,7 +259,6 @@ $adminInitials = 'AP';
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
                     <span style="margin: 0 16px;">08123456xxxx</span>
@@ -165,129 +272,9 @@ $adminInitials = 'AP';
         </div>
     </footer>
 
-    <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- Helper escape output HTML -->
-    <script src="/assets/js/indofx-utils.js"></script>
-
-    <!-- Koneksi data admin -->
-    <script src="/assets/js/admin-api.js"></script>
-
-    <!-- ENGINE TABEL MODERASI ASET (MENGARAH KE SUBPAGE PENINJAUAN) -->
     <script>
-        let moderationAssets = [];
-
-        async function loadModerationData() {
-            try {
-                moderationAssets = (await AdminApi.data()).assets;
-                const select = document.getElementById('filterModerationCategory');
-                const selected = select.value;
-                select.innerHTML = '<option value="all">Semua Kategori</option>';
-                (await AdminApi.data()).categories.forEach(c => select.add(new Option(c.name, c.name)));
-                select.value = [...select.options].some(o => o.value === selected) ? selected : 'all';
-                renderModerationTable();
-            } catch (error) { AdminApi.showError(error); }
-        }
-
-        function renderModerationTable() {
-            const tbody = document.getElementById('moderationTableBody');
-            const keyword = document.getElementById('adminFilterAssetInput').value.toLowerCase().trim();
-            const statusFilter = document.getElementById('filterModerationStatus').value;
-            const categoryFilter = document.getElementById('filterModerationCategory').value;
-
-            const filtered = moderationAssets.filter(item => {
-                const matchKeyword = !keyword ||
-                    item.title.toLowerCase().includes(keyword) ||
-                    item.studio.toLowerCase().includes(keyword);
-
-                const itemStatusNormalized = AdminApi.status(item.status);
-                const matchStatus = statusFilter === 'all' || itemStatusNormalized === statusFilter;
-                const matchCategory = categoryFilter === 'all' || item.category === categoryFilter;
-
-                return matchKeyword && matchStatus && matchCategory;
-            });
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="7" class="text-center py-4 text-muted small">
-                            Tidak ada antrean moderasi yang cocok dengan kriteria pencarian.
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-
-            tbody.innerHTML = filtered.map(item => {
-                const pipe = item.pipeline || 'URP';
-                let pipeClass = 'badge-pipe-urp';
-                if (pipe.toLowerCase().includes('hdrp')) pipeClass = 'badge-pipe-hdrp';
-                if (pipe.toLowerCase().includes('built')) pipeClass = 'badge-pipe-builtin';
-
-                const isPublished = AdminApi.status(item.status) === 'Published';
-                const isRejected = AdminApi.status(item.status) === 'Ditolak';
-
-                let statusBadge = `<span class="badge-status-review">Pending Review</span>`;
-                if (isPublished) {
-                    statusBadge = `<span class="badge-status-published">Published</span>`;
-                } else if (isRejected) {
-                    statusBadge = `<span class="badge-status-blocked">Ditolak</span>`;
-                }
-
-                // Tombol Detail langsung membuka SUBPAGE REVIEW FIGMA (bukan modal popup)
-                const actionBtn = isPublished ?
-                    `
-                        <a href="/asset/detail?id=${encodeURIComponent(item.public_id)}&title=${encodeURIComponent(item.title)}&category=${encodeURIComponent(item.category || '')}&creator=${encodeURIComponent(item.studio || '')}&price=${encodeURIComponent(item.price_num || 0)}&pipeline=${encodeURIComponent(item.pipeline || '')}" class="btn-admin-public">
-                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
-                                <rect x="2" y="2" width="12" height="12" rx="2.5" />
-                                <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
-                                <line x1="5.5" y1="8" x2="10.5" y2="8" />
-                                <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
-                            </svg>
-                            <span>Halaman Publik</span>
-                        </a>
-                    ` :
-                    `
-                        <a href="/admin/assets/review?id=${encodeURIComponent(item.id)}" class="btn-admin-detail">
-                            <i class="bi bi-file-earmark-text"></i> Detail
-                        </a>
-                    `;
-
-                const displayDate = item.date || item.created_at || '15 Okt 2026';
-                const displayTime = item.time || 'WIB';
-
-                return `
-                    <tr>
-                        <td>
-                            <div class="d-inline-flex align-items-center gap-2 flex-nowrap">
-                                <span class="fw-bold text-dark text-nowrap">${esc(item.title)}</span>
-                                <span class="badge-pipe-admin ${pipeClass}">${esc(pipe)}</span>
-                            </div>
-                            <div class="text-muted small" style="font-size: 0.73rem;">${esc(item.file_info)}</div>
-                        </td>
-                        <td class="fw-bold text-dark cell-nowrap">${esc(item.studio)}</td>
-                        <td class="text-dark cell-nowrap">${esc(item.unity_ver || 'Unity 2022.3 LTS')}</td>
-                        <td class="fw-bold text-dark cell-nowrap">${esc(item.price)}</td>
-                        <td class="cell-nowrap">
-                            <div class="text-dark">${esc(displayDate)}</div>
-                            <div class="text-muted small" style="font-size: 0.72rem;">${esc(displayTime)}</div>
-                        </td>
-                        <td class="cell-nowrap">${statusBadge}</td>
-                        <td class="text-end pe-3 cell-nowrap">${actionBtn}</td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
-            loadModerationData();
-
-            document.getElementById('adminFilterAssetInput').addEventListener('input', renderModerationTable);
-            document.getElementById('filterModerationStatus').addEventListener('change', renderModerationTable);
-            document.getElementById('filterModerationCategory').addEventListener('change', renderModerationTable);
-
-            // Dropdown Profil Admin
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');
             if (btn && menu) {

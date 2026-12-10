@@ -11,7 +11,7 @@ class User extends Model
     // Digunakan saat validasi Login atau mengecek duplikasi email saat Register.
     public function findByEmail($email)
     {
-        $sql = "SELECT u.*, COALESCE(p.name, u.email) AS name, p.bio, s.store_name
+        $sql = "SELECT u.*, p.name, p.bio, s.store_name
                 FROM users u
                 LEFT JOIN user_profiles p ON u.id = p.user_id
                 LEFT JOIN seller_profiles s ON u.id = s.user_id
@@ -26,35 +26,37 @@ class User extends Model
     // Menyimpan pengguna baru (Register).
     public function create($name, $email, $passwordHash, $role = 'buyer')
     {
-        $this->db->beginTransaction();
         try {
-            $sql = "INSERT INTO users (email, password, role)
-                VALUES (:email, :password, :role)
-                RETURNING id";
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute([
+            $this->db->beginTransaction();
+
+            $stmtUser = $this->db->prepare("
+                INSERT INTO users (email, password, role, is_active, created_at, updated_at)
+                VALUES (:email, :password, :role, TRUE, NOW(), NOW())
+                RETURNING id
+            ");
+            $stmtUser->execute([
                 ':email'    => $email,
                 ':password' => $passwordHash,
-                ':role'     => $role
+                ':role'     => $role,
             ]);
+            $userId = (int) $stmtUser->fetchColumn();
 
-            $newUserId = $stmt->fetchColumn();
-            $sqlprofile = "INSERT INTO user_profiles (user_id, name)
-                       VALUES (:user_id, :name)";
-            $stmtProfile = $this->db->prepare($sqlprofile);
+            $stmtProfile = $this->db->prepare("
+                INSERT INTO user_profiles (user_id, name, created_at, updated_at)
+                VALUES (:user_id, :name, NOW(), NOW())
+            ");
             $stmtProfile->execute([
-                ':user_id' => $newUserId,
+                ':user_id' => $userId,
                 ':name'    => $name,
             ]);
 
-            // Mengembalikan data user yang baru saja berhasil dibuat
             $this->db->commit();
-            return $this->findByEmail($email);
-        } catch (\Throwable $error) {
+            return $userId;
+        } catch (\Exception $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
             }
-            throw $error;
+            throw $e;
         }
     }
 
@@ -72,7 +74,7 @@ class User extends Model
     // Mencari user berdasarkan hash token Remember Me
     public function findByRememberToken($tokenHash)
     {
-        $sql = "SELECT u.*, COALESCE(p.name, u.email) AS name, p.bio, s.store_name
+        $sql = "SELECT u.*, p.name, p.bio, s.store_name
                 FROM users u
                 LEFT JOIN user_profiles p ON u.id = p.user_id
                 LEFT JOIN seller_profiles s ON u.id = s.user_id
@@ -89,7 +91,8 @@ class User extends Model
     public function getUserById($id)
     {
         $sql = "SELECT u.id, u.public_id, u.email, u.role, u.is_active, COALESCE(p.name, u.email) AS name, p.bio,
-                       s.store_name, s.contact_email, s.portfolio_url, s.website_url,
+                       s.store_name, s.contact_email, s.address, s.reason, s.portfolio_url, s.website_url,
+                       s.sample_asset_path, s.sample_asset_desc, s.status AS seller_status,
                        s.payout_number, s.payout_account_name
                 FROM users u
                 LEFT JOIN user_profiles p ON u.id = p.user_id
@@ -161,7 +164,7 @@ class User extends Model
                           sample_asset_path, sample_asset_desc, status, created_at, updated_at
                       ) VALUES (
                           :user_id, :store_name, :address, :reason, :portfolio_url,
-                          :sample_asset_path, :sample_asset_desc, 'pending', NOW(), NOW()
+                          :sample_asset_path, :sample_asset_desc, 'pending review', NOW(), NOW()
                       )
                       ON CONFLICT (user_id) DO UPDATE SET
                           store_name        = EXCLUDED.store_name,
@@ -172,6 +175,8 @@ class User extends Model
                           sample_asset_desc = EXCLUDED.sample_asset_desc,
                           status            = 'pending',
                           reject_reason     = NULL,
+                           reviewed_by       = NULL,
+                           reviewed_at       = NULL,
                           updated_at        = NOW()";
 
         $stmtSeller = $this->db->prepare($sqlSeller);

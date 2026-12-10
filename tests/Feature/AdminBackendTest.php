@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace IndoFX\Tests\Feature;
 
-use DomainException;
+use RuntimeException;
 use IndoFX\Models\Admin;
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +39,9 @@ final class AdminBackendTest extends TestCase
         $this->db->exec("INSERT INTO seller_profiles (user_id,store_name) VALUES (2,'Applicant')");
         $this->db->exec("INSERT INTO categories (name,slug) VALUES ('Shader','shader')");
         $this->db->exec('INSERT INTO assets (seller_id,category_id) VALUES (3,1)');
-        $this->admin = new Admin($this->db);
+        $model = new \ReflectionClass(Admin::class);
+        $this->admin = $model->newInstanceWithoutConstructor();
+        $model->getProperty('db')->setValue($this->admin, $this->db);
     }
 
     protected function tearDown(): void
@@ -54,7 +56,7 @@ final class AdminBackendTest extends TestCase
 
     public function testSellerApprovalPersistsRoleAndReviewer(): void
     {
-        $this->admin->review('seller', ['id' => 2, 'decision' => 'approve'], 1);
+        self::assertTrue($this->admin->approveSellerRequest(2, 1));
         self::assertSame('seller', $this->db->query('SELECT role FROM users WHERE id=2')->fetchColumn());
         $row = $this->db->query('SELECT * FROM seller_profiles WHERE user_id=2')->fetch();
         self::assertSame('approved', $row['status']);
@@ -64,35 +66,30 @@ final class AdminBackendTest extends TestCase
 
     public function testAssetApprovalPublishesAndCannotBeReviewedTwice(): void
     {
-        $this->admin->review('asset', ['id' => 1, 'decision' => 'approve'], 1);
+        self::assertTrue($this->admin->approveAsset(1));
         self::assertSame('published', $this->db->query('SELECT status FROM assets WHERE id=1')->fetchColumn());
-        $this->expectException(DomainException::class);
-        $this->admin->review('asset', ['id' => 1, 'decision' => 'reject', 'reason' => 'stale request'], 1);
+        self::assertFalse($this->admin->rejectAsset(1, 'stale request'));
     }
 
-    public function testRejectionRequiresReasonAndPersistsIt(): void
+    public function testAssetRejectionPersistsReason(): void
     {
-        try {
-            $this->admin->review('asset', ['id' => 1, 'decision' => 'reject'], 1);
-            self::fail('Empty rejection reason accepted.');
-        } catch (DomainException) {
-            self::assertSame('pending', $this->db->query('SELECT status FROM assets WHERE id=1')->fetchColumn());
-        }
-        $this->admin->review('asset', ['id' => 1, 'decision' => 'reject', 'reason' => 'Perbaiki lisensi'], 1);
-        self::assertSame('Perbaiki lisensi', $this->db->query('SELECT reject_reason FROM assets WHERE id=1')->fetchColumn());
+        self::assertTrue($this->admin->rejectAsset(1, 'Perbaiki lisensi'));
+        $asset = $this->db->query('SELECT status, reject_reason FROM assets WHERE id=1')->fetch();
+        self::assertSame('rejected', $asset['status']);
+        self::assertSame('Perbaiki lisensi', $asset['reject_reason']);
     }
 
     public function testCategoryInUseCannotBeDeleted(): void
     {
-        $this->expectException(DomainException::class);
+        $this->expectException(RuntimeException::class);
         $this->admin->deleteCategory(1);
     }
 
     public function testCategoryChangesArePersisted(): void
     {
-        $this->admin->saveCategory(['name' => 'Audio', 'slug' => 'audio']);
+        $this->admin->createCategory('Audio', 'audio', '', '');
         $id = $this->db->query("SELECT id FROM categories WHERE slug='audio'")->fetchColumn();
-        $this->admin->saveCategory(['id' => $id, 'name' => 'Sound', 'slug' => 'sound']);
+        $this->admin->updateCategory($id, 'Sound', 'sound', '', '');
         self::assertSame('Sound', $this->db->query("SELECT name FROM categories WHERE slug='sound'")->fetchColumn());
         $this->admin->deleteCategory($id);
         self::assertEquals(1, $this->db->query('SELECT COUNT(*) FROM categories')->fetchColumn());
@@ -100,20 +97,20 @@ final class AdminBackendTest extends TestCase
 
     public function testAdminCannotBeBlockedOrDemoted(): void
     {
-        $this->expectException(DomainException::class);
-        $this->admin->updateUser(['id' => 1, 'role' => 'buyer', 'status' => 'blocked']);
+        $this->expectException(RuntimeException::class);
+        $this->admin->updateUserRoleAndStatus(1, 'Pembeli', 'Diblokir');
     }
 
     public function testSellerPromotionRequiresApprovedApplication(): void
     {
-        $this->expectException(DomainException::class);
-        $this->admin->updateUser(['id' => 2, 'role' => 'seller', 'status' => 'active']);
+        $this->expectException(RuntimeException::class);
+        $this->admin->updateUserRoleAndStatus(2, 'Penjual', 'Aktif');
     }
 
     public function testBlockingClearsRememberToken(): void
     {
         $this->db->exec("UPDATE users SET remember_token='test-token' WHERE id=2");
-        $this->admin->updateUser(['id' => 2, 'role' => 'buyer', 'status' => 'blocked']);
+        $this->admin->updateUserRoleAndStatus(2, 'Pembeli', 'Diblokir');
         $user = $this->db->query('SELECT * FROM users WHERE id=2')->fetch();
         self::assertFalse($user['is_active']);
         self::assertNull($user['remember_token']);

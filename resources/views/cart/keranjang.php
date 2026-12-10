@@ -461,30 +461,6 @@ $isCartEmpty = empty($cartData);
             align-items: center;
             gap: 8px;
         }
-        @media (max-width: 767.98px) {
-            .cart-item-card {
-                flex-direction: column;
-                align-items: stretch;
-                padding: 14px;
-                gap: 12px;
-            }
-            .cart-item-thumb {
-                width: 100%;
-                height: auto;
-                aspect-ratio: 16 / 9;
-            }
-            .cart-item-actions {
-                justify-content: space-between;
-            }
-            .btn-cart-delete, .btn-cart-checkout {
-                min-height: 44px;
-            }
-            .cart-checkbox {
-                width: 24px;
-                height: 24px;
-            }
-            .cart-page-title { font-size: 1.5rem; }
-        }
     </style>
 </head>
 
@@ -518,7 +494,36 @@ $isCartEmpty = empty($cartData);
                 <span class="brand-text text-white fw-bold">IndoFX</span>
             </a>
 
-            <?php require BASE_PATH . '/resources/views/partials/navbar-auth.php'; ?>
+            <div class="d-flex align-items-center gap-3">
+                <a href="/cart" class="text-white text-decoration-none cart-icon-wrapper" title="Keranjang">
+                    <i class="bi bi-cart3 fs-4"></i>
+                    <span id="headerCartBadge" class="cart-badge-count <?= $cartCount > 0 ? 'show' : '' ?>">
+                        <?= $cartCount > 99 ? '99+' : $cartCount ?>
+                    </span>
+                </a>
+
+                <div class="profile-dropdown-wrapper">
+                    <button type="button" class="btn-profile-trigger" id="profileDropdownBtn" aria-expanded="false">
+                        <span class="avatar-circle-header"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="fw-bold fs-6"><?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?></span>
+                    </button>
+
+                    <div class="profile-custom-menu" id="profileDropdownMenu">
+                        <a href="/creator/profile?id=<?= htmlspecialchars($publicId, ENT_QUOTES, 'UTF-8') ?>" class="profile-custom-item fw-bold">
+                            <?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?>
+                        </a>
+                        <?php if ($isSeller): ?>
+                            <a href="/dashboard" class="profile-custom-item">Dashboard Penjual</a>
+                        <?php else: ?>
+                            <a href="/seller/register" class="profile-custom-item d-md-none">Jadi Penjual</a>
+                            <a href="/dashboard/ubah-profil" class="profile-custom-item">Edit Profile</a>
+                        <?php endif; ?>
+                        <a href="/library" class="profile-custom-item">Library Saya</a>
+                        <a href="/invoice" class="profile-custom-item">Histori Pembelian</a>
+                        <a href="/logout" class="profile-custom-item text-danger">Keluar</a>
+                    </div>
+                </div>
+            </div>
         </div>
     </nav>
 
@@ -726,7 +731,6 @@ $isCartEmpty = empty($cartData);
             }
         });
     </script>
-<script src="/assets/js/navbar-auth.js"></script>
 </body>
 
 </html>

@@ -375,7 +375,7 @@ class Asset extends Model
     {
         $sql = "SELECT a.*,
                        u.public_id AS seller_public_id,
-                       COALESCE(NULLIF(s.contact_email, ''), u.email) AS seller_email,
+                       u.email AS seller_email,
                        u.is_active AS seller_is_active,
                        COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
                        s.store_name,

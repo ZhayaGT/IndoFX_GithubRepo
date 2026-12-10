@@ -444,6 +444,21 @@ $grandTotal = $subtotal; // > 0 ? ($subtotal + $feeAdmin) : 0;
             flex-wrap: wrap;
             gap: 12px;
         }
+
+        @media (max-width: 575.98px) {
+            .navbar-checkout .btn-profile-trigger .fw-bold {
+                display: none;
+            }
+
+            .navbar-checkout .btn-profile-trigger,
+            .navbar-checkout .cart-icon-wrapper {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 44px;
+                min-height: 44px;
+            }
+        }
     </style>
 
     <!-- Library Pop-Up Midtrans Snap -->
@@ -482,7 +497,36 @@ $grandTotal = $subtotal; // > 0 ? ($subtotal + $feeAdmin) : 0;
                 <span class="brand-text text-white fw-bold">IndoFX</span>
             </a>
 
-            <?php require BASE_PATH . '/resources/views/partials/navbar-auth.php'; ?>
+            <div class="d-flex align-items-center gap-3">
+                <a href="/cart" class="text-white text-decoration-none cart-icon-wrapper" title="Keranjang">
+                    <i class="bi bi-cart3 fs-4"></i>
+                    <span id="headerCartBadge" class="cart-badge-count <?= $cartCount > 0 ? 'show' : '' ?>">
+                        <?= $cartCount > 99 ? '99+' : $cartCount ?>
+                    </span>
+                </a>
+
+                <div class="profile-dropdown-wrapper">
+                    <button type="button" class="btn-profile-trigger" id="profileDropdownBtn" aria-expanded="false">
+                        <span class="avatar-circle-header"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="fw-bold fs-6"><?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?></span>
+                    </button>
+
+                    <div class="profile-custom-menu" id="profileDropdownMenu">
+                        <a href="/creator/profile?id=<?= htmlspecialchars($publicId, ENT_QUOTES, 'UTF-8') ?>" class="profile-custom-item fw-bold">
+                            <?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?>
+                        </a>
+                        <?php if ($isSeller): ?>
+                            <a href="/dashboard" class="profile-custom-item">Dashboard Penjual</a>
+                        <?php else: ?>
+                            <a href="/seller/register" class="profile-custom-item d-md-none">Jadi Penjual</a>
+                            <a href="/dashboard/ubah-profil" class="profile-custom-item">Edit Profile</a>
+                        <?php endif; ?>
+                        <a href="/library" class="profile-custom-item">Library Saya</a>
+                        <a href="/invoice" class="profile-custom-item">Histori Pembelian</a>
+                        <a href="/logout" class="profile-custom-item text-danger">Keluar</a>
+                    </div>
+                </div>
+            </div>
         </div>
     </nav>
 
@@ -718,7 +762,6 @@ $grandTotal = $subtotal; // > 0 ? ($subtotal + $feeAdmin) : 0;
             }
         });
     </script>
-<script src="/assets/js/navbar-auth.js"></script>
 </body>
 
 </html>

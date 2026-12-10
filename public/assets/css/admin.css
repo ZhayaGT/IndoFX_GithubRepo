@@ -158,7 +158,7 @@ body.admin-body {
 .admin-layout-container {
   display: flex;
   flex-grow: 1;
-  flex: 1 0 auto;
+  min-height: calc(100vh - 120px);
 }
 
 .admin-sidebar {
@@ -430,7 +430,7 @@ body.admin-body {
 }
 
 .badge-pipe-builtin {
-  background-color: #0088ff;
+  background-color: #0b72b9;
 }
 
 /* Moderation Status Badges */
@@ -628,13 +628,10 @@ body.admin-body {
   color: var(--admin-orange);
 }
 
-.btn-edit-user.is-disabled,
-.btn-edit-user.is-disabled:hover {
-  background-color: #f4f1ee;
-  border-color: #d9d2cc;
-  color: #a49b94;
+.btn-edit-user:disabled {
+  opacity: 0.55;
   cursor: not-allowed;
-  opacity: 0.75;
+  background-color: #f7f3ee;
 }
 
 /* Aksi Pengajuan Penjual */
@@ -876,14 +873,11 @@ body.admin-body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  text-decoration: none;
   transition: background-color 0.15s ease;
 }
 
 .btn-modal-submit:hover {
   background-color: var(--admin-orange-hover);
-  color: #ffffff;
-  text-decoration: none;
 }
 
 /* Modal Konfirmasi Peringatan Hapus */
@@ -1288,9 +1282,6 @@ body.admin-body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .seller-attachment-link:hover {

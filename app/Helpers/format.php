@@ -1,82 +1,71 @@
 <?php
 
-// Helper format tampilan.
+declare(strict_types=1);
 
-// Harga aset: 0 menjadi "Gratis".
-function format_rupiah(int $price): string
-{
-    return $price === 0 ? 'Gratis' : 'Rp' . number_format($price, 0, ',', '.');
-}
+// Kumpulan fungsi helper untuk format data
 
-// Label badge render pipeline: "Built-in / URP" menjadi ["Built-in", "URP"].
-function pipeline_badges(?string $pipeline): array
-{
-    $pipeline = trim((string) $pipeline);
-
-    if ($pipeline === '') {
-        return [];
+if (!function_exists('format_rupiah')) {
+    // Format harga aset menjadi teks rupiah.
+    // Harga 0 tampil sebagai "Gratis".
+    function format_rupiah(int|float $price): string
+    {
+        return $price === 0 || $price === 0.0 ? 'Gratis' : 'Rp' . number_format($price, 0, ',', '.');
     }
+}
 
-    if (preg_match('/\((URP|HDRP)\)/', $pipeline, $match) === 1) {
-        return [$match[1]];
+if (!function_exists('formatRupiah')) {
+    // Alias camelCase untuk format Rupiah
+    function formatRupiah(int|float $amount): string
+    {
+        return format_rupiah($amount);
     }
-
-    $labels = array_map('trim', explode('/', $pipeline));
-
-    return array_values(array_filter($labels, static fn ($label) => $label !== ''));
 }
 
-// Kelas warna badge sesuai jenis pipeline.
-function pipeline_badge_class(string $label): string
-{
-    return match (true) {
-        str_contains($label, 'HDRP') => 'badge-pipeline-hdrp',
-        str_contains($label, 'URP')  => 'badge-pipeline-urp',
-        str_contains($label, 'Built-in') => 'badge-pipeline-builtin',
-        default => '',
-    };
-}
+if (!function_exists('pipeline_badge_class')) {
+    // Kelas warna tag untuk render pipeline.
+    function pipeline_badge_class(string $pipeline): string
+    {
+        $classes = [
+            'URP'      => 'badge-pipeline badge-urp',
+            'HDRP'     => 'badge-pipeline badge-hdrp',
+            'Built-in' => 'badge-pipeline badge-builtin',
+            'Built-In' => 'badge-pipeline badge-builtin',
+        ];
 
-// Slug judul aset: "Forest Mist!" menjadi "forest-mist".
-function slugify(string $text): string
-{
-    $slug = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $text), '-'));
-
-    return $slug === '' ? 'aset' : substr($slug, 0, 120);
-}
-
-// URL gambar aset: berkas upload lokal, URL penuh, atau nama berkas di bucket.
-function image_url(?string $path): string
-{
-    $path = trim((string) $path);
-
-    if ($path === '') {
-        return '';
+        return $classes[$pipeline] ?? 'badge-pipeline';
     }
-    if (str_starts_with($path, 'http') || str_starts_with($path, '/')) {
-        return $path;
-    }
-    if (str_starts_with($path, 'uploads/')) {
-        return '/' . $path;
-    }
-
-    $base = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''), '/');
-
-    return $base . '/catalog/' . $path;
 }
 
-// Label dan kelas badge untuk status moderasi aset penjual.
-function asset_status_badge(?string $status): array
-{
-    return match ((string) $status) {
-        'published' => ['Disetujui', 'badge-status-approved'],
-        'rejected'  => ['Ditolak', 'badge-status-rejected'],
-        default     => ['Menunggu', 'badge-status-pending'],
-    };
-}
+if (!function_exists('asset_image_url')) {
+    function asset_image_url(?string $path, bool $transform = false, int $width = 480, int $quality = 75): array
+    {
+        $cleanPath = trim((string) $path);
+        if ($cleanPath === '') {
+            $placeholder = 'https://via.placeholder.com/480x300/2C3A47/FFFFFF?text=Gambar+Kosong';
+            return ['src' => $placeholder, 'fallback' => $placeholder];
+        }
 
-// Nominal uang yang selalu berupa angka, termasuk nol: "Rp0".
-function format_rupiah_amount(int $amount): string
-{
-    return 'Rp' . number_format($amount, 0, ',', '.');
+        if (str_starts_with($cleanPath, 'http://') || str_starts_with($cleanPath, 'https://') || str_starts_with($cleanPath, '/')) {
+            return ['src' => $cleanPath, 'fallback' => $cleanPath];
+        }
+
+        // Bersihkan prefix lama agar langsung berbentuk "{seller_id}/{asset_id}/nama_file.webp"
+        $trimmed   = ltrim($cleanPath, '/');
+        $cleanPath = preg_replace('#^(asset-previews/|catalog/)#i', '', $trimmed) ?? $trimmed;
+
+        $envUrl      = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? (getenv('SUPABASE_URL') ?: '');
+        $supabaseUrl = rtrim((string) $envUrl, '/');
+        $originalUrl = "{$supabaseUrl}/storage/v1/object/public/asset-previews/{$cleanPath}";
+
+        if (!$transform) {
+            return ['src' => $originalUrl, 'fallback' => $originalUrl];
+        }
+
+        $renderUrl = "{$supabaseUrl}/storage/v1/render/image/public/asset-previews/{$cleanPath}?width={$width}&quality={$quality}&resize=cover";
+
+        return [
+            'src'      => $renderUrl,
+            'fallback' => $originalUrl,
+        ];
+    }
 }

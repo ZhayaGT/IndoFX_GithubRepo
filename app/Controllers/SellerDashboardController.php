@@ -91,6 +91,21 @@ class SellerDashboardController extends Controller
         return $normalized;
     }
 
+    private function detectRealMime(string $tmpPath, string $fallbackMime = 'application/octet-stream'): string
+    {
+        if ($tmpPath !== '' && is_file($tmpPath) && function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo !== false) {
+                $detected = finfo_file($finfo, $tmpPath);
+                finfo_close($finfo);
+                if (is_string($detected) && $detected !== '') {
+                    return $detected;
+                }
+            }
+        }
+        return $fallbackMime !== '' ? $fallbackMime : 'application/octet-stream';
+    }
+
     private function validateVideoUrl(string $videoUrl): ?string
     {
         if ($videoUrl === '') {
@@ -104,6 +119,94 @@ class SellerDashboardController extends Controller
             throw new \RuntimeException('URL video pratinjau harus menggunakan protokol http atau https.');
         }
         return $videoUrl;
+    }
+
+    /**
+     * Mengonversi gambar JPG/PNG/WEBP ke WebP agar sesuai standar bucket asset-previews.
+     */
+    private function prepareWebpPreview(array $imgFile, array &$tempFilesToCleanup): array
+    {
+        $tmpName  = (string) ($imgFile['tmp_name'] ?? '');
+        $origName = (string) ($imgFile['name'] ?? 'image.webp');
+        $origExt  = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        $realMime = $this->detectRealMime($tmpName, (string) ($imgFile['type'] ?? 'image/jpeg'));
+
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!in_array($realMime, $allowedMimes, true) && !in_array($origExt, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            throw new \RuntimeException('Format gambar pratinjau harus JPG, PNG, atau WEBP.');
+        }
+
+        if (function_exists('imagecreatefromstring') && function_exists('imagewebp')) {
+            $binary = @file_get_contents($tmpName);
+            if ($binary !== false) {
+                $gdImg = @imagecreatefromstring($binary);
+                if ($gdImg !== false) {
+                    if (function_exists('imagepalettetotruecolor')) {
+                        @imagepalettetotruecolor($gdImg);
+                    }
+                    @imagealphablending($gdImg, true);
+                    @imagesavealpha($gdImg, true);
+
+                    $width = imagesx($gdImg);
+                    if ($width > 1920 && function_exists('imagescale')) {
+                        $scaled = @imagescale($gdImg, 1920);
+                        if ($scaled !== false) {
+                            imagedestroy($gdImg);
+                            $gdImg = $scaled;
+                        }
+                    }
+
+                    $tempBase = tempnam(sys_get_temp_dir(), 'indofx_webp_');
+                    if ($tempBase !== false) {
+                        $webpTempPath = $tempBase . '.webp';
+                        @rename($tempBase, $webpTempPath);
+                        if (@imagewebp($gdImg, $webpTempPath, 85)) {
+                            imagedestroy($gdImg);
+                            $tempFilesToCleanup[] = $webpTempPath;
+                            return [
+                                'tmp_path' => $webpTempPath,
+                                'ext'      => 'webp',
+                                'mime'     => 'image/webp',
+                            ];
+                        }
+                        @unlink($webpTempPath);
+                    }
+                    imagedestroy($gdImg);
+                }
+            }
+        }
+
+        $fallbackExt = in_array($origExt, ['jpg', 'jpeg', 'png', 'webp'], true) ? $origExt : 'webp';
+        return [
+            'tmp_path' => $tmpName,
+            'ext'      => $fallbackExt,
+            'mime'     => $realMime,
+        ];
+    }
+
+    /**
+     * Memetakan nilai kolom path di database menjadi target object Supabase Storage saat penghapusan.
+     */
+    private function resolvePreviewStorageObject(?string $dbPath): ?array
+    {
+        $path = trim((string) $dbPath);
+        if (str_starts_with($path, '/uploads/asset_previews/')) {
+            return ['bucket' => 'asset-previews', 'path' => $path];
+        }
+        if ($path === '' || preg_match('#^https?://#i', $path) || str_starts_with($path, '/')) {
+            return null;
+        }
+        $clean = ltrim($path, '/');
+        $clean = preg_replace('#^asset-previews/#', '', $clean) ?? $clean;
+        if ($clean === '') {
+            return null;
+        }
+        // Dukungan kompatibilitas mundur jika masih ada data lama tanpa folder {seller_id}/{asset_id}/
+        $objectPath = str_contains($clean, '/') ? $clean : ('catalog/' . $clean);
+        return [
+            'bucket' => 'asset-previews',
+            'path'   => $objectPath,
+        ];
     }
 
     private function bumpMinorVersion(string $currentVersion): string
@@ -312,19 +415,45 @@ class SellerDashboardController extends Controller
 
         $hasPackage = isset($_FILES['package_file']) && ($_FILES['package_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
         if (!$hasPackage) {
-            $_SESSION['error_msg'] = 'Berkas paket aset (.unitypackage / .zip) wajib diunggah.';
+            $_SESSION['error_msg'] = 'Berkas paket aset (.zip) wajib diunggah.';
             $this->redirect('/dashboard/add-asset');
         }
 
-        $slug            = strtolower(trim((string) preg_replace('/[^A-Za-z0-9-]+/', '-', $title), '-')) . '-' . time();
-        $uploadedObjects = [];
-        $storage         = new SupabaseStorage();
-        $maxImageTotal   = 10 * 1024 * 1024; // 10 MB total
-        $maxFileSize     = 50 * 1024 * 1024; // 50 MB
+        $hasVideoFile = isset($_FILES['preview_video_file'])
+            && ($_FILES['preview_video_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+
+        $slug               = strtolower(trim((string) preg_replace('/[^A-Za-z0-9-]+/', '-', $title), '-')) . '-' . time();
+        $uploadedObjects    = [];
+        $tempFilesToCleanup = [];
+        $storage            = new SupabaseStorage();
+        $maxImageTotal      = 10 * 1024 * 1024; // 10 MB total
+        $maxFileSize        = 50 * 1024 * 1024; // 50 MB
 
         try {
-            $videoUrl = $this->validateVideoUrl(trim((string) ($_POST['preview_video_url'] ?? '')));
+            // Validasi video pratinjau (file MP4/WebM atau URL eksternal)
+            $videoUrlInput = trim((string) ($_POST['preview_video_url'] ?? ''));
+            $videoDbValue  = null;
+            $videoMime     = 'video/mp4';
+            $videoExt      = 'mp4';
 
+            if ($hasVideoFile) {
+                if ((int) ($_FILES['preview_video_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                    throw new \RuntimeException('Berkas video pratinjau gagal diunggah.');
+                }
+                if ((int) $_FILES['preview_video_file']['size'] > $maxFileSize) {
+                    throw new \RuntimeException('Ukuran video pratinjau maksimal 50 MB.');
+                }
+                $vidOrigName = (string) $_FILES['preview_video_file']['name'];
+                $videoExt    = strtolower(pathinfo($vidOrigName, PATHINFO_EXTENSION));
+                $videoMime   = $this->detectRealMime((string) $_FILES['preview_video_file']['tmp_name'], (string) ($_FILES['preview_video_file']['type'] ?? 'video/mp4'));
+                if (!in_array($videoExt, ['mp4', 'webm'], true) || !in_array($videoMime, ['video/mp4', 'video/webm', 'application/octet-stream'], true)) {
+                    throw new \RuntimeException('Format video pratinjau harus .mp4 atau .webm.');
+                }
+            } else {
+                $videoDbValue = $this->validateVideoUrl($videoUrlInput);
+            }
+
+            // Validasi seluruh gambar pratinjau
             $totalImgSize = 0;
             foreach ($previewFiles as $img) {
                 if ($img['error'] !== UPLOAD_ERR_OK) {
@@ -340,17 +469,23 @@ class SellerDashboardController extends Controller
                 throw new \RuntimeException('Total ukuran seluruh gambar pratinjau maksimal 10 MB.');
             }
 
+            // Validasi berkas paket utama (.zip)
             $origName = (string) $_FILES['package_file']['name'];
             $pkgExt   = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-            if (!in_array($pkgExt, ['unitypackage', 'zip', 'rar', 'fbx'], true)) {
-                throw new \RuntimeException('Format berkas paket harus .unitypackage, .zip, .rar, atau .fbx.');
+            if ($pkgExt !== 'zip') {
+                throw new \RuntimeException('Berkas utama paket aset wajib dikemas dalam format .zip.');
             }
             if ((int) $_FILES['package_file']['size'] > $maxFileSize) {
                 throw new \RuntimeException('Ukuran berkas paket maksimal 50 MB.');
             }
+            $pkgRealMime = $this->detectRealMime((string) $_FILES['package_file']['tmp_name'], 'application/zip');
+            if (!in_array($pkgRealMime, ['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'application/octet-stream'], true)) {
+                throw new \RuntimeException('Berkas paket yang diunggah bukan arsip ZIP yang valid.');
+            }
 
             $db->beginTransaction();
 
+            // 1. Insert metadata aset untuk mendapatkan $assetId
             $stmt = $db->prepare("
                 INSERT INTO assets (
                     seller_id, category_id, title, slug, description, how_to_use,
@@ -372,11 +507,12 @@ class SellerDashboardController extends Controller
                 ':price'             => $price,
                 ':render_pipeline'   => $renderPipeline,
                 ':unity_version'     => $unityVersion,
-                ':preview_video_url' => $videoUrl,
+                ':preview_video_url' => $videoDbValue,
                 ':lisensi'           => $lisensi,
             ]);
             $assetId = (int) $stmt->fetchColumn();
 
+            // 2. Upload gambar pratinjau ke bucket 'asset-previews' -> {seller_id}/{asset_id}/img_{hex}.webp
             $stmtImg = $db->prepare("
                 INSERT INTO asset_images (asset_id, image_path, sort_order, created_at, updated_at)
                 VALUES (:asset_id, :image_path, :sort_order, NOW(), NOW())
@@ -384,12 +520,10 @@ class SellerDashboardController extends Controller
 
             $sortOrder = 1;
             foreach ($previewFiles as $img) {
-                $imgExt    = strtolower(pathinfo($img['name'], PATHINFO_EXTENSION));
-                $imgName   = 'preview_' . $assetId . '_' . time() . '_' . $sortOrder . '_' . bin2hex(random_bytes(3)) . '.' . $imgExt;
-                $imgObject = 'catalog/' . $imgName;
-                $imgMime   = $img['type'] ?: 'image/jpeg';
+                $prepared  = $this->prepareWebpPreview($img, $tempFilesToCleanup);
+                $imgObject = "{$sellerId}/{$assetId}/img_" . bin2hex(random_bytes(4)) . '.' . $prepared['ext'];
 
-                $storage->upload('asset-previews', $imgObject, $img['tmp_name'], $imgMime);
+                $storage->upload('asset-previews', $imgObject, $prepared['tmp_path'], $prepared['mime']);
                 $uploadedObjects[] = ['bucket' => 'asset-previews', 'path' => $imgObject];
 
                 $stmtImg->execute([
@@ -400,9 +534,20 @@ class SellerDashboardController extends Controller
                 $sortOrder++;
             }
 
-            $pkgName   = 'asset_' . $assetId . '_' . time() . '.' . $pkgExt;
-            $pkgObject = 'Files/published_assets/' . $pkgName;
-            $pkgMime   = (string) ($_FILES['package_file']['type'] ?: 'application/octet-stream');
+            // 3. Jika upload video MP4 langsung, unggah ke bucket 'asset-previews' -> {seller_id}/{asset_id}/preview_{hex}.mp4
+            if ($hasVideoFile) {
+                $vidObject = "{$sellerId}/{$assetId}/preview_" . bin2hex(random_bytes(4)) . '.' . $videoExt;
+                $storage->upload('asset-previews', $vidObject, (string) $_FILES['preview_video_file']['tmp_name'], $videoMime);
+                $uploadedObjects[] = ['bucket' => 'asset-previews', 'path' => $vidObject];
+
+                $db->prepare("UPDATE assets SET preview_video_url = :video_url, updated_at = NOW() WHERE id = :id")
+                   ->execute([':video_url' => $storage->storedPath('asset-previews', $vidObject), ':id' => $assetId]);
+            }
+
+            // 4. Upload berkas .zip utama ke bucket privat 'game-assets' -> products/{seller_id}/{asset_id}/v1.0.0_{hex}.zip
+            $version   = '1.0.0';
+            $pkgObject = "products/{$sellerId}/{$assetId}/v{$version}_" . bin2hex(random_bytes(4)) . '.zip';
+            $pkgMime   = 'application/zip';
 
             $storage->upload('game-assets', $pkgObject, (string) $_FILES['package_file']['tmp_name'], $pkgMime);
             $uploadedObjects[] = ['bucket' => 'game-assets', 'path' => $pkgObject];
@@ -418,9 +563,9 @@ class SellerDashboardController extends Controller
                 ':file_path'     => $storage->storedPath('game-assets', $pkgObject),
                 ':original_name' => $origName,
                 ':mime_type'     => $pkgMime,
-                ':extension'     => $pkgExt,
+                ':extension'     => 'zip',
                 ':file_size'     => (int) $_FILES['package_file']['size'],
-                ':version'       => '1.0.0',
+                ':version'       => $version,
                 ':changelog'     => 'Rilis awal paket aset versi 1.0.0.',
             ]);
 
@@ -432,7 +577,10 @@ class SellerDashboardController extends Controller
                 $db->rollBack();
             }
             foreach ($uploadedObjects as $obj) {
-                $storage->delete($obj['bucket'], $obj['path']);
+                try {
+                    $storage->delete($obj['bucket'], $obj['path']);
+                } catch (\Throwable $ignore) {
+                }
             }
             $_SESSION['error_msg'] = $e->getMessage();
             $this->redirect('/dashboard/add-asset');
@@ -441,11 +589,20 @@ class SellerDashboardController extends Controller
                 $db->rollBack();
             }
             foreach ($uploadedObjects as $obj) {
-                $storage->delete($obj['bucket'], $obj['path']);
+                try {
+                    $storage->delete($obj['bucket'], $obj['path']);
+                } catch (\Throwable $ignore) {
+                }
             }
             error_log('Store Asset Error: ' . $e->getMessage());
             $_SESSION['error_msg'] = 'Terjadi kesalahan saat menyimpan aset. Silakan coba lagi.';
             $this->redirect('/dashboard/add-asset');
+        } finally {
+            foreach ($tempFilesToCleanup as $tmpFile) {
+                if (is_file($tmpFile)) {
+                    @unlink($tmpFile);
+                }
+            }
         }
     }
 
@@ -508,6 +665,10 @@ class SellerDashboardController extends Controller
         $newStatus         = $needsRemoderation ? 'pending' : (string) $oldAsset['status'];
         $nextRejectReason  = $needsRemoderation ? null : ($oldAsset['reject_reason'] ?? null);
 
+        $hasVideoFile       = isset($_FILES['preview_video_file'])
+            && ($_FILES['preview_video_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+        $removePreviewVideo = ((string) ($_POST['remove_preview_video'] ?? '0') === '1');
+
         $previewFiles = $this->normalizeUploadedFiles('preview_images');
         if (empty($previewFiles)) {
             $previewFiles = $this->normalizeUploadedFiles('preview_image');
@@ -515,15 +676,51 @@ class SellerDashboardController extends Controller
 
         $keepImageIds = array_values(array_unique(array_filter(array_map('intval', is_array($_POST['keep_image_ids'] ?? null) ? $_POST['keep_image_ids'] : []), fn ($id) => $id > 0)));
 
-        $uploadedObjects = [];
-        $objectsToDelete = [];
-        $storage         = new SupabaseStorage();
-        $maxImageTotal   = 10 * 1024 * 1024;
-        $maxFileSize     = 50 * 1024 * 1024;
+        $uploadedObjects    = [];
+        $objectsToDelete    = [];
+        $tempFilesToCleanup = [];
+        $storage            = new SupabaseStorage();
+        $maxImageTotal      = 10 * 1024 * 1024;
+        $maxFileSize        = 50 * 1024 * 1024;
 
         try {
-            $videoUrl = $this->validateVideoUrl(trim((string) ($_POST['preview_video_url'] ?? '')));
+            // Kelola transisi video pratinjau (MP4 upload baru, URL YouTube baru, hapus video, atau pertahankan MP4 lama)
+            $oldVideoRaw   = trim((string) ($oldAsset['preview_video_url'] ?? ''));
+            $oldVideoObj   = $this->resolvePreviewStorageObject($oldVideoRaw);
+            $videoUrlInput = trim((string) ($_POST['preview_video_url'] ?? ''));
+            $finalVideoVal = $oldVideoRaw !== '' ? $oldVideoRaw : null;
+            $videoMime     = 'video/mp4';
+            $videoExt      = 'mp4';
 
+            if ($hasVideoFile) {
+                if ((int) ($_FILES['preview_video_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                    throw new \RuntimeException('Berkas video pratinjau gagal diunggah.');
+                }
+                if ((int) $_FILES['preview_video_file']['size'] > $maxFileSize) {
+                    throw new \RuntimeException('Ukuran video pratinjau maksimal 50 MB.');
+                }
+                $vidOrigName = (string) $_FILES['preview_video_file']['name'];
+                $videoExt    = strtolower(pathinfo($vidOrigName, PATHINFO_EXTENSION));
+                $videoMime   = $this->detectRealMime((string) $_FILES['preview_video_file']['tmp_name'], (string) ($_FILES['preview_video_file']['type'] ?? 'video/mp4'));
+                if (!in_array($videoExt, ['mp4', 'webm'], true) || !in_array($videoMime, ['video/mp4', 'video/webm', 'application/octet-stream'], true)) {
+                    throw new \RuntimeException('Format video pratinjau harus .mp4 atau .webm.');
+                }
+                if ($oldVideoObj !== null) {
+                    $objectsToDelete[] = $oldVideoObj;
+                }
+            } elseif ($videoUrlInput !== '') {
+                $finalVideoVal = $this->validateVideoUrl($videoUrlInput);
+                if ($oldVideoObj !== null) {
+                    $objectsToDelete[] = $oldVideoObj;
+                }
+            } elseif ($removePreviewVideo) {
+                $finalVideoVal = null;
+                if ($oldVideoObj !== null) {
+                    $objectsToDelete[] = $oldVideoObj;
+                }
+            }
+
+            // Cek gambar lama yang dipertahankan vs dihapus
             $stmtExistingImgs = $db->prepare("SELECT id, image_path FROM asset_images WHERE asset_id = :id ORDER BY sort_order ASC, id ASC");
             $stmtExistingImgs->execute([':id' => $assetId]);
             $existingImgs = $stmtExistingImgs->fetchAll(PDO::FETCH_ASSOC);
@@ -533,9 +730,9 @@ class SellerDashboardController extends Controller
                 if (!isset($_POST['has_keep_images_sync']) || in_array((int) $ei['id'], $keepImageIds, true)) {
                     $keptImgs[] = $ei;
                 } else {
-                    $path = (string) $ei['image_path'];
-                    if ($path !== '' && !str_starts_with($path, 'http') && !str_starts_with($path, '/')) {
-                        $objectsToDelete[] = ['bucket' => 'asset-previews', 'path' => 'catalog/' . ltrim($path, '/')];
+                    $delObj = $this->resolvePreviewStorageObject((string) $ei['image_path']);
+                    if ($delObj !== null) {
+                        $objectsToDelete[] = $delObj;
                     }
                 }
             }
@@ -562,15 +759,27 @@ class SellerDashboardController extends Controller
             if ($hasNewPackage) {
                 $origName = (string) $_FILES['package_file']['name'];
                 $pkgExt   = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                if (!in_array($pkgExt, ['unitypackage', 'zip', 'rar', 'fbx'], true)) {
-                    throw new \RuntimeException('Format berkas paket harus .unitypackage, .zip, .rar, atau .fbx.');
+                if ($pkgExt !== 'zip') {
+                    throw new \RuntimeException('Berkas utama paket aset wajib dikemas dalam format .zip.');
                 }
                 if ((int) $_FILES['package_file']['size'] > $maxFileSize) {
                     throw new \RuntimeException('Ukuran berkas paket maksimal 50 MB.');
                 }
+                $pkgRealMime = $this->detectRealMime((string) $_FILES['package_file']['tmp_name'], 'application/zip');
+                if (!in_array($pkgRealMime, ['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'application/octet-stream'], true)) {
+                    throw new \RuntimeException('Berkas paket yang diunggah bukan arsip ZIP yang valid.');
+                }
             }
 
             $db->beginTransaction();
+
+            // Jika upload video MP4 baru, unggah dulu ke bucket 'asset-previews' -> {seller_id}/{asset_id}/preview_{hex}.mp4
+            if ($hasVideoFile) {
+                $vidObject = "{$sellerId}/{$assetId}/preview_" . bin2hex(random_bytes(4)) . '.' . $videoExt;
+                $storage->upload('asset-previews', $vidObject, (string) $_FILES['preview_video_file']['tmp_name'], $videoMime);
+                $uploadedObjects[] = ['bucket' => 'asset-previews', 'path' => $vidObject];
+                $finalVideoVal     = $storage->storedPath('asset-previews', $vidObject);
+            }
 
             $db->prepare("
                 UPDATE assets SET
@@ -597,7 +806,7 @@ class SellerDashboardController extends Controller
                 ':unity_version'     => $unityVersion,
                 ':status'            => $newStatus,
                 ':reject_reason'     => $nextRejectReason,
-                ':preview_video_url' => $videoUrl,
+                ':preview_video_url' => $finalVideoVal,
                 ':lisensi'           => $lisensi,
                 ':id'                => $assetId,
                 ':seller_id'         => $sellerId,
@@ -610,7 +819,7 @@ class SellerDashboardController extends Controller
                 }
             }
 
-            $sortOrder = 1;
+            $sortOrder   = 1;
             $stmtReorder = $db->prepare("UPDATE asset_images SET sort_order = :sort_order, updated_at = NOW() WHERE id = :id");
             foreach ($keptImgs as $ki) {
                 $stmtReorder->execute([':sort_order' => $sortOrder++, ':id' => (int) $ki['id']]);
@@ -622,12 +831,10 @@ class SellerDashboardController extends Controller
                     VALUES (:asset_id, :image_path, :sort_order, NOW(), NOW())
                 ");
                 foreach ($previewFiles as $img) {
-                    $imgExt    = strtolower(pathinfo($img['name'], PATHINFO_EXTENSION));
-                    $imgName   = 'preview_' . $assetId . '_' . time() . '_' . $sortOrder . '_' . bin2hex(random_bytes(3)) . '.' . $imgExt;
-                    $imgObject = 'catalog/' . $imgName;
-                    $imgMime   = $img['type'] ?: 'image/jpeg';
+                    $prepared  = $this->prepareWebpPreview($img, $tempFilesToCleanup);
+                    $imgObject = "{$sellerId}/{$assetId}/img_" . bin2hex(random_bytes(4)) . '.' . $prepared['ext'];
 
-                    $storage->upload('asset-previews', $imgObject, $img['tmp_name'], $imgMime);
+                    $storage->upload('asset-previews', $imgObject, $prepared['tmp_path'], $prepared['mime']);
                     $uploadedObjects[] = ['bucket' => 'asset-previews', 'path' => $imgObject];
 
                     $stmtImg->execute([
@@ -644,11 +851,9 @@ class SellerDashboardController extends Controller
 
             if ($hasNewPackage) {
                 $origName   = (string) $_FILES['package_file']['name'];
-                $pkgExt     = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-                $pkgName    = 'asset_' . $assetId . '_' . time() . '.' . $pkgExt;
-                $pkgObject  = 'Files/published_assets/' . $pkgName;
-                $pkgMime    = (string) ($_FILES['package_file']['type'] ?: 'application/octet-stream');
                 $nextVer    = $lastFile ? $this->bumpMinorVersion((string) ($lastFile['version'] ?? '1.0.0')) : '1.0.0';
+                $pkgObject  = "products/{$sellerId}/{$assetId}/v{$nextVer}_" . bin2hex(random_bytes(4)) . '.zip';
+                $pkgMime    = 'application/zip';
                 $logMessage = $changelog !== '' ? $changelog : ('Pembaruan paket aset versi ' . $nextVer . '.');
 
                 $storage->upload('game-assets', $pkgObject, (string) $_FILES['package_file']['tmp_name'], $pkgMime);
@@ -665,7 +870,7 @@ class SellerDashboardController extends Controller
                     ':file_path'     => $storage->storedPath('game-assets', $pkgObject),
                     ':original_name' => $origName,
                     ':mime_type'     => $pkgMime,
-                    ':extension'     => $pkgExt,
+                    ':extension'     => 'zip',
                     ':file_size'     => (int) $_FILES['package_file']['size'],
                     ':version'       => $nextVer,
                     ':changelog'     => $logMessage,
@@ -677,6 +882,7 @@ class SellerDashboardController extends Controller
 
             $db->commit();
 
+            // Hapus berkas media lama dari Supabase Storage setelah commit sukses
             foreach ($objectsToDelete as $delObj) {
                 try {
                     $storage->delete($delObj['bucket'], $delObj['path']);
@@ -693,7 +899,10 @@ class SellerDashboardController extends Controller
                 $db->rollBack();
             }
             foreach ($uploadedObjects as $obj) {
-                $storage->delete($obj['bucket'], $obj['path']);
+                try {
+                    $storage->delete($obj['bucket'], $obj['path']);
+                } catch (\Throwable $ignore) {
+                }
             }
             $_SESSION['error_msg'] = $e->getMessage();
             $this->redirect('/dashboard/add-asset?edit_id=' . $assetId);
@@ -702,11 +911,20 @@ class SellerDashboardController extends Controller
                 $db->rollBack();
             }
             foreach ($uploadedObjects as $obj) {
-                $storage->delete($obj['bucket'], $obj['path']);
+                try {
+                    $storage->delete($obj['bucket'], $obj['path']);
+                } catch (\Throwable $ignore) {
+                }
             }
             error_log('Update Asset Error: ' . $e->getMessage());
             $_SESSION['error_msg'] = 'Terjadi kesalahan saat memperbarui aset. Silakan coba lagi.';
             $this->redirect('/dashboard/add-asset?edit_id=' . $assetId);
+        } finally {
+            foreach ($tempFilesToCleanup as $tmpFile) {
+                if (is_file($tmpFile)) {
+                    @unlink($tmpFile);
+                }
+            }
         }
     }
 
@@ -835,7 +1053,6 @@ class SellerDashboardController extends Controller
         $this->view('dashboard/transactions', [
             'storeName'    => $storeName,
             'transactions' => $transactions,
-            'sellerAssets' => $assets,
             'stats'        => [
                 'total_assets'    => $totalAssets,
                 'total_sold'      => count($transactions),
@@ -854,7 +1071,6 @@ class SellerDashboardController extends Controller
         $commissionPercent = $this->getCommissionPercent($db);
         $adminFee          = 5000.0;
 
-        // 1. Hitung total pendapatan bersih dari penjualan settlement
         $stmtSales = $db->prepare("
             SELECT td.price
             FROM transaction_details td
@@ -869,7 +1085,6 @@ class SellerDashboardController extends Controller
             $totalNetRevenue += $this->calculateNetAmount((float) $grossPrice, $commissionPercent);
         }
 
-        // 2. Ambil riwayat penarikan dari tabel payout_requests
         $rawWds = [];
         try {
             $stmtWd = $db->prepare("
@@ -930,7 +1145,6 @@ class SellerDashboardController extends Controller
 
         $availableBalance = max(0.0, $totalNetRevenue - $reservedBalance);
 
-        // 3. Default rekening dari seller_profiles (gunakan payout_number & payout_account_name)
         $prof = [];
         try {
             $stmtProf = $db->prepare("SELECT payout_number, payout_account_name FROM seller_profiles WHERE user_id = :id LIMIT 1");
@@ -1001,7 +1215,6 @@ class SellerDashboardController extends Controller
         try {
             $db->beginTransaction();
 
-            // Kunci baris user agar tidak terjadi double-withdrawal bersamaan (race condition)
             $lockStmt = $db->prepare("SELECT id FROM users WHERE id = :id FOR UPDATE");
             $lockStmt->execute([':id' => $sellerId]);
 

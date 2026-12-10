@@ -4,6 +4,11 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_token'];
+
 $publicId = (string) ($_SESSION['public_id'] ?? $user['public_id'] ?? '');
 $userName = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
 
@@ -102,6 +107,12 @@ if ($initials === '') {
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a href="/dashboard/withdrawals" class="sidebar-link">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Penarikan Saldo</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a href="/dashboard/profile" class="sidebar-link active">
                         <i class="bi bi-person"></i>
                         <span>Profil Penjual</span>
@@ -118,27 +129,30 @@ if ($initials === '') {
                     <h2 class="dash-page-title mb-1">Profil Penjual</h2>
                     <p class="text-muted small m-0">Kelola identitas publik toko dan rekening pencairan hasil penjualan Anda.</p>
                 </div>
-                <a href="/creator/profile?id=<?= htmlspecialchars($publicId, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline-secondary btn-sm fw-bold px-3">
-                    <i class="bi bi-eye me-1"></i>Lihat Profil Publik Toko
-                </a>
+                <?php if ($publicId !== ''): ?>
+                    <a href="/creator/profile?id=<?= htmlspecialchars($publicId, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline-secondary btn-sm fw-bold px-3">
+                        <i class="bi bi-eye me-1"></i>Lihat Profil Publik Toko
+                    </a>
+                <?php endif; ?>
             </div>
 
             <!-- Alert Notifikasi dari Backend -->
             <?php if (!empty($_SESSION['success_msg'])): ?>
                 <div class="alert alert-success py-2 px-3 mb-4 rounded-3 small">
-                    <i class="bi bi-check-circle-fill me-1"></i> <?= htmlspecialchars($_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                    <i class="bi bi-check-circle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
                 </div>
                 <?php unset($_SESSION['success_msg']); ?>
             <?php endif; ?>
 
             <?php if (!empty($_SESSION['error_msg'])): ?>
                 <div class="alert alert-danger py-2 px-3 mb-4 rounded-3 small">
-                    <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= htmlspecialchars($_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
                 </div>
                 <?php unset($_SESSION['error_msg']); ?>
             <?php endif; ?>
 
             <form id="formSellerProfile" action="/dashboard/ubah-profil-toko" method="POST">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
                 <!-- CARD 1: INFORMASI PENJUAL -->
                 <div class="form-section-card p-4 mb-4">
@@ -148,18 +162,19 @@ if ($initials === '') {
                         <div class="col-12 col-md-6">
                             <label for="store_name" class="form-label form-field-label">Nama Toko / Kreator*</label>
                             <input type="text" class="form-control form-field-input" id="store_name" name="store_name"
-                                value="<?= htmlspecialchars($storeName, ENT_QUOTES, 'UTF-8') ?>" required>
+                                value="<?= htmlspecialchars($storeName, ENT_QUOTES, 'UTF-8') ?>" maxlength="100" required>
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="contact_email" class="form-label form-field-label">Email Kontak*</label>
-                            <input type="email" class="form-control form-field-input" id="contact_email" name="contact_email"
-                                value="<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>" maxlength="254" required>
+                            <input type="email" class="form-control form-field-input bg-light" id="contact_email"
+                                value="<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>" readonly>
+                            <div class="form-text text-muted small">Email kontak mengikuti alamat email akun Anda.</div>
                         </div>
                     </div>
 
                     <div class="mb-3">
                         <label for="bio" class="form-label form-field-label">Bio &amp; Deskripsi Kreator</label>
-                        <textarea class="form-control form-field-input" id="bio" name="bio" rows="3"
+                        <textarea class="form-control form-field-input" id="bio" name="bio" rows="3" maxlength="1000"
                             placeholder="Ceritakan tentang spesialisasi aset yang Anda buat..."><?= htmlspecialchars($bio, ENT_QUOTES, 'UTF-8') ?></textarea>
                     </div>
 
@@ -172,7 +187,7 @@ if ($initials === '') {
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="website_url" class="form-label form-field-label">Tautan GitHub / Website</label>
-                            <input type="text" class="form-control form-field-input" id="website_url" name="website_url"
+                            <input type="url" class="form-control form-field-input" id="website_url" name="website_url"
                                 value="<?= htmlspecialchars($websiteUrl, ENT_QUOTES, 'UTF-8') ?>"
                                 placeholder="https://github.com/nama_anda">
                         </div>
@@ -181,20 +196,21 @@ if ($initials === '') {
 
                 <!-- CARD 2: PENCAIRAN DANA -->
                 <div class="form-section-card p-4 mb-4">
-                    <h5 class="form-section-title mb-3">Pencairan Dana (E-Wallet)</h5>
+                    <h5 class="form-section-title mb-3">Pencairan Dana (E-Wallet / Rekening)</h5>
 
                     <div class="row g-3">
                         <div class="col-12 col-md-6">
                             <label for="dana_number" class="form-label form-field-label">Nomor DANA / Rekening</label>
                             <input type="text" class="form-control form-field-input" id="dana_number" name="dana_number"
                                 value="<?= htmlspecialchars($payoutNumber, ENT_QUOTES, 'UTF-8') ?>"
+                                inputmode="numeric" pattern="[0-9]{6,25}" title="Masukkan 6 - 25 digit angka tanpa spasi"
                                 placeholder="Contoh: 08123456789">
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="dana_account_name" class="form-label form-field-label">Nama Pemilik Akun</label>
                             <input type="text" class="form-control form-field-input" id="dana_account_name" name="dana_account_name"
                                 value="<?= htmlspecialchars($payoutAccountName, ENT_QUOTES, 'UTF-8') ?>"
-                                placeholder="Sesuai nama rekening">
+                                maxlength="100" placeholder="Sesuai nama rekening">
                         </div>
                     </div>
                 </div>

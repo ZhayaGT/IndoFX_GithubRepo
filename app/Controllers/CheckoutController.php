@@ -78,13 +78,6 @@ class CheckoutController extends Controller
             return;
         }
 
-        if (!\IndoFX\Core\Env::get('MIDTRANS_SERVER_KEY') || !\IndoFX\Core\Env::get('MIDTRANS_CLIENT_KEY')) {
-            http_response_code(503);
-            header('Content-Type: application/json');
-            echo json_encode(['error' => 'Pembayaran belum diaktifkan. Silakan hubungi admin.']);
-            return;
-        }
-
         $userId      = (int) $_SESSION['user_id'];
         $rawAssetIds = $_POST['asset_ids'] ?? [];
         if (!is_array($rawAssetIds) || empty($rawAssetIds)) {

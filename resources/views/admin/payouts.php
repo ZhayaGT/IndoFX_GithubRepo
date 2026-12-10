@@ -388,7 +388,7 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'sort' => $sortVal];
                     <div class="admin-wd-proof-box d-none" id="admWdProofSection">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="fw-bold text-dark" style="font-size: 0.875rem;">Bukti Transfer</span>
-                            <a href="#" id="btnDownloadProofAdmin" class="btn-admin-unduh">
+                            <a href="#" id="btnDownloadProofAdmin" target="_blank" rel="noopener" class="btn-admin-unduh">
                                 <i class="bi bi-download"></i>
                                 <span>Unduh</span>
                             </a>
@@ -451,6 +451,7 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'sort' => $sortVal];
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         let payoutModal = null;
         let currentDecisionMode = 'approve';
@@ -510,6 +511,8 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'sort' => $sortVal];
             bannerSection.classList.add('d-none');
             proofSection.classList.add('d-none');
             btnConfirm.classList.add('d-none');
+            btnConfirm.disabled = false;
+            btnConfirm.textContent = 'Konfirmasi';
 
             if (status === 'Menunggu') {
                 document.getElementById('admWdStatus').textContent = 'Menunggu Verifikasi';
@@ -558,12 +561,33 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'sort' => $sortVal];
             document.getElementById('tabDecisionApprove').addEventListener('click', () => setDecisionTab('approve'));
             document.getElementById('tabDecisionReject').addEventListener('click', () => setDecisionTab('reject'));
 
-            document.getElementById('btnAdmConfirmDecision').addEventListener('click', function() {
+            const btnConfirm = document.getElementById('btnAdmConfirmDecision');
+            const formApprove = document.getElementById('formApproveFields');
+            const formReject = document.getElementById('formRejectFields');
+            const proofInput = document.getElementById('admProofFileInput');
+
+            btnConfirm.addEventListener('click', function() {
                 if (currentDecisionMode === 'approve') {
-                    document.getElementById('formApproveFields').requestSubmit();
+                    formApprove.requestSubmit();
                 } else {
-                    document.getElementById('formRejectFields').requestSubmit();
+                    formReject.requestSubmit();
                 }
+            });
+
+            formApprove.addEventListener('submit', function(e) {
+                const file = proofInput.files && proofInput.files[0];
+                if (file && file.size > 5 * 1024 * 1024) {
+                    e.preventDefault();
+                    alert('Ukuran file bukti transfer maksimal 5MB.');
+                    return;
+                }
+                btnConfirm.disabled = true;
+                btnConfirm.textContent = 'Mengunggah...';
+            });
+
+            formReject.addEventListener('submit', function() {
+                btnConfirm.disabled = true;
+                btnConfirm.textContent = 'Memproses...';
             });
 
             const btn = document.getElementById('adminDropdownBtn');

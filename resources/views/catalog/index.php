@@ -1,8 +1,3 @@
-<?php
-// Basis URL gambar katalog: STORAGE_BASE_URL + folder catalog/ di bucket.
-$storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''), '/') . '/catalog/';
-?>
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -172,19 +167,13 @@ $storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''),
                             <div class="asset-card-figma h-100 d-flex flex-column">
 
                                 <!-- 1. Perbaikan URL Gambar & htmlspecialchars -->
-                                <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
-                                    <?php
-                                        $thumbnailFile = $asset['thumbnail'] ?? '';
-
-                                        if (empty($thumbnailFile)) {
-                                            $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                        } elseif (strpos($thumbnailFile, 'http') === 0 || strpos($thumbnailFile, '/') === 0) {
-                                            $imageUrl = $thumbnailFile;
-                                        } else {
-                                            $imageUrl = $storageBasePath . $thumbnailFile;
-                                        }
-                                    ?>
-                                    <img src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($asset['title'] ?? 'Aset IndoFX') ?>" style="width: 100%; height: 175px; object-fit: cover;">
+                                <a href="/asset/detail?id=<?= urlencode((string) ($asset['public_id'] ?? '')) ?>" class="asset-thumb-wrapper d-block">
+                                    <?php $img = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? '')); ?>
+                                    <img src="<?= htmlspecialchars($img['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                        alt="<?= htmlspecialchars((string) ($asset['title'] ?? 'Aset IndoFX'), ENT_QUOTES, 'UTF-8') ?>"
+                                        fetchpriority="high"
+                                        decoding="async"
+                                        style="width: 100%; height: 175px; aspect-ratio: 16 / 10; object-fit: cover;">
                                 </a>
 
                                 <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
@@ -249,19 +238,13 @@ $storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''),
                             <div class="asset-card-figma h-100 d-flex flex-column">
 
                                 <!-- 1. Perbaikan URL Gambar & htmlspecialchars -->
-                                <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
-                                    <?php
-                                    $thumbnailFile = $asset['thumbnail'] ?? '';
-
-                                    if (empty($thumbnailFile)) {
-                                        $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                    } elseif (strpos($thumbnailFile, 'http') === 0) {
-                                        $imageUrl = $thumbnailFile;
-                                    } else {
-                                        $imageUrl = $storageBasePath . $thumbnailFile;
-                                    }
-                                    ?>
-                                    <img src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($asset['title'] ?? 'Aset IndoFX') ?>" style="width: 100%; height: 175px; object-fit: cover;">
+                                <a href="/asset/detail?id=<?= urlencode((string) ($asset['public_id'] ?? '')) ?>" class="asset-thumb-wrapper d-block">
+                                    <?php $img = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? '')); ?>
+                                    <img src="<?= htmlspecialchars($img['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                        alt="<?= htmlspecialchars((string) ($asset['title'] ?? 'Aset IndoFX'), ENT_QUOTES, 'UTF-8') ?>"
+                                        loading="lazy"
+                                        decoding="async"
+                                        style="width: 100%; height: 175px; aspect-ratio: 16 / 10; object-fit: cover;">
                                 </a>
 
                                 <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
@@ -337,6 +320,8 @@ $storageBasePath = rtrim((string) \IndoFX\Core\Env::get('STORAGE_BASE_URL', ''),
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/assets/js/navbar-auth.js"></script>
+    <!-- Katalog dari data dummy -->
+    <!-- <script src="/assets/js/catalog.js" defer></script> -->
 </body>
 
 </html>

@@ -1,9 +1,14 @@
 <?php
+$userId          = (int) ($_SESSION['user_id'] ?? 0);
 $userName        = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? '');
 $userEmail       = (string) ($_SESSION['email'] ?? '');
 $existingRequest = $existingRequest ?? null;
-$reqStatus       = strtolower(trim((string) ($existingRequest['status'] ?? '')));
-$isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
+$reqStatus       = strtolower((string) ($existingRequest['status'] ?? ''));
+$isPending       = ($reqStatus === 'pending review');
+
+// Path sampel tersimpan di DB mengikuti pola: seller-samples/{user_id}/sample_xxxxxxxx.zip
+$existingSamplePath = trim((string) ($existingRequest['sample_asset_path'] ?? ''));
+$existingSampleName = $existingSamplePath !== '' ? basename($existingSamplePath) : '';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -22,8 +27,8 @@ $isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
+    <!-- Stylesheet Eksternal Murni -->
     <link rel="stylesheet" href="/assets/css/style.css">
-    <link rel="stylesheet" href="/assets/css/seller-register.css">
 </head>
 
 <body class="seller-register-body d-flex flex-column min-vh-100">
@@ -55,7 +60,7 @@ $isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
             <?php if (!empty($_SESSION['success_msg'])): ?>
                 <div class="alert alert-success py-2 small mb-3">
                     <i class="bi bi-check-circle-fill me-1"></i>
-                    <?= htmlspecialchars($_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= htmlspecialchars((string) $_SESSION['success_msg'], ENT_QUOTES, 'UTF-8') ?>
                 </div>
                 <?php unset($_SESSION['success_msg']); ?>
             <?php endif; ?>
@@ -63,7 +68,7 @@ $isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
             <?php if (!empty($_SESSION['error_msg'])): ?>
                 <div class="alert alert-danger py-2 small mb-3">
                     <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                    <?= htmlspecialchars($_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= htmlspecialchars((string) $_SESSION['error_msg'], ENT_QUOTES, 'UTF-8') ?>
                 </div>
                 <?php unset($_SESSION['error_msg']); ?>
             <?php endif; ?>
@@ -72,12 +77,12 @@ $isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
             <?php if ($isPending): ?>
                 <div class="pending-status-banner mb-3">
                     <div class="fw-bold mb-1"><i class="bi bi-hourglass-split me-1"></i> Pengajuan Anda Sedang Ditinjau Admin</div>
-                    <div>Data pendaftaran untuk <strong><?= htmlspecialchars($existingRequest['store_name'] ?? $userName, ENT_QUOTES, 'UTF-8') ?></strong> sudah masuk ke antrean verifikasi. Anda akan mendapatkan akses ke Dashboard Penjual setelah disetujui oleh Administrator.</div>
+                    <div>Data pendaftaran untuk <strong><?= htmlspecialchars((string) ($existingRequest['store_name'] ?? $userName), ENT_QUOTES, 'UTF-8') ?></strong> sudah masuk ke antrean verifikasi. Anda akan mendapatkan akses ke Dashboard Penjual setelah disetujui oleh Administrator.</div>
                 </div>
             <?php elseif ($reqStatus === 'rejected'): ?>
                 <div class="rejected-status-banner mb-3">
                     <div class="fw-bold mb-1"><i class="bi bi-x-circle-fill me-1"></i> Pengajuan Sebelumnya Ditolak</div>
-                    <div class="mb-1"><strong>Catatan Admin:</strong> <?= htmlspecialchars($existingRequest['reject_reason'] ?? 'Silakan perbaiki data portofolio Anda.', ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="mb-1"><strong>Catatan Admin:</strong> <?= htmlspecialchars((string) ($existingRequest['reject_reason'] ?? 'Silakan perbaiki data portofolio Anda.'), ENT_QUOTES, 'UTF-8') ?></div>
                     <div class="small">Anda dapat mengisi ulang formulir di bawah ini untuk mengajukan kembali.</div>
                 </div>
             <?php endif; ?>
@@ -87,7 +92,7 @@ $isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
                 <div class="mb-3">
                     <label class="form-label-custom" for="regName">Nama Toko / Kreator</label>
                     <input type="text" name="store_name" id="regName" class="form-control form-control-custom"
-                        value="<?= htmlspecialchars($existingRequest['store_name'] ?? $userName, ENT_QUOTES, 'UTF-8') ?>"
+                        value="<?= htmlspecialchars((string) ($existingRequest['store_name'] ?? $userName), ENT_QUOTES, 'UTF-8') ?>"
                         placeholder="Arga Studio" required <?= $isPending ? 'disabled' : '' ?>>
                 </div>
 
@@ -103,35 +108,40 @@ $isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
                 <div class="mb-3">
                     <label class="form-label-custom" for="regAddress">Alamat Domisili</label>
                     <textarea name="address" id="regAddress" class="form-control form-control-custom" rows="3"
-                        placeholder="Masukkan alamat domisili lengkap..." required <?= $isPending ? 'disabled' : '' ?>></textarea>
+                        placeholder="Masukkan alamat domisili lengkap..." required <?= $isPending ? 'disabled' : '' ?>><?= htmlspecialchars((string) ($existingRequest['address'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
                 </div>
 
                 <!-- 4. Alasan -->
                 <div class="mb-3">
                     <label class="form-label-custom" for="regReason">Alasan</label>
                     <textarea name="reason" id="regReason" class="form-control form-control-custom" rows="2"
-                        placeholder="Alasan kamu menjadi penjual..." required <?= $isPending ? 'disabled' : '' ?>></textarea>
+                        placeholder="Alasan kamu menjadi penjual..." required <?= $isPending ? 'disabled' : '' ?>><?= htmlspecialchars((string) ($existingRequest['reason'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
                 </div>
 
-                <!-- 5. Contoh Aset -->
+                <!-- 5. Contoh Aset (Disimpan ke bucket game-assets/seller-samples/{user_id}/sample_xxxxxxxx.zip) -->
                 <div class="mb-3">
-                    <label class="form-label-custom" for="regAssetFile">Contoh Aset</label>
+                    <label class="form-label-custom" for="regAssetFile">Contoh Aset (.zip)</label>
                     <input type="file" name="sample_asset" id="regAssetFile" class="form-control form-control-custom"
-                        accept=".unitypackage,.zip,.rar,.fbx" aria-describedby="sampleAssetHelp" required <?= $isPending ? 'disabled' : '' ?>>
-                    <div class="form-text" id="sampleAssetHelp">Format Unitypackage, ZIP, RAR, atau FBX. Maksimal 50 MB.</div>
+                        accept=".zip,application/zip,application/x-zip-compressed" required <?= $isPending ? 'disabled' : '' ?>>
+                    <?php if ($existingSampleName !== ''): ?>
+                        <div class="small text-secondary mt-1">
+                            <i class="bi bi-file-earmark-zip me-1"></i>File sebelumnya: <code><?= htmlspecialchars($existingSampleName, ENT_QUOTES, 'UTF-8') ?></code>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <!-- 6. Deskripsi Aset -->
                 <div class="mb-3">
                     <label class="form-label-custom" for="regAssetDesc">Deskripsi Aset</label>
                     <textarea name="sample_asset_desc" id="regAssetDesc" class="form-control form-control-custom" rows="3"
-                        placeholder="Deskripsi singkat contoh aset..." required <?= $isPending ? 'disabled' : '' ?>></textarea>
+                        placeholder="Deskripsi singkat contoh aset..." required <?= $isPending ? 'disabled' : '' ?>><?= htmlspecialchars((string) ($existingRequest['sample_asset_desc'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
                 </div>
 
                 <!-- 7. URL Portofolio (Opsional) -->
                 <div class="mb-3">
                     <label class="form-label-custom" for="regPortfolio">URL Portofolio (Opsional)</label>
                     <input type="url" name="portfolio_url" id="regPortfolio" class="form-control form-control-custom"
+                        value="<?= htmlspecialchars((string) ($existingRequest['portfolio_url'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                         placeholder="https://www.argastudio.com" <?= $isPending ? 'disabled' : '' ?>>
                 </div>
 
@@ -139,9 +149,8 @@ $isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
                 <div class="mb-3 form-check-terms">
                     <input class="form-check-input" type="checkbox" name="agree_terms" id="checkTerms" value="1" required <?= $isPending ? 'disabled' : '' ?>>
                     <label class="form-check-label" for="checkTerms">
-                        Saya menyetujui
+                        Saya telah menyetujui <span class="link-terms" onclick="openTermsModal()">Syarat dan Ketentuan</span>
                     </label>
-                    <button type="button" class="link-terms btn btn-link p-0 text-start" data-bs-toggle="modal" data-bs-target="#modalTerms">Syarat dan Ketentuan</button>
                 </div>
 
                 <!-- 9. Tombol Daftar Oranye -->
@@ -198,6 +207,39 @@ $isPending       = in_array($reqStatus, ['pending', 'pending review'], true);
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
+    <script>
+        let modalTermsInstance = null;
+
+        function openTermsModal() {
+            if (!modalTermsInstance) {
+                modalTermsInstance = new bootstrap.Modal(document.getElementById('modalTerms'));
+            }
+            modalTermsInstance.show();
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('formRegisterSeller');
+            const fileInput = document.getElementById('regAssetFile');
+            const submitBtn = document.getElementById('btnRegisterSellerSubmit');
+
+            if (form && fileInput) {
+                form.addEventListener('submit', function(e) {
+                    const file = fileInput.files && fileInput.files[0];
+                    if (file && !file.name.toLowerCase().endsWith('.zip')) {
+                        e.preventDefault();
+                        alert('Contoh aset wajib dikemas dalam format .zip sesuai standar penyimpanan IndoFX.');
+                        fileInput.value = '';
+                        return;
+                    }
+
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.textContent = 'Mengunggah & Mengirim...';
+                    }
+                });
+            }
+        });
+    </script>
 </body>
 
 </html>

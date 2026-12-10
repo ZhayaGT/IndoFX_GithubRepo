@@ -1,24 +1,31 @@
 <?php
-// Tangkap URL Supabase dari env dan buat Base Path seperti di index.php
-$supabaseUrl = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
-$storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
+// 1. Muat Helper Format & URL Gambar Supabase
+if (!function_exists('asset_image_url')) {
+    $helperPath = (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__, 3)) . '/app/Helpers/format.php';
+    if (file_exists($helperPath)) {
+        require_once $helperPath;
+    }
+}
 
-// 1. Ambil data sesi utama (Siapa yang sedang login)
-$isLoggedIn = isset($_SESSION['user_id']);
+$supabaseUrl     = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
+$storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/';
+
+// 2. Ambil data sesi utama (Siapa yang sedang login)
+$isLoggedIn      = isset($_SESSION['user_id']);
 $sessionPublicId = (string) ($_SESSION['public_id'] ?? '');
 
-// 2. Data Pengguna yang Sedang Dilihat (Dikirim oleh Controller)
-$userData = $user ?? [];
+// 3. Data Pengguna yang Sedang Dilihat (Dikirim oleh Controller)
+$userData       = $user ?? [];
 $viewedIsSeller = ($userData['role'] ?? 'buyer') === 'seller';
-$isOwnProfile = $isOwnProfile ?? false;
+$isOwnProfile   = $isOwnProfile ?? false;
 
-// 3. Penentuan Nama & Bio: Hindari bentrok dengan navbar-auth (Gunakan awalan $viewed)
+// 4. Penentuan Nama & Bio: Hindari bentrok dengan navbar-auth (Gunakan awalan $viewed)
 $rawViewedName = ($viewedIsSeller && !empty($userData['store_name']))
     ? (string) $userData['store_name']
     : (string) ($userData['name'] ?? 'Pengguna');
 $viewedBio = htmlspecialchars($userData['bio'] ?? 'Belum ada bio atau deskripsi.', ENT_QUOTES, 'UTF-8');
 
-// 4. Menyiapkan Inisial Avatar
+// 5. Menyiapkan Inisial Avatar
 $viewedInitials = '';
 $nameParts = preg_split('/\s+/', trim($rawViewedName)) ?: [];
 foreach (array_slice($nameParts, 0, 2) as $p) {
@@ -27,7 +34,7 @@ foreach (array_slice($nameParts, 0, 2) as $p) {
 $viewedInitials = htmlspecialchars($viewedInitials !== '' ? $viewedInitials : 'U', ENT_QUOTES, 'UTF-8');
 $viewedName     = htmlspecialchars($rawViewedName, ENT_QUOTES, 'UTF-8');
 
-// 5. Helper aman untuk tautan sosial (blokir protokol javascript:)
+// 6. Helper aman untuk tautan sosial (blokir protokol javascript:)
 $safeExternalUrl = function (?string $url): string {
     $url = trim((string) $url);
     if ($url === '') return '';
@@ -35,12 +42,12 @@ $safeExternalUrl = function (?string $url): string {
     return htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
 };
 
-// 6. Data Katalog / Library dari Database
-$assetsData = $assetsList ?? [];
+// 7. Data Katalog / Library dari Database
+$assetsData  = $assetsList ?? [];
 $totalAssets = count($assetsData);
 
-// 7. Tema Visual
-$bannerColor = $viewedIsSeller ? '#35211B' : 'linear-gradient(135deg, #7a1919 0%, #a32424 100%)';
+// 8. Tema Visual
+$bannerColor     = $viewedIsSeller ? '#35211B' : 'linear-gradient(135deg, #7a1919 0%, #a32424 100%)';
 $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
 ?>
 <!DOCTYPE html>
@@ -93,7 +100,6 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
             position: relative;
         }
 
-        /* Diperbarui dengan !important untuk mengalahkan Dark Mode browser */
         .seller-avatar-large {
             width: 140px;
             height: 140px;
@@ -335,11 +341,9 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
 
             <!-- 1. KARTU BANNER & IDENTITAS KREATOR -->
             <div class="seller-figma-card">
-                <!-- Tema warna disesuaikan oleh PHP (Merah untuk pembeli, Cokelat untuk Penjual) -->
                 <div class="seller-figma-banner" style="background: <?= $bannerColor ?>;"></div>
 
                 <div class="seller-figma-body">
-                    <!-- Penambahan properti !important untuk mencegah masalah Dark Mode Browser -->
                     <div class="seller-avatar-large" style="color: <?= $avatarTextColor ?> !important; background-color: #ffffff !important;">
                         <?= $viewedInitials ?>
                     </div>
@@ -373,7 +377,7 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
                                     </a>
                                 <?php endif; ?>
                                 <?php if (!empty($userData['email'])): ?>
-                                    <a href="mailto:<?= htmlspecialchars($userData['contact_email'] ?: $userData['email'], ENT_QUOTES, 'UTF-8') ?>" class="seller-social-link">
+                                    <a href="mailto:<?= htmlspecialchars($userData['email'], ENT_QUOTES, 'UTF-8') ?>" class="seller-social-link">
                                         <i class="bi bi-envelope"></i> <span>Kontak E-Mail</span>
                                     </a>
                                 <?php endif; ?>
@@ -385,9 +389,8 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
 
             <!-- 2. SEKSI KATALOG (Privasi dilindungi oleh PHP) -->
             <?php
-            // LOGIKA PRIVASI: Jika profil pembeli biasa dilihat oleh publik/orang lain, SEMBUNYIKAN
             if (!$viewedIsSeller && !$isOwnProfile):
-                // Tidak melakukan render HTML apapun di sini
+                // Sembunyikan katalog milik pembeli jika dilihat orang lain
             else:
             ?>
                 <section class="mb-5">
@@ -424,28 +427,35 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
                                 </div>
                             </div>
                         <?php else: ?>
-                            <!-- Melakukan perulangan data langsung dari database -->
                             <?php foreach ($assetsData as $asset): ?>
+                                <?php
+                                $thumbnailFile = trim((string) ($asset['thumbnail'] ?? ''));
+                                $imageUrl      = '';
+
+                                if ($thumbnailFile !== '') {
+                                    if (function_exists('asset_image_url')) {
+                                        $imgInfo  = asset_image_url($thumbnailFile);
+                                        $imageUrl = is_array($imgInfo) ? ($imgInfo['src'] ?? '') : (string) $imgInfo;
+                                    } elseif (preg_match('#^https?://#i', $thumbnailFile) || strpos($thumbnailFile, '/') === 0) {
+                                        $imageUrl = $thumbnailFile;
+                                    } else {
+                                        $imageUrl = $storageBasePath . ltrim($thumbnailFile, '/');
+                                    }
+                                }
+                                ?>
                                 <div class="col-12 col-sm-6 col-md-3">
                                     <div class="card-asset-figma">
                                         <a href="/asset/detail?id=<?= htmlspecialchars($asset['public_id'], ENT_QUOTES, 'UTF-8') ?>" class="card-asset-thumb d-block">
-                                            <?php
-                                                $thumbnailFile = $asset['thumbnail'] ?? '';
-
-                                                if (empty($thumbnailFile)) {
-                                                    $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                                } elseif (strpos($thumbnailFile, 'http') === 0 || strpos($thumbnailFile, '/') === 0) {
-                                                    $imageUrl = $thumbnailFile;
-                                                } else {
-                                                    // Menggabungkan Base Path dengan nama file (misal: 01.jpg)
-                                                    $imageUrl = $storageBasePath . $thumbnailFile;
-                                                }
-                                            ?>
-
-                                            <img src="<?= htmlspecialchars($imageUrl, ENT_QUOTES, 'UTF-8') ?>"
-                                                 style="width: 100%; height: 100%; object-fit: cover;"
-                                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" alt="Thumbnail">
-                                            <svg style="display: none; width: 100%; height: 100%;" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice"><use href="#castle-asset-thumb" /></svg>
+                                            <?php if ($imageUrl !== ''): ?>
+                                                <img src="<?= htmlspecialchars($imageUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                                     decoding="async"
+                                                     style="width: 100%; height: 100%; object-fit: cover;"
+                                                     onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+                                                     alt="<?= htmlspecialchars($asset['title'] ?? 'Thumbnail', ENT_QUOTES, 'UTF-8') ?>">
+                                                <svg style="display: none; width: 100%; height: 100%;" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice"><use href="#castle-asset-thumb" /></svg>
+                                            <?php else: ?>
+                                                <svg style="display: block; width: 100%; height: 100%;" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice"><use href="#castle-asset-thumb" /></svg>
+                                            <?php endif; ?>
                                         </a>
                                         <div class="card-asset-body">
                                             <div>
@@ -455,7 +465,6 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
                                                 </a>
                                                 <div class="d-flex flex-wrap gap-1 mt-1">
                                                     <?php
-                                                        // Memecah format render pipeline (misal: "URP, HDRP")
                                                         $pipelines = explode(',', $asset['render_pipeline'] ?? 'Built-In');
                                                         foreach ($pipelines as $pipe):
                                                             $p = trim($pipe);
@@ -510,6 +519,5 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <script src="/assets/js/navbar-auth.js"></script>
 </body>
 </html>

@@ -1,11 +1,3 @@
-<?php
-// Menangkap SUPABASE_URL dari .env menggunakan 3 metode untuk kompatibilitas server lokal/produksi
-$supabaseUrl = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
-
-// Merakit kerangka URL storage (pastikan .env kamu berisi URL yang benar)
-$storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
-?>
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -94,6 +86,17 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
             box-shadow: none;
             outline: none;
         }
+
+        @media (max-width: 767.98px) {
+            .filter-search-card[data-mobile-collapsed] form {
+                display: none;
+            }
+
+            #mobileFilterToggle,
+            #mobileFilterApply {
+                min-height: 44px;
+            }
+        }
     </style>
 </head>
 
@@ -145,14 +148,16 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
             <div class="row g-4 align-items-start">
 
                 <!-- SISI KIRI: Card Filter Pencarian -->
-                <div class="col-12 col-lg-3 filter-col-left order-1 order-lg-2">
-                    <div class="filter-search-card p-3">
+                <div class="col-12 col-lg-3 filter-col-left">
+                    <div class="filter-search-card p-3" id="catalogFilterCard">
+                        <button type="button" id="mobileFilterToggle" class="btn btn-outline-dark w-100 d-none d-md-none"
+                            aria-expanded="false" aria-controls="filterSidebarForm">Tampilkan filter</button>
                         <!-- Tambahkan ID form agar mudah dikontrol -->
                         <form id="filterSidebarForm" action="/catalog/explore" method="GET">
 
                             <!-- Jaga parameter pencarian teks agar tidak hilang -->
-                            <?php if(isset($_GET['q'])): ?>
-                                <input type="hidden" name="q" value="<?= htmlspecialchars($_GET['q']) ?>">
+                            <?php if(($filters['q'] ?? '') !== ''): ?>
+                                <input type="hidden" name="q" value="<?= htmlspecialchars($filters['q'], ENT_QUOTES, 'UTF-8') ?>">
                             <?php endif; ?>
 
                             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -164,11 +169,11 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                             <div class="filter-group mb-3">
                                 <label class="filter-group-label d-block mb-2">Kategori</label>
                                 <div class="form-check mb-1">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="category[]" value="shader" id="cat_shader" <?= in_array('shader', $_GET['category'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input class="form-check-input filter-checkbox" type="checkbox" name="category[]" value="shader" id="cat_shader" <?= in_array('shader', $filters['category'] ?? []) ? 'checked' : '' ?>>
                                     <label class="form-check-label filter-check-text" for="cat_shader">Shader</label>
                                 </div>
                                 <div class="form-check">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="category[]" value="particle" id="cat_particle" <?= in_array('particle', $_GET['category'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input class="form-check-input filter-checkbox" type="checkbox" name="category[]" value="particle" id="cat_particle" <?= in_array('particle', $filters['category'] ?? []) ? 'checked' : '' ?>>
                                     <label class="form-check-label filter-check-text" for="cat_particle">Particle</label>
                                 </div>
                             </div>
@@ -180,15 +185,15 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                     <input type="number" name="min_price" class="form-control form-control-sm filter-range-input" placeholder="Min" value="<?= htmlspecialchars($_GET['min_price'] ?? '') ?>"
                                         min="1" onkeydown="if(event.key === '-' || event.key === 'e' || event.key === '+') event.preventDefault();"
                                         oninput="if(this.value !== '' && Number(this.value) < 1) this.value = 1;"
-                                        onchange="this.form.submit()">
+                                       >
                                     <span class="text-muted">-</span>
                                     <input type="number" name="max_price" class="form-control form-control-sm filter-range-input" placeholder="Max" value="<?= htmlspecialchars($_GET['max_price'] ?? '') ?>"
                                         min="1" onkeydown="if(event.key === '-' || event.key === 'e' || event.key === '+') event.preventDefault();"
                                         oninput="if(this.value !== '' && Number(this.value) < 1) this.value = 1;"
-                                        onchange="this.form.submit()">
+                                       >
                                 </div>
                                 <div class="form-check">
-                                    <input class="form-check-input filter-radio" type="radio" name="price_filter_radio" value="free" id="price_free_radio" <?= (isset($_GET['price_filter_radio']) && $_GET['price_filter_radio'] === 'free') ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input class="form-check-input filter-radio" type="radio" name="price_filter_radio" value="free" id="price_free_radio" <?= (isset($_GET['price_filter_radio']) && $_GET['price_filter_radio'] === 'free') ? 'checked' : '' ?>>
                                     <label class="form-check-label filter-check-text" for="price_free_radio">Gratis</label>
                                 </div>
                             </div>
@@ -197,15 +202,15 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                             <div class="filter-group mb-3">
                                 <label class="filter-group-label d-block mb-2">Render Pipeline</label>
                                 <div class="form-check mb-1">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="Built-in" id="pipe_builtin" <?= in_array('Built-in', $filters['pipeline'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="Built-in" id="pipe_builtin" <?= in_array('Built-in', $filters['pipeline'] ?? []) ? 'checked' : '' ?>>
                                     <label class="form-check-label filter-check-text" for="pipe_builtin">Built-in</label>
                                 </div>
                                 <div class="form-check mb-1">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="URP" id="pipe_urp" <?= in_array('URP', $filters['pipeline'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="URP" id="pipe_urp" <?= in_array('URP', $filters['pipeline'] ?? []) ? 'checked' : '' ?>>
                                     <label class="form-check-label filter-check-text" for="pipe_urp">URP</label>
                                 </div>
                                 <div class="form-check">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="HDRP" id="pipe_hdrp" <?= in_array('HDRP', $filters['pipeline'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="HDRP" id="pipe_hdrp" <?= in_array('HDRP', $filters['pipeline'] ?? []) ? 'checked' : '' ?>>
                                     <label class="form-check-label filter-check-text" for="pipe_hdrp">HDRP</label>
                                 </div>
                             </div>
@@ -213,19 +218,20 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                             <!-- 4. Versi Unity -->
                             <div class="filter-group mb-1">
                                 <label class="filter-group-label d-block mb-2">Versi Unity</label>
-                                <select name="unity_version" class="form-select form-select-sm filter-range-input" onchange="this.form.submit()">
+                                <select name="unity_version" class="form-select form-select-sm filter-range-input">
                                     <option value="Semua Versi" <?= ($filters['unity_version'] ?? '') === 'Semua Versi' ? 'selected' : '' ?>>Semua Versi</option>
                                     <option value="2021" <?= ($filters['unity_version'] ?? '') === '2021' ? 'selected' : '' ?>>2021.3 LTS</option>
                                     <option value="2022" <?= ($filters['unity_version'] ?? '') === '2022' ? 'selected' : '' ?>>2022.3 LTS</option>
                                     <option value="2023" <?= ($filters['unity_version'] ?? '') === '2023' ? 'selected' : '' ?>>2023.x</option>
                                 </select>
                             </div>
+                            <button type="submit" id="mobileFilterApply" class="btn btn-hero-orange w-100 d-md-none">Terapkan filter</button>
                         </form>
                     </div>
                 </div>
 
                 <!-- SISI KANAN: Grid 3 Kartu per Baris -->
-                <div class="col-12 col-lg-9 order-2 order-lg-1">
+                <div class="col-12 col-lg-9">
 
                     <!-- Bar Jumlah Aset & Opsi Urutkan -->
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -266,68 +272,68 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                     </div>
 
                     <!-- Wadah Kartu Katalog Dinamis (Looping PHP dari Database) -->
-                    <div class="row g-3">
-                        <?php foreach ($assets as $asset): ?>
-                            <div class="col-12 col-sm-6 col-lg-4">
-                                <div class="asset-card-figma h-100 d-flex flex-column">
+                    <div id="catalogResultsContainer">
+                        <div class="row g-3">
+                            <?php foreach ($assets as $idx => $asset): ?>
+                                <?php
+                                $img       = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? ''), true, 480, 75);
+                                $loadAttrs = ($idx < 3) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+                                ?>
+                                <div class="col-12 col-sm-6 col-lg-4">
+                                    <div class="asset-card-figma h-100 d-flex flex-column">
+                                        <a href="/asset/detail?id=<?= urlencode((string) ($asset['public_id'] ?? '')) ?>" class="asset-thumb-wrapper d-block">
+                                            <?php
+                                            $img       = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? ''));
+                                            $loadAttrs = ($idx < 3) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+                                            ?>
+                                            <img src="<?= htmlspecialchars($img['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                                alt="<?= htmlspecialchars((string) ($asset['title'] ?? 'Aset IndoFX'), ENT_QUOTES, 'UTF-8') ?>"
+                                                <?= $loadAttrs ?>
+                                                style="width: 100%; height: 175px; aspect-ratio: 16 / 10; object-fit: cover;">
+                                        </a>
 
-                                    <!-- Thumbnail -->
-                                    <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
-                                        <?php
-                                            $thumbnailFile = $asset['thumbnail'] ?? '';
+                                        <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
+                                            <div>
+                                                <!-- Tautan Penjual Dinamis Menuju Profil -->
+                                                <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="text-decoration-none text-muted small seller-link-hover d-block mb-1">
+                                                    <?= htmlspecialchars($asset['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
+                                                </a>
 
-                                            if (empty($thumbnailFile)) {
-                                                $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                            } elseif (strpos($thumbnailFile, 'http') === 0 || strpos($thumbnailFile, '/') === 0) {
-                                                $imageUrl = $thumbnailFile;
-                                            } else {
-                                                $imageUrl = $storageBasePath . $thumbnailFile;
-                                            }
-                                        ?>
-                                        <img src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($asset['title'] ?? 'Aset IndoFX') ?>" style="width: 100%; height: 175px; object-fit: cover;">
-                                    </a>
+                                                <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="text-decoration-none d-block">
+                                                    <h6 class="asset-name"><?= htmlspecialchars($asset['title'] ?? '') ?></h6>
+                                                </a>
 
-                                    <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
-                                        <div>
-                                            <!-- Tautan Penjual Dinamis Menuju Profil -->
-                                            <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="text-decoration-none text-muted small seller-link-hover d-block mb-1">
-                                                <?= htmlspecialchars($asset['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
-                                            </a>
+                                                <!-- Badge Render Pipeline Dinamis -->
+                                                <div class="d-flex gap-1 mb-2 flex-wrap">
+                                                    <?php
+                                                    $pipeline = $asset['render_pipeline'] ?? '';
 
-                                            <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="text-decoration-none d-block">
-                                                <h6 class="asset-name"><?= htmlspecialchars($asset['title'] ?? '') ?></h6>
-                                            </a>
+                                                    if (stripos($pipeline, 'Built-in') !== false) {
+                                                        echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
+                                                    }
+                                                    if (stripos($pipeline, 'URP') !== false) {
+                                                        echo '<span class="badge-pipeline badge-pipeline-urp">URP</span> ';
+                                                    }
+                                                    if (stripos($pipeline, 'HDRP') !== false) {
+                                                        echo '<span class="badge-pipeline badge-pipeline-hdrp">HDRP</span> ';
+                                                    }
+                                                    if (stripos($pipeline, 'Any') !== false) {
+                                                        echo '<span class="badge-pipeline bg-secondary text-white border-0 px-2 rounded-1" style="font-size: 0.75rem;">Any</span>';
+                                                    }
+                                                    ?>
+                                                </div>
 
-                                            <!-- Badge Render Pipeline Dinamis -->
-                                            <div class="d-flex gap-1 mb-2 flex-wrap">
-                                                <?php
-                                                $pipeline = $asset['render_pipeline'] ?? '';
-
-                                                if (stripos($pipeline, 'Built-in') !== false) {
-                                                    echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
-                                                }
-                                                if (stripos($pipeline, 'URP') !== false) {
-                                                    echo '<span class="badge-pipeline badge-pipeline-urp">URP</span> ';
-                                                }
-                                                if (stripos($pipeline, 'HDRP') !== false) {
-                                                    echo '<span class="badge-pipeline badge-pipeline-hdrp">HDRP</span> ';
-                                                }
-                                                if (stripos($pipeline, 'Any') !== false) {
-                                                    echo '<span class="badge-pipeline bg-secondary text-white border-0 px-2 rounded-1" style="font-size: 0.75rem;">Any</span>';
-                                                }
-                                                ?>
-                                            </div>
-
-                                            <div class="d-flex justify-content-between align-items-center pt-1">
-                                                <span class="asset-price">
-                                                    <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
-                                                </span>
+                                                <div class="d-flex justify-content-between align-items-center pt-1">
+                                                    <span class="asset-price">
+                                                        <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
+                                                    </span>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        <?php endforeach; ?>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
 
                     <?php
@@ -397,6 +403,87 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/assets/js/navbar-auth.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const filterForm = document.getElementById('filterSidebarForm');
+            const sortForm = document.getElementById('sortForm');
+            const resultsContainer = document.getElementById('catalogResultsContainer');
+            let debounceTimer = null;
+
+            async function fetchFilteredCatalog(url) {
+                if (!resultsContainer) {
+                    window.location.href = url;
+                    return;
+                }
+                resultsContainer.style.opacity = '0.55';
+                resultsContainer.style.pointerEvents = 'none';
+
+                try {
+                    const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    const html = await res.text();
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const nextContent = doc.getElementById('catalogResultsContainer');
+
+                    if (nextContent) {
+                        resultsContainer.innerHTML = nextContent.innerHTML;
+                        window.history.pushState({}, '', url);
+                    } else {
+                        window.location.href = url;
+                    }
+                } catch (err) {
+                    window.location.href = url;
+                } finally {
+                    resultsContainer.style.opacity = '1';
+                    resultsContainer.style.pointerEvents = 'auto';
+                }
+            }
+
+            function buildCatalogUrl() {
+                const params = new URLSearchParams(new FormData(filterForm));
+                if (sortForm) {
+                    const sortVal = new FormData(sortForm).get('sort');
+                    if (sortVal) params.set('sort', sortVal);
+                }
+                return '/catalog/explore?' + params.toString();
+            }
+
+            if (filterForm) {
+                filterForm.addEventListener('change', (e) => {
+                    if (e.target.type !== 'number') {
+                        fetchFilteredCatalog(buildCatalogUrl());
+                    }
+                });
+                filterForm.querySelectorAll('input[type="number"]').forEach((input) => {
+                    input.addEventListener('input', () => {
+                        clearTimeout(debounceTimer);
+                        debounceTimer = setTimeout(() => fetchFilteredCatalog(buildCatalogUrl()), 400);
+                    });
+                });
+            }
+
+            if (sortForm) {
+                sortForm.addEventListener('change', () => fetchFilteredCatalog(buildCatalogUrl()));
+            }
+
+            // Prefetch halaman detail saat hover > 120ms di atas kartu
+            const prefetched = new Set();
+            let hoverTimer = null;
+            document.addEventListener('mouseover', (e) => {
+                const link = e.target.closest('a[href*="/asset/detail"]');
+                if (!link || prefetched.has(link.href)) return;
+                hoverTimer = setTimeout(() => {
+                    const tag = document.createElement('link');
+                    tag.rel = 'prefetch';
+                    tag.href = link.href;
+                    document.head.appendChild(tag);
+                    prefetched.add(link.href);
+                }, 120);
+            });
+            document.addEventListener('mouseout', (e) => {
+                if (e.target.closest('a[href*="/asset/detail"]')) clearTimeout(hoverTimer);
+            });
+        });
+    </script>
 </body>
 
 </html>

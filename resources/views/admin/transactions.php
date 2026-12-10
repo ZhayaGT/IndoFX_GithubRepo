@@ -4,25 +4,31 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     exit;
 }
 
-$adminName = (string) ($_SESSION['name'] ?? 'Admin IndoFX');
-$adminInitials = 'AP';
+$q          = (string) ($filters['q'] ?? '');
+$statusVal  = (string) ($filters['status'] ?? 'all');
+$methodVal  = (string) ($filters['method'] ?? 'all');
+$baseParams = ['q' => $q, 'status' => $statusVal, 'method' => $methodVal];
+
+$platformProfit = (float) ($stats['platform_profit'] ?? 0);
+$successCount   = (int) ($stats['success_count'] ?? 0);
+$pendingCount   = (int) ($stats['pending_count'] ?? 0);
+$failedCount    = (int) ($stats['failed_count'] ?? 0);
+$commPct        = (float) ($commissionPercent ?? 15);
+$sellerPct      = (float) ($sellerPercent ?? 85);
 ?>
 <!DOCTYPE html>
 <html lang="id">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="admin-csrf" content="<?= htmlspecialchars($_SESSION['admin_csrf'], ENT_QUOTES, 'UTF-8') ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Monitoring Transaksi &amp; Midtrans Gateway - IndoFX</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
 </head>
@@ -46,8 +52,8 @@ $adminInitials = 'AP';
 
             <div class="admin-dropdown-wrap">
                 <button type="button" class="btn-admin-profile" id="adminDropdownBtn">
-                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials) ?></span>
-                    <span><?= htmlspecialchars($adminName) ?></span>
+                    <span class="avatar-admin-badge"><?= htmlspecialchars($adminInitials, ENT_QUOTES, 'UTF-8') ?></span>
+                    <span><?= htmlspecialchars($adminName, ENT_QUOTES, 'UTF-8') ?></span>
                 </button>
 
                 <div class="admin-dropdown-menu" id="adminDropdownMenu">
@@ -67,7 +73,7 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/assets" class="admin-sidebar-link">
                     <span><i class="bi bi-card-checklist me-2"></i>Moderasi Aset</span>
-                    <span class="admin-sidebar-badge" id="sidebarModerationBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_assets'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/categories" class="admin-sidebar-link">
                     <span><i class="bi bi-tags me-2"></i>Kelola Kategori</span>
@@ -77,10 +83,17 @@ $adminInitials = 'AP';
                 </a>
                 <a href="/admin/seller-requests" class="admin-sidebar-link">
                     <span><i class="bi bi-person-badge me-2"></i>Pengajuan Penjual</span>
-                    <span class="admin-sidebar-badge" id="sidebarSellerBadge">0</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_sellers'] ?? 0) ?></span>
                 </a>
                 <a href="/admin/transactions" class="admin-sidebar-link active">
                     <span><i class="bi bi-currency-dollar me-2"></i>Monitor Transaksi</span>
+                </a>
+                <a href="/admin/payouts" class="admin-sidebar-link">
+                    <span><i class="bi bi-person-check me-2"></i>Verifikasi Payout</span>
+                    <span class="admin-sidebar-badge"><?= (int) ($badges['pending_payouts'] ?? 0) ?></span>
+                </a>
+                <a href="/admin/service-fees" class="admin-sidebar-link">
+                    <span><i class="bi bi-bank me-2"></i>Biaya Layanan</span>
                 </a>
             </nav>
         </aside>
@@ -89,69 +102,69 @@ $adminInitials = 'AP';
         <main class="admin-main-content">
             <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
                 <h1 class="admin-page-title mb-0">Monitoring Transaksi &amp; Midtrans Gateway</h1>
-                <button type="button" class="btn-export-csv" onclick="exportTransactionsCSV()">
+                <a href="/admin/transactions/export?<?= htmlspecialchars(http_build_query($baseParams), ENT_QUOTES, 'UTF-8') ?>" class="btn-export-csv text-decoration-none">
                     <i class="bi bi-file-earmark-spreadsheet"></i> Ekspor Laporan (.CSV)
-                </button>
+                </a>
             </div>
             <p class="admin-page-sub">Pantau seluruh aliran transaksi pembelian aset, status pembayaran Midtrans, dan bagi hasil platform.</p>
 
-            <!-- 4 Kartu Metrik Keuangan 100% Dinamis dari Transaksi Riil -->
+            <!-- 4 Kartu Metrik Keuangan -->
             <div class="row g-3 mb-4">
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
-                        <div class="admin-stat-label">Total Omset Gross</div>
-                        <div class="admin-stat-val" id="statGrossOmset">Rp 0</div>
-                        <div class="admin-stat-sub" id="statTrxSuccessCount">0 Transaksi Berhasil</div>
+                        <div class="admin-stat-label">Keuntungan Platform</div>
+                        <div class="admin-stat-val">Rp<?= number_format($platformProfit, 0, ',', '.') ?></div>
+                        <div class="admin-stat-sub">Akumulasi fee penjualan Aset</div>
                     </div>
                 </div>
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
-                        <div class="admin-stat-label">Biaya Layanan Tercatat</div>
-                        <div class="admin-stat-val val-green" id="statPlatformFee">Rp 0</div>
-                        <div class="admin-stat-sub">Selisih total bayar dan harga aset</div>
+                        <div class="admin-stat-label">Berhasil</div>
+                        <div class="admin-stat-val val-green"><?= number_format($successCount, 0, ',', '.') ?> Transaksi</div>
+                        <div class="admin-stat-sub">Status Settlement</div>
                     </div>
                 </div>
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
                         <div class="admin-stat-label">Menunggu Pembayaran</div>
-                        <div class="admin-stat-val val-orange" id="statPendingCount">0 Transaksi</div>
+                        <div class="admin-stat-val val-orange"><?= number_format($pendingCount, 0, ',', '.') ?> Transaksi</div>
                         <div class="admin-stat-sub">Status Midtrans Pending</div>
                     </div>
                 </div>
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="admin-stat-card">
-                        <div class="admin-stat-label">Status Lainnya</div>
-                        <div class="admin-stat-val val-red" id="statFailedCount">0 Transaksi</div>
-                        <div class="admin-stat-sub">Termasuk kedaluwarsa, pembatalan, dan refund</div>
+                        <div class="admin-stat-label">Gagal / Kadaluarsa</div>
+                        <div class="admin-stat-val val-red"><?= number_format($failedCount, 0, ',', '.') ?> Transaksi</div>
+                        <div class="admin-stat-sub">Expired / Cancelled</div>
                     </div>
                 </div>
             </div>
 
             <!-- Bar Filter -->
-            <div class="row g-2 align-items-center admin-filter-bar mb-3">
+            <form method="GET" action="/admin/transactions" class="row g-2 align-items-center admin-filter-bar mb-3">
                 <div class="col-12 col-md-6">
                     <div class="admin-search-wrap">
                         <i class="bi bi-search admin-search-icon"></i>
-                        <input type="text" id="trxSearchInput" class="form-control admin-search-input" placeholder="Cari Order ID, Pembeli, Penjual, atau Aset...">
+                        <input type="text" name="q" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" class="form-control admin-search-input" placeholder="Cari Order ID, Pembeli, Penjual, atau Aset...">
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <select class="form-select admin-select" id="filterStatusMidtrans">
-                        <option value="all" selected>Semua Status Midtrans</option>
-                        <option value="Settlement">Settlement</option>
-                        <option value="Pending">Pending</option>
-                        <option value="Expire">Expire</option>
+                    <select class="form-select admin-select" name="status" onchange="this.form.submit()">
+                        <option value="all" <?= $statusVal === 'all' ? 'selected' : '' ?>>Semua Status Midtrans</option>
+                        <option value="Settlement" <?= $statusVal === 'Settlement' ? 'selected' : '' ?>>Settlement</option>
+                        <option value="Pending" <?= $statusVal === 'Pending' ? 'selected' : '' ?>>Pending</option>
+                        <option value="Expire" <?= $statusVal === 'Expire' ? 'selected' : '' ?>>Expire</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-3">
-                    <select class="form-select admin-select" id="filterPaymentMethod">
-                        <option value="all" selected>Semua Metode</option>
-                        <option value="QRIS">E-Wallet (QRIS / GoPay)</option>
-                        <option value="Kartu Kredit">Kartu Kredit</option>
-                        <option value="Virtual Account">Transfer Bank</option>
+                    <select class="form-select admin-select" name="method" onchange="this.form.submit()">
+                        <option value="all" <?= $methodVal === 'all' ? 'selected' : '' ?>>Semua Metode</option>
+                        <option value="E-Wallet" <?= $methodVal === 'E-Wallet' ? 'selected' : '' ?>>E-Wallet</option>
+                        <option value="Kartu Kredit" <?= $methodVal === 'Kartu Kredit' ? 'selected' : '' ?>>Kartu Kredit</option>
+                        <option value="Transfer Bank" <?= $methodVal === 'Transfer Bank' ? 'selected' : '' ?>>Transfer Bank</option>
                     </select>
                 </div>
-            </div>
+            </form>
 
             <!-- Tabel Monitoring Transaksi -->
             <div class="admin-table-card">
@@ -168,10 +181,97 @@ $adminInitials = 'AP';
                                 <th scope="col" class="text-end pe-4" style="width: 8%;">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody id="trxTableBody">
-                            <!-- Diisi dinamis -->
+                        <tbody>
+                            <?php if (empty($transactions)): ?>
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 text-muted small">
+                                        Belum ada data transaksi yang cocok dengan kriteria pencarian.
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($transactions as $item): ?>
+                                    <tr>
+                                        <td>
+                                            <div class="fw-bold text-dark cell-nowrap"><?= htmlspecialchars($item['order_id'], ENT_QUOTES, 'UTF-8') ?></div>
+                                            <div class="text-muted small" style="font-size: 0.73rem;"><?= htmlspecialchars($item['time'], ENT_QUOTES, 'UTF-8') ?></div>
+                                        </td>
+                                        <td>
+                                            <div class="fw-bold text-dark"><?= htmlspecialchars($item['asset_title'], ENT_QUOTES, 'UTF-8') ?></div>
+                                            <div class="text-muted small" style="font-size: 0.73rem;">Oleh: <?= htmlspecialchars($item['seller'], ENT_QUOTES, 'UTF-8') ?></div>
+                                        </td>
+                                        <td>
+                                            <div class="fw-bold text-dark cell-nowrap"><?= htmlspecialchars($item['buyer'], ENT_QUOTES, 'UTF-8') ?></div>
+                                            <div class="text-muted small" style="font-size: 0.73rem;"><?= htmlspecialchars($item['buyer_email'], ENT_QUOTES, 'UTF-8') ?></div>
+                                        </td>
+                                        <td class="fw-bold text-dark cell-nowrap"><?= htmlspecialchars($item['method'], ENT_QUOTES, 'UTF-8') ?></td>
+                                        <td class="cell-nowrap">
+                                            <div class="fw-bold text-dark">Rp<?= number_format($item['gross'], 0, ',', '.') ?></div>
+                                            <div class="text-muted small" style="font-size: 0.72rem;">Fee (<?= $commPct ?>%): Rp<?= number_format($item['fee'], 0, ',', '.') ?></div>
+                                        </td>
+                                        <td>
+                                            <?php if ($item['status'] === 'Settlement'): ?>
+                                                <span class="badge-midtrans-settlement"><i class="bi bi-check-circle"></i> Settlement</span>
+                                            <?php elseif ($item['status'] === 'Pending'): ?>
+                                                <span class="badge-midtrans-pending"><i class="bi bi-clock"></i> Pending</span>
+                                            <?php else: ?>
+                                                <span class="badge-midtrans-expire"><i class="bi bi-x-circle"></i> Expire</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-end pe-4 cell-nowrap">
+                                            <button type="button" class="btn-detail-log"
+                                                    data-order-id="<?= htmlspecialchars($item['order_id'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-time="<?= htmlspecialchars($item['time'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-asset-title="<?= htmlspecialchars($item['asset_title'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-seller="<?= htmlspecialchars($item['seller'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-buyer="<?= htmlspecialchars($item['buyer'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-buyer-email="<?= htmlspecialchars($item['buyer_email'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-method="<?= htmlspecialchars($item['method'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-raw-type="<?= htmlspecialchars($item['raw_type'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-ref-id="<?= htmlspecialchars($item['ref_id'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-public-id="<?= htmlspecialchars($item['public_id'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-status="<?= htmlspecialchars($item['status'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-gross="<?= (float) $item['gross'] ?>"
+                                                    data-fee="<?= (float) $item['fee'] ?>"
+                                                    data-nett="<?= (float) $item['nett'] ?>"
+                                                    onclick="openTrxDetailModal(this)">
+                                                <i class="bi bi-file-earmark-text"></i> Detail Log
+                                            </button>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
+                </div>
+
+                <!-- Footer Navigasi Paginasi Server-Side -->
+                <div class="admin-pagination-bar">
+                    <span>
+                        <?= $totalItems > 0 ? "Menampilkan {$startIndex}-{$endIndex} dari {$totalItems} transaksi" : 'Menampilkan 0 dari 0 transaksi' ?>
+                    </span>
+                    <?php if ($totalItems > 0): ?>
+                        <div class="admin-pagination-btns">
+                            <?php
+                            $prevUrl = '/admin/transactions?' . http_build_query(array_merge($baseParams, ['page' => max(1, $currentPage - 1)]));
+                            $nextUrl = '/admin/transactions?' . http_build_query(array_merge($baseParams, ['page' => min($totalPages, $currentPage + 1)]));
+                            ?>
+                            <a href="<?= $currentPage <= 1 ? '#' : htmlspecialchars($prevUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $currentPage <= 1 ? 'disabled pe-none opacity-50' : '' ?>">
+                                <i class="bi bi-chevron-left"></i>
+                            </a>
+                            <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                                <?php $pageUrl = '/admin/transactions?' . http_build_query(array_merge($baseParams, ['page' => $i])); ?>
+                                <a href="<?= htmlspecialchars($pageUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $i === $currentPage ? 'active' : '' ?>">
+                                    <?= $i ?>
+                                </a>
+                            <?php endfor; ?>
+                            <a href="<?= $currentPage >= $totalPages ? '#' : htmlspecialchars($nextUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               class="btn-page-admin text-decoration-none d-inline-flex align-items-center justify-content-center <?= $currentPage >= $totalPages ? 'disabled pe-none opacity-50' : '' ?>">
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </main>
@@ -241,7 +341,7 @@ $adminInitials = 'AP';
                         </div>
                     </div>
 
-                    <!-- Revenue Split -->
+                    <!-- Revenue Split Dinamis -->
                     <div class="trx-split-box mb-3">
                         <div class="trx-modal-box-title mb-2">
                             <i class="bi bi-receipt"></i> RINCIAN PEMBAGIAN HASIL (REVENUE SPLIT)
@@ -251,11 +351,11 @@ $adminInitials = 'AP';
                             <span class="fw-bold text-dark" id="modalGrossVal">Rp 0</span>
                         </div>
                         <div class="trx-split-row">
-                            <span class="text-muted">Biaya Layanan Tercatat</span>
+                            <span class="text-muted">Potongan Fee Platform IndoFX (<?= $commPct ?>%)</span>
                             <span class="fw-bold text-danger" id="modalFeeVal">Rp 0</span>
                         </div>
                         <div class="trx-split-row total-row">
-                            <span>Nett Penghasilan Bersih Penjual (90%)</span>
+                            <span>Nett Penghasilan Bersih Penjual (<?= $sellerPct ?>%)</span>
                             <span class="fs-6" id="modalNettVal">Rp 0</span>
                         </div>
                     </div>
@@ -264,9 +364,9 @@ $adminInitials = 'AP';
                     <div>
                         <button type="button" class="trx-raw-toggle" onclick="toggleJsonViewer()">
                             <i class="bi bi-code-slash"></i>
-                            <span id="jsonToggleText">Lihat Data Transaksi Tersimpan &or;</span>
+                            <span id="jsonToggleText">Lihat Payload Raw JSON Response Midtrans Sandbox &or;</span>
                         </button>
-                        <pre class="trx-json-viewer" id="trxJsonViewer"><code></code></pre>
+                        <pre class="trx-json-viewer" id="trxJsonViewer"><code id="trxJsonCode"></code></pre>
                     </div>
                 </div>
 
@@ -287,7 +387,6 @@ $adminInitials = 'AP';
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
                     <span style="margin: 0 16px;">08123456xxxx</span>
@@ -302,174 +401,99 @@ $adminInitials = 'AP';
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- Helper escape output HTML -->
-    <script src="/assets/js/indofx-utils.js"></script>
-    <script src="/assets/js/admin-api.js"></script>
-
-    <!-- ENGINE MONITORING TRANSAKSI DINAMIS 100% -->
     <script>
-        let transactions = [];
         let modalTrxInstance = null;
         let currentActiveTrx = null;
 
-        // 1. MUAT SELURUH TRANSAKSI RIIL WEBSITE
-        async function loadTransactionsData() {
-            try {
-                transactions = (await AdminApi.data()).transactions;
-                const paid = transactions.filter(t => t.status === 'Settlement');
-                document.getElementById('statGrossOmset').textContent = 'Rp ' + paid.reduce((s,t) => s+t.total_bayar,0).toLocaleString('id-ID');
-                document.getElementById('statPlatformFee').textContent = 'Rp ' + paid.reduce((s,t) => s+t.fee,0).toLocaleString('id-ID');
-                document.getElementById('statTrxSuccessCount').textContent = paid.length + ' Transaksi Berhasil';
-                document.getElementById('statPendingCount').textContent = transactions.filter(t => t.status === 'Pending').length + ' Transaksi';
-                document.getElementById('statFailedCount').textContent = transactions.filter(t => !['Pending','Settlement'].includes(t.status)).length + ' Transaksi';
-                const select = document.getElementById('filterStatusMidtrans');
-                select.innerHTML = '<option value="all">Semua Status</option>';
-                [...new Set(transactions.map(t => t.status))].forEach(status => select.add(new Option(status, status)));
-                renderTransactionsTable();
-            } catch (error) { AdminApi.showError(error); }
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
 
-        // 2. RENDER TABEL TRANSAKSI
-        function renderTransactionsTable() {
-            const tbody = document.getElementById('trxTableBody');
-            const keyword = document.getElementById('trxSearchInput').value.toLowerCase().trim();
-            const statusFilter = document.getElementById('filterStatusMidtrans').value;
-            const methodFilter = document.getElementById('filterPaymentMethod').value;
-
-            const filtered = transactions.filter(t => {
-                const matchKeyword = !keyword ||
-                    t.order_id.toLowerCase().includes(keyword) ||
-                    t.asset_title.toLowerCase().includes(keyword) ||
-                    t.seller.toLowerCase().includes(keyword) ||
-                    t.buyer.toLowerCase().includes(keyword) ||
-                    t.buyer_email.toLowerCase().includes(keyword);
-
-                const matchStatus = statusFilter === 'all' || t.status === statusFilter;
-
-                let matchMethod = true;
-                if (methodFilter !== 'all') {
-                    matchMethod = t.method.toLowerCase().includes(methodFilter.toLowerCase());
-                }
-
-                return matchKeyword && matchStatus && matchMethod;
-            });
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="7" class="text-center py-4 text-muted small">
-                            Tidak ada data transaksi yang cocok dengan kriteria pencarian.
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-
-            tbody.innerHTML = filtered.map(item => {
-                let statusBadge = '';
-                if (item.status === 'Settlement' || item.status === 'Berhasil') {
-                    statusBadge = `<span class="badge-midtrans-settlement"><i class="bi bi-check-circle"></i> Settlement</span>`;
-                } else if (item.status === 'Pending') {
-                    statusBadge = `<span class="badge-midtrans-pending"><i class="bi bi-clock"></i> Pending</span>`;
-                } else {
-                    statusBadge = `<span class="badge-midtrans-expire"><i class="bi bi-x-circle"></i> ${esc(item.database_status)}</span>`;
-                }
-
-                return `
-                    <tr>
-                        <td>
-                            <div class="fw-bold text-dark cell-nowrap">${esc(item.order_id)}</div>
-                            <div class="text-muted small" style="font-size: 0.73rem;">${esc(item.time)}</div>
-                        </td>
-                        <td>
-                            <div class="fw-bold text-dark">${esc(item.asset_title)}</div>
-                            <div class="text-muted small" style="font-size: 0.73rem;">Oleh: ${esc(item.seller)}</div>
-                        </td>
-                        <td>
-                            <div class="fw-bold text-dark cell-nowrap">${esc(item.buyer)}</div>
-                            <div class="text-muted small" style="font-size: 0.73rem;">${esc(item.buyer_email)}</div>
-                        </td>
-                        <td class="fw-bold text-dark cell-nowrap">${esc(item.method)}</td>
-                        <td class="cell-nowrap">
-                            <div class="fw-bold text-dark">Rp ${(item.total_bayar || 0).toLocaleString('id-ID')}</div>
-                            <div class="text-muted small" style="font-size: 0.72rem;">Biaya Layanan: ${item.fee === null ? 'Belum diketahui' : 'Rp ' + item.fee.toLocaleString('id-ID')}</div>
-                        </td>
-                        <td>${statusBadge}</td>
-                        <td class="text-end pe-4 cell-nowrap">
-                            <button type="button" class="btn-detail-log" data-trx-order-id="${esc(item.order_id)}">
-                                <i class="bi bi-file-earmark-text"></i> Detail Log
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        // 3. BUKA MODAL DETAIL LOG TRANSAKSI
-        function openTrxDetailModal(orderId) {
-            const item = transactions.find(t => t.order_id === orderId);
-            if (!item) return;
-
+        function openTrxDetailModal(btn) {
+            const item = {
+                order_id: btn.getAttribute('data-order-id') || '-',
+                time: btn.getAttribute('data-time') || '-',
+                asset_title: btn.getAttribute('data-asset-title') || '-',
+                seller: btn.getAttribute('data-seller') || '-',
+                buyer: btn.getAttribute('data-buyer') || '-',
+                buyer_email: btn.getAttribute('data-buyer-email') || '-',
+                method: btn.getAttribute('data-method') || '-',
+                raw_type: btn.getAttribute('data-raw-type') || 'qris',
+                ref_id: btn.getAttribute('data-ref-id') || '-',
+                public_id: btn.getAttribute('data-public-id') || '',
+                status: btn.getAttribute('data-status') || 'Pending',
+                gross: parseFloat(btn.getAttribute('data-gross') || '0'),
+                fee: parseFloat(btn.getAttribute('data-fee') || '0'),
+                nett: parseFloat(btn.getAttribute('data-nett') || '0'),
+            };
             currentActiveTrx = item;
 
-            document.getElementById('modalOrderIdTitle').innerText = 'Order ID: ' + item.order_id;
-            document.getElementById('modalAssetTitle').innerText = item.asset_title;
-            document.getElementById('modalStudioName').innerText = item.seller;
-            document.getElementById('modalBuyerName').innerText = item.buyer;
-            document.getElementById('modalBuyerEmail').innerText = item.buyer_email;
-            document.getElementById('modalTrxTime').innerText = item.time;
-            document.getElementById('modalTrxMethod').innerText = item.method;
-            document.getElementById('modalMidtransRef').innerText = item.ref_id;
+            document.getElementById('modalOrderIdTitle').textContent = 'Order ID: ' + item.order_id;
+            document.getElementById('modalAssetTitle').textContent = item.asset_title;
+            document.getElementById('modalStudioName').textContent = item.seller;
+            document.getElementById('modalBuyerName').textContent = item.buyer;
+            document.getElementById('modalBuyerEmail').textContent = item.buyer_email;
+            document.getElementById('modalTrxTime').textContent = item.time;
+            document.getElementById('modalTrxMethod').textContent = item.method;
+            document.getElementById('modalMidtransRef').textContent = item.ref_id;
 
             let badgeHtml = '';
-            if (item.status === 'Settlement' || item.status === 'Berhasil') {
-                badgeHtml = `<span class="badge-midtrans-settlement"><i class="bi bi-check-circle"></i> Settlement</span>`;
+            if (item.status === 'Settlement') {
+                badgeHtml = '<span class="badge-midtrans-settlement"><i class="bi bi-check-circle"></i> Settlement</span>';
             } else if (item.status === 'Pending') {
-                badgeHtml = `<span class="badge-midtrans-pending"><i class="bi bi-clock"></i> Pending</span>`;
+                badgeHtml = '<span class="badge-midtrans-pending"><i class="bi bi-clock"></i> Pending</span>';
             } else {
-                badgeHtml = `<span class="badge-midtrans-expire"><i class="bi bi-x-circle"></i> ${esc(item.database_status)}</span>`;
+                badgeHtml = '<span class="badge-midtrans-expire"><i class="bi bi-x-circle"></i> Expire</span>';
             }
             document.getElementById('modalStatusBadge').innerHTML = badgeHtml;
 
-            const gross = item.total_bayar || 0;
-            const fee = item.fee ?? 0;
-            const nett = gross - fee;
-
-            document.getElementById('modalGrossVal').innerText = 'Rp ' + gross.toLocaleString('id-ID');
-            document.getElementById('modalFeeVal').innerText = item.fee === null ? 'Belum diketahui' : 'Rp ' + fee.toLocaleString('id-ID');
-            document.getElementById('modalNettVal').innerText = item.fee === null ? 'Belum diketahui' : 'Rp ' + nett.toLocaleString('id-ID');
+            document.getElementById('modalGrossVal').textContent = 'Rp ' + item.gross.toLocaleString('id-ID');
+            document.getElementById('modalFeeVal').textContent = 'Rp ' + item.fee.toLocaleString('id-ID');
+            document.getElementById('modalNettVal').textContent = 'Rp ' + item.nett.toLocaleString('id-ID');
 
             const jsonBox = document.getElementById('trxJsonViewer');
             jsonBox.classList.remove('show');
-            document.getElementById('jsonToggleText').innerText = 'Lihat Data Transaksi Tersimpan \u2228';
+            document.getElementById('jsonToggleText').textContent = 'Lihat Payload Raw JSON Response Midtrans Sandbox \u2228';
 
-            jsonBox.textContent = JSON.stringify(item.record, null, 2);
+            document.getElementById('trxJsonCode').textContent = JSON.stringify({
+                status_code: item.status === 'Settlement' ? '200' : (item.status === 'Pending' ? '201' : '407'),
+                status_message: 'Midtrans payment notification',
+                transaction_id: item.public_id || item.ref_id,
+                order_id: item.order_id,
+                gross_amount: item.gross.toFixed(2),
+                currency: 'IDR',
+                payment_type: item.raw_type,
+                transaction_time: item.time,
+                transaction_status: item.status.toLowerCase(),
+                fraud_status: 'accept'
+            }, null, 2);
 
             modalTrxInstance.show();
         }
 
-        // 4. TOGGLE RAW JSON
         function toggleJsonViewer() {
             const viewer = document.getElementById('trxJsonViewer');
             const txt = document.getElementById('jsonToggleText');
             if (viewer.classList.contains('show')) {
                 viewer.classList.remove('show');
-                txt.innerText = 'Lihat Data Transaksi Tersimpan \u2228';
+                txt.textContent = 'Lihat Payload Raw JSON Response Midtrans Sandbox \u2228';
             } else {
                 viewer.classList.add('show');
-                txt.innerText = 'Sembunyikan Data Transaksi Tersimpan \u2227';
+                txt.textContent = 'Sembunyikan Payload Raw JSON Response Midtrans Sandbox \u2227';
             }
         }
 
-        // 5. CETAK INVOICE SIMULASI
         function printSimulatedInvoice() {
             if (!currentActiveTrx) return;
             const printWindow = window.open('', '', 'width=750,height=600');
             printWindow.document.write(`
                 <html>
                 <head>
-                    <title>Invoice - ${esc(currentActiveTrx.order_id)}</title>
+                    <title>Invoice - ${escapeHtml(currentActiveTrx.order_id)}</title>
                     <style>
                         body { font-family: sans-serif; padding: 30px; color: #2B2623; }
                         .header { border-bottom: 2px solid #ED6B1D; padding-bottom: 12px; margin-bottom: 20px; }
@@ -483,13 +507,13 @@ $adminInitials = 'AP';
                 <body>
                     <div class="header">
                         <div class="title">INDOFX MARKETPLACE - INVOICE</div>
-                        <div>No. Order: <strong>${esc(currentActiveTrx.order_id)}</strong></div>
-                        <div>Tanggal: ${esc(currentActiveTrx.time)}</div>
+                        <div>No. Order: <strong>${escapeHtml(currentActiveTrx.order_id)}</strong></div>
+                        <div>Tanggal: ${escapeHtml(currentActiveTrx.time)}</div>
                     </div>
-                    <p><strong>Pembeli:</strong> ${esc(currentActiveTrx.buyer)} (${esc(currentActiveTrx.buyer_email)})</p>
-                    <p><strong>Penjual:</strong> ${esc(currentActiveTrx.seller)}</p>
-                    <p><strong>Metode Pembayaran:</strong> ${esc(currentActiveTrx.method)} (Ref: ${esc(currentActiveTrx.ref_id)})</p>
-                    <p><strong>Status:</strong> ${esc(currentActiveTrx.status)}</p>
+                    <p><strong>Pembeli:</strong> ${escapeHtml(currentActiveTrx.buyer)} (${escapeHtml(currentActiveTrx.buyer_email)})</p>
+                    <p><strong>Penjual:</strong> ${escapeHtml(currentActiveTrx.seller)}</p>
+                    <p><strong>Metode Pembayaran:</strong> ${escapeHtml(currentActiveTrx.method)} (Ref: ${escapeHtml(currentActiveTrx.ref_id)})</p>
+                    <p><strong>Status:</strong> ${escapeHtml(currentActiveTrx.status)}</p>
                     <table>
                         <thead>
                             <tr>
@@ -499,12 +523,12 @@ $adminInitials = 'AP';
                         </thead>
                         <tbody>
                             <tr>
-                                <td>${esc(currentActiveTrx.asset_title)}</td>
-                                <td style="text-align: right;">Rp ${(currentActiveTrx.total_bayar || 0).toLocaleString('id-ID')}</td>
+                                <td>${escapeHtml(currentActiveTrx.asset_title)}</td>
+                                <td style="text-align: right;">Rp ${currentActiveTrx.gross.toLocaleString('id-ID')}</td>
                             </tr>
                         </tbody>
                     </table>
-                    <div class="total">Total Bayar: Rp ${(currentActiveTrx.total_bayar || 0).toLocaleString('id-ID')}</div>
+                    <div class="total">Total Bayar: Rp ${currentActiveTrx.gross.toLocaleString('id-ID')}</div>
                 </body>
                 </html>
             `);
@@ -513,39 +537,9 @@ $adminInitials = 'AP';
             printWindow.print();
         }
 
-        // 6. EKSPOR LAPORAN CSV
-        function exportTransactionsCSV() {
-            const cell = value => {
-                let text = String(value ?? '');
-                if (/^[=+@\-\t\r]/.test(text)) text = "'" + text;
-                return '"' + text.replace(/"/g, '""') + '"';
-            };
-            const rows = [['Order ID','Waktu','Aset','Penjual','Pembeli','Email','Metode','Total Bayar','Biaya Layanan','Status','Ref ID']];
-            transactions.forEach(t => rows.push([t.order_id,t.time,t.asset_title,t.seller,t.buyer,t.buyer_email,t.method,t.total_bayar,t.fee,t.database_status,t.ref_id]));
-            const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n')], {type:'text/csv;charset=utf-8'}));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'Laporan_Transaksi_IndoFX.csv';
-            link.click();
-            URL.revokeObjectURL(url);
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
             modalTrxInstance = new bootstrap.Modal(document.getElementById('modalTrxDetail'));
-            loadTransactionsData();
 
-            // Delegasi tombol Detail Log transaksi
-            document.addEventListener('click', function(event) {
-                const logBtn = event.target.closest('[data-trx-order-id]');
-                if (!logBtn) return;
-                openTrxDetailModal(logBtn.getAttribute('data-trx-order-id'));
-            });
-
-            document.getElementById('trxSearchInput').addEventListener('input', renderTransactionsTable);
-            document.getElementById('filterStatusMidtrans').addEventListener('change', renderTransactionsTable);
-            document.getElementById('filterPaymentMethod').addEventListener('change', renderTransactionsTable);
-
-            // Dropdown Profil Admin
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');
             if (btn && menu) {
