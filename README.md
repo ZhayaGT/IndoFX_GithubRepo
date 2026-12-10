@@ -6,6 +6,22 @@ Platform marketplace & komunitas aset digital Unity CG dan VFX untuk pengembang 
 
 ---
 
+## Akses Demo & Akun Uji (Milestone 3)
+
+- **Alamat Aplikasi Demo:** https://indofx-demo.loca.lt/
+- **Kontak Tim:** indofxmarketplace@gmail.com
+- **Tag Rilis Final:** `milestone-3`
+
+| Peran | Email | Kata Sandi | Keterangan |
+|---|---|---|---|
+| **Pembeli (Buyer)** | `naufalg@indofx.co.id` | `87654321` | Jelajah katalog, keranjang, checkout Midtrans Sandbox, library, unduh, invoice |
+| **Penjual (Seller)** | `diazganteng@gmail.com` | `12345678` | Dashboard penjual, unggah/kelola aset, riwayat transaksi, penarikan dana (`/dashboard/withdrawals`) |
+| **Admin** | `superadmin@indofx.co.id` | `AkuSayangJo` | Dashboard admin (`/admin/dashboard`), moderasi aset, verifikasi penjual, payout, biaya layanan |
+
+> *Catatan:* Seluruh akun di atas adalah akun demo khusus pengujian PBL dan bukan kredensial akun sungguhan.
+
+---
+
 ## Struktur Folder
 
 ```
