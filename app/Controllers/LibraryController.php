@@ -20,15 +20,15 @@ class LibraryController extends Controller {
         $rawItems = $libModel->getUserLibrary($userId);
 
         $supabaseUrl     = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
-        $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
+        if (!function_exists('asset_image_url') && defined('BASE_PATH')) {
+            require_once BASE_PATH . '/app/Helpers/format.php';
+        }
 
         $libraryItems = [];
         foreach ($rawItems as $item) {
             $pipelines = array_values(array_filter(array_map('trim', explode(',', (string) ($item['render_pipeline'] ?? 'URP')))));
             $thumb     = (string) ($item['thumbnail'] ?? '');
-            $thumbUrl  = $thumb === ''
-                ? ''
-                : ((strpos($thumb, 'http') === 0 || strpos($thumb, '/') === 0) ? $thumb : $storageBasePath . $thumb);
+            $thumbUrl  = $thumb === '' ? '' : asset_image_url($thumb)['src'];
 
             $isFree = ((int) $item['price'] === 0) || strtolower((string) $item['source']) === 'free';
 
@@ -240,8 +240,9 @@ class LibraryController extends Controller {
         }
 
         $filePath = ltrim($filePath, '/');
-        if (!str_starts_with($filePath, 'Files/')) {
-            $filePath = 'Files/' . $filePath;
+        $filePath = preg_replace('#^(game-assets/|Files/)#i', '', $filePath) ?? $filePath;
+        if (!str_starts_with($filePath, 'products/')) {
+            $filePath = 'products/' . $filePath;
         }
 
         try {

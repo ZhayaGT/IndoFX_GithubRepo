@@ -189,6 +189,73 @@ $canReview = isset($canReview)
             cursor: not-allowed;
         }
 
+        /* Pagination Library */
+        .library-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid #E5D6CA;
+        }
+
+        .library-pagination-info {
+            font-size: 0.84rem;
+            color: #7A685D;
+            font-weight: 500;
+        }
+
+        .library-pagination-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .lib-page-btn {
+            min-width: 36px;
+            height: 36px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1.2px solid #D9C8BC;
+            background-color: #ffffff;
+            color: #3C2A21;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .lib-page-btn:hover:not(:disabled):not(.active) {
+            border-color: #ED6B1D;
+            color: #ED6B1D;
+            background-color: #FFF8F3;
+        }
+
+        .lib-page-btn.active {
+            background-color: #ED6B1D;
+            border-color: #ED6B1D;
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        .lib-page-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .lib-page-ellipsis {
+            padding: 0 4px;
+            font-size: 0.85rem;
+            color: #8C7B70;
+            user-select: none;
+        }
+
         /* Modal Ulasan Sesuai Figma */
         .modal-review-figma .modal-content {
             border-radius: 12px;
@@ -337,6 +404,11 @@ $canReview = isset($canReview)
                 text-align: center;
                 justify-content: center;
             }
+
+            .library-pagination-bar {
+                justify-content: center;
+                text-align: center;
+            }
         }
     </style>
 </head>
@@ -383,7 +455,7 @@ $canReview = isset($canReview)
 
     <!-- Konten Utama Library -->
     <main class="flex-grow-1 py-5">
-        <div class="container-figma">
+        <div class="container-figma" id="libraryTopAnchor">
             <div class="d-flex justify-content-between align-items-sm-end align-items-start mb-4 flex-wrap gap-2">
                 <div>
                     <h1 class="library-title mb-1">Library Saya</h1>
@@ -405,6 +477,7 @@ $canReview = isset($canReview)
             <?php endif; ?>
 
             <div id="libraryContainer"></div>
+            <div id="libraryPaginationContainer"></div>
         </div>
     </main>
 
@@ -496,6 +569,8 @@ $canReview = isset($canReview)
         const libraryItemsFromDB = <?= json_encode($libraryItems ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const canUserReview = <?= $canReview ? 'true' : 'false' ?>;
 
+        const LIBRARY_PER_PAGE = 6;
+        let currentLibraryPage = 1;
         let currentFilter = 'semua';
         let currentSelectedRating = 5;
         let reviewModalInstance = null;
@@ -513,8 +588,39 @@ $canReview = isset($canReview)
             window.location.href = '/library/detail?id=' + encodeURIComponent(assetId);
         }
 
+        function buildLibraryPageNumbers(currentPage, totalPages) {
+            const pages = [];
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) pages.push(i);
+                return pages;
+            }
+
+            pages.push(1);
+            if (currentPage > 3) pages.push('...');
+
+            const start = Math.max(2, currentPage - 1);
+            const end = Math.min(totalPages - 1, currentPage + 1);
+            for (let i = start; i <= end; i++) pages.push(i);
+
+            if (currentPage < totalPages - 2) pages.push('...');
+            pages.push(totalPages);
+            return pages;
+        }
+
+        function goToLibraryPage(page) {
+            currentLibraryPage = page;
+            renderLibrary();
+
+            const anchor = document.getElementById('libraryTopAnchor');
+            if (anchor) {
+                const topPos = anchor.getBoundingClientRect().top + window.scrollY - 90;
+                window.scrollTo({ top: Math.max(0, topPos), behavior: 'smooth' });
+            }
+        }
+
         function renderLibrary() {
             const container = document.getElementById('libraryContainer');
+            const paginationContainer = document.getElementById('libraryPaginationContainer');
             if (!container) return;
 
             const items = Array.isArray(libraryItemsFromDB) ? libraryItemsFromDB : [];
@@ -536,10 +642,19 @@ $canReview = isset($canReview)
                         </p>
                     </div>
                 `;
+                if (paginationContainer) paginationContainer.innerHTML = '';
                 return;
             }
 
-            container.innerHTML = filtered.map(item => {
+            const totalItems = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / LIBRARY_PER_PAGE));
+            currentLibraryPage = Math.min(Math.max(1, currentLibraryPage), totalPages);
+
+            const startIdx = (currentLibraryPage - 1) * LIBRARY_PER_PAGE;
+            const endIdx = Math.min(startIdx + LIBRARY_PER_PAGE, totalItems);
+            const paginatedItems = filtered.slice(startIdx, endIdx);
+
+            container.innerHTML = paginatedItems.map(item => {
                 const assetId = parseInt(item.id, 10) || 0;
                 const safeTitle = escapeHtml(item.title || 'Aset IndoFX');
                 const safeCreator = escapeHtml(item.creator || 'Kreator IndoFX');
@@ -587,10 +702,46 @@ $canReview = isset($canReview)
                     </div>
                 `;
             }).join('');
+
+            if (!paginationContainer) return;
+
+            if (totalPages <= 1) {
+                paginationContainer.innerHTML = `
+                    <div class="library-pagination-bar">
+                        <span class="library-pagination-info">Menampilkan ${startIdx + 1}–${endIdx} dari ${totalItems} aset</span>
+                    </div>
+                `;
+                return;
+            }
+
+            const pageNumbers = buildLibraryPageNumbers(currentLibraryPage, totalPages);
+            const pageButtonsHtml = pageNumbers.map(p => {
+                if (p === '...') {
+                    return `<span class="lib-page-ellipsis">...</span>`;
+                }
+                const activeCls = p === currentLibraryPage ? 'active' : '';
+                return `<button type="button" class="lib-page-btn ${activeCls}" onclick="goToLibraryPage(${p})">${p}</button>`;
+            }).join('');
+
+            paginationContainer.innerHTML = `
+                <div class="library-pagination-bar">
+                    <span class="library-pagination-info">Menampilkan ${startIdx + 1}–${endIdx} dari ${totalItems} aset</span>
+                    <div class="library-pagination-controls" aria-label="Navigasi Halaman Library">
+                        <button type="button" class="lib-page-btn" ${currentLibraryPage === 1 ? 'disabled' : ''} onclick="goToLibraryPage(${currentLibraryPage - 1})" title="Sebelumnya">
+                            <i class="bi bi-chevron-left"></i>
+                        </button>
+                        ${pageButtonsHtml}
+                        <button type="button" class="lib-page-btn" ${currentLibraryPage === totalPages ? 'disabled' : ''} onclick="goToLibraryPage(${currentLibraryPage + 1})" title="Berikutnya">
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
         }
 
         function setFilter(filterType, el) {
             currentFilter = filterType;
+            currentLibraryPage = 1;
             document.querySelectorAll('.filter-tab-btn').forEach(btn => btn.classList.remove('active'));
             if (el) el.classList.add('active');
             renderLibrary();
