@@ -4,18 +4,110 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     exit;
 }
 
-$assetId      = (int) ($asset['id'] ?? 0);
-$priceNum     = (float) ($asset['price'] ?? 0);
-$priceText    = $priceNum <= 0 ? 'Gratis' : 'Rp ' . number_format($priceNum, 0, ',', '.');
-$pipelines    = array_values(array_filter(array_map('trim', explode(',', (string) ($asset['render_pipeline'] ?? 'URP')))));
-$primaryPipe  = $pipelines[0] ?? 'URP';
-$pipeLower    = strtolower($primaryPipe);
-$pipeClass    = str_contains($pipeLower, 'hdrp') ? 'badge-pipe-hdrp' : (str_contains($pipeLower, 'built') ? 'badge-pipe-builtin' : 'badge-pipe-urp');
-$videoUrl     = trim((string) ($asset['preview_video_url'] ?? ''));
-$latestFile   = $asset['latest_file'] ?? null;
-$fileNameDisp = (string) ($latestFile['original_name'] ?? 'package_asset.unitypackage');
-$isPublished  = ($statusLabel === 'Published');
-$isRejected   = ($statusLabel === 'Ditolak');
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken     = (string) ($csrfToken ?? $_SESSION['csrf_token']);
+$adminName     = (string) ($adminName ?? $_SESSION['name'] ?? 'Admin');
+$adminInitials = (string) ($adminInitials ?? mb_strtoupper(mb_substr(trim($adminName), 0, 1) ?: 'A'));
+$badges        = $badges ?? [];
+
+$supabaseUrl      = rtrim((string) ($_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?: ''), '/');
+$previewPublicUrl = $supabaseUrl !== '' ? "{$supabaseUrl}/storage/v1/object/public/asset-previews/" : '';
+
+$resolvePreviewUrl = function (?string $rawPath) use ($previewPublicUrl): string {
+    $path = trim((string) $rawPath);
+    if ($path === '') {
+        return '';
+    }
+    if (preg_match('#^https?://#i', $path) || str_starts_with($path, '/') || str_starts_with($path, 'data:')) {
+        return $path;
+    }
+    $clean      = ltrim($path, '/');
+    $clean      = preg_replace('#^asset-previews/#', '', $clean) ?? $clean;
+    $objectPath = str_contains($clean, '/') ? $clean : ('catalog/' . $clean);
+    return $previewPublicUrl !== '' ? $previewPublicUrl . $objectPath : '/' . $objectPath;
+};
+
+// Ubah literal "\n" atau "\r\n" dari database menjadi newline asli agar white-space: pre-line bekerja
+$normalizeMultiline = function (?string $text, string $fallback): string {
+    $val = trim((string) $text);
+    if ($val === '') {
+        return $fallback;
+    }
+    return str_replace(['\\r\\n', '\\n', '\\r'], "\n", $val);
+};
+
+$assetId     = (int) ($asset['id'] ?? 0);
+$priceNum    = (float) ($asset['price'] ?? 0);
+$priceText   = $priceNum <= 0 ? 'Gratis' : 'Rp ' . number_format($priceNum, 0, ',', '.');
+$pipelines   = array_values(array_filter(array_map('trim', explode(',', (string) ($asset['render_pipeline'] ?? 'URP')))));
+$primaryPipe = $pipelines[0] ?? 'URP';
+$pipeLower   = strtolower($primaryPipe);
+$pipeClass   = str_contains($pipeLower, 'hdrp')
+    ? 'badge-pipe-hdrp'
+    : (str_contains($pipeLower, 'built') ? 'badge-pipe-builtin' : 'badge-pipe-urp');
+
+// Normalisasi galeri gambar
+$rawGallery  = is_array($galleryUrls ?? null) ? $galleryUrls : [];
+$galleryUrls = array_values(array_filter(array_map($resolvePreviewUrl, $rawGallery)));
+$fallbackImg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='450' viewBox='0 0 800 450'%3E%3Crect width='800' height='450' fill='%23241E24'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23C4B5A5' font-family='sans-serif' font-size='20'%3EPreview Tidak Tersedia%3C/text%3E%3C/svg%3E";
+if (empty($galleryUrls)) {
+    $galleryUrls = [$fallbackImg];
+}
+
+// Normalisasi Video Preview URL (YouTube atau file .mp4/.webm di bucket asset-previews)
+$videoUrl    = $resolvePreviewUrl($asset['preview_video_url'] ?? '');
+$isDirectMp4 = $videoUrl !== '' && (bool) preg_match('/\.(mp4|webm|ogg)(\?.*)?$/i', $videoUrl);
+$youtubeId   = '';
+if ($videoUrl !== '' && preg_match('/(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/', $videoUrl, $ytMatch)) {
+    $youtubeId = $ytMatch[1];
+}
+
+// Informasi Berkas Utama Package dari asset_files
+$latestFile = is_array($asset['latest_file'] ?? null) ? $asset['latest_file'] : (is_array($latestFile ?? null) ? $latestFile : null);
+$hasFile    = !empty($latestFile) && (!empty($latestFile['file_path']) || !empty($latestFile['original_name']));
+
+if ($hasFile) {
+    $rawOrigName  = trim((string) ($latestFile['original_name'] ?? ''));
+    $rawFilePath  = trim((string) ($latestFile['file_path'] ?? ''));
+    $fileNameDisp = $rawOrigName !== '' ? $rawOrigName : basename($rawFilePath);
+
+    if (!isset($fileSizeText) || trim((string) $fileSizeText) === '') {
+        $bytes = (int) ($latestFile['file_size'] ?? $latestFile['size'] ?? 0);
+        if ($bytes >= 1048576) {
+            $fileSizeText = number_format($bytes / 1048576, 2, ',', '.') . ' MB';
+        } elseif ($bytes > 0) {
+            $fileSizeText = number_format($bytes / 1024, 1, ',', '.') . ' KB';
+        } else {
+            $fileSizeText = 'Ukuran tidak tercatat';
+        }
+    }
+
+    if (!isset($fileDateText) || trim((string) $fileDateText) === '') {
+        $uploadedAt   = (string) ($latestFile['created_at'] ?? $asset['created_at'] ?? 'now');
+        $fileDateText = date('d M Y', strtotime($uploadedAt));
+    }
+} else {
+    $fileNameDisp = 'Belum ada berkas paket diunggah';
+    $fileSizeText = '-';
+    $fileDateText = date('d M Y', strtotime((string) ($asset['created_at'] ?? 'now')));
+}
+
+// Status Moderasi
+if (!isset($statusLabel) || trim((string) $statusLabel) === '') {
+    $rawStatus   = strtolower(trim((string) ($asset['status'] ?? 'pending review')));
+    $statusLabel = match ($rawStatus) {
+        'published', 'approved' => 'Published',
+        'rejected', 'ditolak'   => 'Ditolak',
+        default                 => 'Pending Review',
+    };
+}
+$isPublished = ($statusLabel === 'Published');
+$isRejected  = ($statusLabel === 'Ditolak');
+
+$descriptionText = $normalizeMultiline($asset['description'] ?? '', 'Penjual tidak mencantumkan deskripsi khusus.');
+$howToUseText    = $normalizeMultiline($asset['how_to_use'] ?? '', 'Penjual tidak mencantumkan langkah panduan penggunaan khusus.');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -23,7 +115,7 @@ $isRejected   = ($statusLabel === 'Ditolak');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Detail Review: <?= htmlspecialchars((string) $asset['title'], ENT_QUOTES, 'UTF-8') ?> - IndoFX</title>
+    <title>Detail Review: <?= htmlspecialchars((string) ($asset['title'] ?? 'Aset'), ENT_QUOTES, 'UTF-8') ?> - IndoFX</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -121,7 +213,7 @@ $isRejected   = ($statusLabel === 'Ditolak');
                 <a href="/admin/dashboard">Dashboard</a> / <a href="/admin/assets">Moderasi Aset</a> / <span>Detail Review</span>
             </div>
 
-            <h1 class="admin-page-title mb-4">Detail Review: <?= htmlspecialchars((string) $asset['title'], ENT_QUOTES, 'UTF-8') ?></h1>
+            <h1 class="admin-page-title mb-4">Detail Review: <?= htmlspecialchars((string) ($asset['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h1>
 
             <?php if (!empty($_SESSION['success_msg'])): ?>
                 <div class="alert alert-success py-2 px-3 mb-3 rounded-3 small">
@@ -149,7 +241,10 @@ $isRejected   = ($statusLabel === 'Ditolak');
 
                         <!-- Gambar Utama 16:9 -->
                         <div class="review-main-preview">
-                            <img id="mainPreviewImg" src="<?= htmlspecialchars($galleryUrls[0], ENT_QUOTES, 'UTF-8') ?>" alt="Preview Aset">
+                            <img id="mainPreviewImg"
+                                 src="<?= htmlspecialchars($galleryUrls[0], ENT_QUOTES, 'UTF-8') ?>"
+                                 onerror="this.onerror=null; this.src='<?= htmlspecialchars($fallbackImg, ENT_QUOTES, 'UTF-8') ?>';"
+                                 alt="Preview Aset">
                         </div>
 
                         <!-- Galeri Thumbnail -->
@@ -158,18 +253,36 @@ $isRejected   = ($statusLabel === 'Ditolak');
                                 <div class="review-thumb-item <?= $idx === 0 ? 'active' : '' ?>"
                                      data-src="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"
                                      onclick="switchAdminReviewThumb(this)">
-                                    <img src="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>" alt="Thumb <?= $idx + 1 ?>">
+                                    <img src="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"
+                                         onerror="this.onerror=null; this.src='<?= htmlspecialchars($fallbackImg, ENT_QUOTES, 'UTF-8') ?>';"
+                                         alt="Thumb <?= $idx + 1 ?>">
                                 </div>
                             <?php endforeach; ?>
                         </div>
 
-                        <!-- Link Video Preview URL -->
+                        <!-- Link / Pemutar Video Preview -->
                         <div class="review-video-box">
                             <div class="review-video-label">Video Preview URL:</div>
                             <?php if ($videoUrl !== ''): ?>
-                                <a href="<?= htmlspecialchars($videoUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" class="review-video-link">
+                                <a href="<?= htmlspecialchars($videoUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" class="review-video-link d-inline-block mb-2">
                                     <?= htmlspecialchars($videoUrl, ENT_QUOTES, 'UTF-8') ?>
                                 </a>
+                                <?php if ($youtubeId !== ''): ?>
+                                    <div class="ratio ratio-16x9 mt-2 rounded-3 overflow-hidden bg-dark">
+                                        <iframe src="https://www.youtube-nocookie.com/embed/<?= htmlspecialchars($youtubeId, ENT_QUOTES, 'UTF-8') ?>?rel=0"
+                                                title="Video Pratinjau Aset"
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                allowfullscreen>
+                                        </iframe>
+                                    </div>
+                                <?php elseif ($isDirectMp4): ?>
+                                    <div class="mt-2 rounded-3 overflow-hidden bg-dark">
+                                        <video controls preload="metadata" class="w-100" style="max-height: 360px;">
+                                            <source src="<?= htmlspecialchars($videoUrl, ENT_QUOTES, 'UTF-8') ?>">
+                                            Browser Anda tidak mendukung pemutar video HTML5.
+                                        </video>
+                                    </div>
+                                <?php endif; ?>
                             <?php else: ?>
                                 <span class="text-muted small">Tidak ada URL video pratinjau yang dicantumkan</span>
                             <?php endif; ?>
@@ -182,7 +295,7 @@ $isRejected   = ($statusLabel === 'Ditolak');
 
                         <div class="mb-4">
                             <div class="seller-label mb-1 fw-bold text-dark">Deskripsi Aset:</div>
-                            <div class="section-text-dynamic"><?= htmlspecialchars(trim((string) ($asset['description'] ?? '')) ?: 'Penjual tidak mencantumkan deskripsi khusus.', ENT_QUOTES, 'UTF-8') ?></div>
+                            <div class="section-text-dynamic"><?= htmlspecialchars($descriptionText, ENT_QUOTES, 'UTF-8') ?></div>
                         </div>
 
                         <hr style="border: none; border-top: 1px solid #ebdcd1; margin: 20px 0;">
@@ -190,14 +303,14 @@ $isRejected   = ($statusLabel === 'Ditolak');
                         <div>
                             <div class="seller-label mb-1 fw-bold text-dark">Panduan Penggunaan:</div>
                             <div class="review-guide-box">
-                                <div class="section-text-dynamic"><?= htmlspecialchars(trim((string) ($asset['how_to_use'] ?? '')) ?: 'Penjual tidak mencantumkan langkah panduan penggunaan khusus.', ENT_QUOTES, 'UTF-8') ?></div>
+                                <div class="section-text-dynamic"><?= htmlspecialchars($howToUseText, ENT_QUOTES, 'UTF-8') ?></div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Kartu 3: Berkas Utama Package Unity -->
                     <div class="review-card">
-                        <h5 class="review-card-title">Berkas Utama Package Unity (.unitypackage / .zip)</h5>
+                        <h5 class="review-card-title">Berkas Utama Package Unity (.zip / .unitypackage)</h5>
 
                         <div class="review-file-box">
                             <div class="d-flex align-items-center gap-3">
@@ -205,13 +318,19 @@ $isRejected   = ($statusLabel === 'Ditolak');
                                     <i class="bi bi-box-seam"></i>
                                 </div>
                                 <div>
-                                    <div class="fw-bold text-dark"><?= htmlspecialchars($fileNameDisp, ENT_QUOTES, 'UTF-8') ?></div>
+                                    <div class="fw-bold <?= $hasFile ? 'text-dark' : 'text-muted' ?>"><?= htmlspecialchars($fileNameDisp, ENT_QUOTES, 'UTF-8') ?></div>
                                     <div class="text-muted small">Ukuran: <?= htmlspecialchars($fileSizeText, ENT_QUOTES, 'UTF-8') ?> | Diunggah: <?= htmlspecialchars($fileDateText, ENT_QUOTES, 'UTF-8') ?></div>
                                 </div>
                             </div>
-                            <a href="/admin/assets/download?id=<?= $assetId ?>" class="btn-review-download text-decoration-none">
-                                <i class="bi bi-download"></i> Unduh &amp; Periksa Berkas
-                            </a>
+                            <?php if ($hasFile): ?>
+                                <a href="/admin/assets/download?id=<?= $assetId ?>" class="btn-review-download text-decoration-none">
+                                    <i class="bi bi-download"></i> Unduh &amp; Periksa Berkas
+                                </a>
+                            <?php else: ?>
+                                <span class="btn-review-download opacity-50 pe-none" aria-disabled="true">
+                                    <i class="bi bi-file-earmark-x"></i> Berkas Tidak Tersedia
+                                </span>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -219,7 +338,7 @@ $isRejected   = ($statusLabel === 'Ditolak');
                 <!-- Kolom Kanan: Ringkasan Harga, Spek, Lisensi & Tombol Keputusan -->
                 <div class="col-12 col-xl-4">
                     <div class="review-card">
-                        <h4 class="fw-bold text-dark mb-1 fs-5"><?= htmlspecialchars((string) $asset['title'], ENT_QUOTES, 'UTF-8') ?></h4>
+                        <h4 class="fw-bold text-dark mb-1 fs-5"><?= htmlspecialchars((string) ($asset['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h4>
                         <div class="text-muted small mb-3">Oleh <?= htmlspecialchars((string) ($asset['studio_name'] ?? 'Studio Kreator'), ENT_QUOTES, 'UTF-8') ?></div>
 
                         <div class="review-price-label text-muted small">Harga Aset:</div>
@@ -316,7 +435,7 @@ $isRejected   = ($statusLabel === 'Ditolak');
                     </p>
 
                     <div class="p-3 rounded-3 bg-light border mb-3">
-                        <div class="fw-bold text-dark small"><?= htmlspecialchars((string) $asset['title'], ENT_QUOTES, 'UTF-8') ?></div>
+                        <div class="fw-bold text-dark small"><?= htmlspecialchars((string) ($asset['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></div>
                         <div class="text-muted" style="font-size: 0.76rem;">
                             Oleh <?= htmlspecialchars((string) ($asset['studio_name'] ?? 'Studio Kreator'), ENT_QUOTES, 'UTF-8') ?> &bull; Kategori: <?= htmlspecialchars((string) ($asset['category_name'] ?? 'Umum'), ENT_QUOTES, 'UTF-8') ?>
                         </div>
