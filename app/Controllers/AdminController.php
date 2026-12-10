@@ -81,14 +81,17 @@ class AdminController extends Controller {
         if ($path === '') {
             return 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80';
         }
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, '/')) {
+        if (preg_match('#^https?://#i', $path) || str_starts_with($path, '/') || str_starts_with($path, 'data:')) {
             return $path;
         }
-        $baseUrl = rtrim((string) ($_ENV['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? ''), '/');
+        $clean = ltrim($path, '/');
+        $clean = preg_replace('#^asset-previews/#', '', $clean) ?? $clean;
+
+        $baseUrl = rtrim((string) ($_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?: ''), '/');
         if ($baseUrl !== '') {
-            return $baseUrl . '/storage/v1/object/public/asset-previews/catalog/' . ltrim($path, '/');
+            return $baseUrl . '/storage/v1/object/public/asset-previews/' . $clean;
         }
-        return '/uploads/' . ltrim($path, '/');
+        return '/uploads/' . $clean;
     }
 
     private function mapModerationRow(array $row): array {
@@ -426,7 +429,7 @@ class AdminController extends Controller {
 
         $path = (string) $row['sample_asset_path'];
 
-        if (preg_match('~^Files/seller_samples/([a-zA-Z0-9_.-]+)$~D', $path, $matches)
+        if (preg_match('~^(?:Files/seller_samples|seller-samples/[0-9]+)/([a-zA-Z0-9_.-]+)$~D', $path, $matches)
             && is_file(BASE_PATH . '/public/uploads/seller_samples/' . $matches[1])) {
             $path = '/uploads/seller_samples/' . $matches[1];
         }
@@ -436,7 +439,7 @@ class AdminController extends Controller {
         }
 
         $path = ltrim($path, '/');
-        if (!str_starts_with($path, 'Files/')) {
+        if (!str_starts_with($path, 'Files/') && !str_starts_with($path, 'seller-samples/')) {
             $path = 'Files/' . $path;
         }
 
@@ -918,67 +921,107 @@ class AdminController extends Controller {
     }
 
     // 20. POST /admin/payouts/approve
-    public function approvePayout(): void
-    {
-        $this->requireAdmin();
-        $this->verifyCsrf('/admin/payouts');
+    public function approvePayout() {
+        if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
+            $this->redirect('/login');
+        }
 
-        $id        = (int) ($_POST['payout_id'] ?? 0);
+        $csrfToken = (string) ($_POST['csrf_token'] ?? '');
+        if ($csrfToken === '' || !hash_equals((string) ($_SESSION['csrf_token'] ?? ''), $csrfToken)) {
+            $_SESSION['error_msg'] = 'Sesi formulir tidak valid. Silakan muat ulang halaman.';
+            $this->redirect('/admin/payouts');
+        }
+
+        $payoutId  = (int) ($_POST['payout_id'] ?? 0);
         $refNumber = trim((string) ($_POST['ref_number'] ?? ''));
-        $adminId   = (int) ($_SESSION['user_id'] ?? 0);
+        $adminId   = (int) $_SESSION['user_id'];
 
-        if ($id <= 0 || $refNumber === '') {
-            $_SESSION['error_msg'] = 'Nomor Referensi Mutasi Transfer wajib diisi.';
+        if ($payoutId <= 0 || $refNumber === '') {
+            $_SESSION['error_msg'] = 'ID penarikan dan nomor referensi mutasi wajib diisi.';
             $this->redirect('/admin/payouts');
         }
 
-        if (empty($_FILES['proof_file']) || ($_FILES['proof_file']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            $_SESSION['error_msg'] = 'Bukti transfer wajib diunggah sebelum konfirmasi.';
+        // 1. Ambil data pengajuan penarikan dari database terlebih dahulu
+        $db   = \IndoFX\Core\Database::getInstance()->getConnection();
+        $stmt = $db->prepare("SELECT * FROM payout_requests WHERE id = :id LIMIT 1");
+        $stmt->execute([':id' => $payoutId]);
+        $payout = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        if (!$payout) {
+            $_SESSION['error_msg'] = 'Data pengajuan penarikan tidak ditemukan.';
             $this->redirect('/admin/payouts');
         }
 
-        $file = $_FILES['proof_file'];
-        if ($file['size'] > 5 * 1024 * 1024) {
-            $_SESSION['error_msg'] = 'Ukuran berkas bukti transfer maksimal 5 MB.';
+        $currentStatus = strtolower(trim((string) ($payout['status'] ?? '')));
+        if (!in_array($currentStatus, ['pending', 'menunggu'], true)) {
+            $_SESSION['error_msg'] = 'Pengajuan penarikan ini sudah diproses sebelumnya.';
             $this->redirect('/admin/payouts');
         }
 
-        // Validasi MIME asli berdasarkan konten file (bukan hanya ekstensi)
-        $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        $mime  = (string) $finfo->file($file['tmp_name']);
+        // 2. Validasi file bukti transfer
+        if (!isset($_FILES['proof_file']) || $_FILES['proof_file']['error'] !== UPLOAD_ERR_OK) {
+            $_SESSION['error_msg'] = 'File bukti transfer wajib diunggah.';
+            $this->redirect('/admin/payouts');
+        }
+
+        if ($_FILES['proof_file']['size'] > 5 * 1024 * 1024) {
+            $_SESSION['error_msg'] = 'Ukuran file bukti transfer maksimal 5MB.';
+            $this->redirect('/admin/payouts');
+        }
+
         $allowedMimes = [
             'image/jpeg'      => 'jpg',
             'image/png'       => 'png',
             'image/webp'      => 'webp',
             'application/pdf' => 'pdf',
         ];
-        if (!isset($allowedMimes[$mime])) {
-            $_SESSION['error_msg'] = 'Format bukti transfer harus berupa JPG, PNG, WEBP, atau PDF.';
+
+        $finfo    = new \finfo(FILEINFO_MIME_TYPE);
+        $realMime = (string) $finfo->file($_FILES['proof_file']['tmp_name']);
+
+        if (!isset($allowedMimes[$realMime])) {
+            $_SESSION['error_msg'] = 'Format bukti transfer harus JPG, PNG, WebP, atau PDF.';
             $this->redirect('/admin/payouts');
         }
 
-        $ext         = $allowedMimes[$mime];
-        $storagePath = 'payout-proofs/' . date('Y/m/') . 'proof_' . $id . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
-        $origName    = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename((string) $file['name']));
+        $ext            = $allowedMimes[$realMime];
+        $sellerId       = (int) ($payout['seller_id'] ?? 0);
+        $rawCode        = (string) ($payout['withdrawal_code'] ?? $payout['payout_code'] ?? ('WD-' . $payoutId));
+        $withdrawalCode = preg_replace('/[^A-Za-z0-9\-_]/', '', $rawCode);
+        $origName       = basename((string) $_FILES['proof_file']['name']);
+        $storagePath    = "payout-proofs/{$sellerId}/{$withdrawalCode}_proof_" . bin2hex(random_bytes(8)) . ".{$ext}";
 
-        $storage = new SupabaseStorage();
+        // 3. Unggah bukti transfer ke bucket game-assets
+        $storage = null;
         try {
-            $storage->upload('game-assets', $storagePath, $file['tmp_name'], $mime);
+            $storage = new \IndoFX\Services\SupabaseStorage();
+            $storage->upload('game-assets', $storagePath, $_FILES['proof_file']['tmp_name'], $realMime);
+        } catch (\Throwable $e) {
+            error_log('Payout Proof Upload Error: ' . $e->getMessage());
+            $_SESSION['error_msg'] = 'Gagal mengunggah bukti transfer ke penyimpanan cloud.';
+            $this->redirect('/admin/payouts');
+        }
+
+        // 4. Simpan perubahan status & path bukti ke database
+        try {
+            $adminModel = new \IndoFX\Models\Admin();
             $savedPath = $storage->storedPath('game-assets', $storagePath);
-            if (!$this->model->approvePayoutRequest($id, $refNumber, $savedPath, $origName, $adminId)) {
+            if (!$adminModel->approvePayoutRequest($payoutId, $refNumber, $savedPath, $origName, $adminId)) {
                 $storage->delete('game-assets', $storagePath);
-                $_SESSION['error_msg'] = 'Pengajuan payout tidak ditemukan atau sudah diproses sebelumnya.';
+                $_SESSION['error_msg'] = 'Pengajuan payout sudah diproses sebelumnya.';
                 $this->redirect('/admin/payouts');
             }
+
+            $_SESSION['success_msg'] = "Penarikan {$rawCode} berhasil diverifikasi dan bukti transfer tersimpan.";
+            $this->redirect('/admin/payouts');
         } catch (\Throwable $e) {
-            $storage->delete('game-assets', $storagePath);
-            error_log('Payout Proof Error: ' . $e->getMessage());
-            $_SESSION['error_msg'] = 'Gagal menyimpan bukti transfer.';
+            if ($storage) {
+                $storage->delete('game-assets', $storagePath);
+            }
+            error_log('Approve Payout DB Error: ' . $e->getMessage());
+            $_SESSION['error_msg'] = 'Gagal memperbarui status penarikan di database.';
             $this->redirect('/admin/payouts');
         }
-
-        $_SESSION['success_msg'] = 'Penarikan dana berhasil diverifikasi dan bukti transfer telah disimpan.';
-        $this->redirect('/admin/payouts');
     }
 
     // 21. POST /admin/payouts/reject
@@ -1024,7 +1067,7 @@ class AdminController extends Controller {
         }
 
         $proofPath = (string) $payout['proof_file_path'];
-        if (preg_match('~^storage/uploads/payout-proofs/(proof_[0-9]+_[a-f0-9]{16}\.(?:jpg|png|webp|pdf))$~D', $proofPath, $match)) {
+        if (preg_match('~^storage/uploads/payout-proofs/((?:proof_[0-9]+|[A-Za-z0-9_-]+_proof)_[a-f0-9]{16}\.(?:jpg|png|webp|pdf))$~D', $proofPath, $match)) {
             $file = BASE_PATH . '/storage/uploads/payout-proofs/' . $match[1];
             if (!is_file($file) || is_link($file)) {
                 http_response_code(404);
@@ -1040,7 +1083,7 @@ class AdminController extends Controller {
 
         try {
             $storage   = new SupabaseStorage();
-            $signedUrl = $storage->createSignedUrl('game-assets', ltrim((string) $payout['proof_file_path'], '/'), 120);
+            $signedUrl = $storage->createSignedUrl('game-assets', ltrim((string) $payout['proof_file_path'], '/'), 300);
         } catch (\Throwable $e) {
             error_log('Payout Proof Signed URL Error: ' . $e->getMessage());
             $signedUrl = null;

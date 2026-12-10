@@ -1,18 +1,57 @@
 <?php
-$supabaseUrl     = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
-$storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
-
-function getDetailImageUrl($path, $basePath) {
-    if (empty($path)) {
-        return "https://via.placeholder.com/700x420/2C3A47/FFFFFF?text=Gambar+Kosong";
-    }
-    if (strpos($path, 'http') === 0 || strpos($path, '/') === 0) {
-        return $path;
-    }
-    return $basePath . $path;
+if (!function_exists('asset_image_url') && defined('BASE_PATH')) {
+    require_once BASE_PATH . '/app/Helpers/format.php';
 }
 
-$gallery      = !empty($detail['gallery']) ? $detail['gallery'] : [''];
+function extractDetailYoutubeId(?string $url): ?string {
+    $clean = trim((string) $url);
+    if ($clean === '') {
+        return null;
+    }
+    if (preg_match('/(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/', $clean, $m)) {
+        return $m[1];
+    }
+    return null;
+}
+
+$rawGallery  = !empty($detail['gallery']) && is_array($detail['gallery']) ? $detail['gallery'] : [];
+$rawVideoUrl = (string) ($asset['preview_video_url'] ?? ($detail['preview_video_url'] ?? ''));
+$youtubeId   = extractDetailYoutubeId($rawVideoUrl);
+
+// Susun daftar slide media: Video YouTube lebih dulu (paling depan), baru diikuti gambar
+$mediaSlides = [];
+
+if ($youtubeId !== null) {
+    $mediaSlides[] = [
+        'type'     => 'youtube',
+        'video_id' => $youtubeId,
+        'src'      => 'https://www.youtube-nocookie.com/embed/' . $youtubeId . '?rel=0',
+        'thumb'    => 'https://img.youtube.com/vi/' . $youtubeId . '/hqdefault.jpg',
+    ];
+}
+
+foreach ($rawGallery as $img) {
+    $media = asset_image_url($img);
+    $mediaSlides[] = [
+        'type'           => 'image',
+        'src'            => $media['src'],
+        'fallback'       => $media['fallback'],
+        'thumb'          => $media['src'],
+        'thumb_fallback' => $media['fallback'],
+    ];
+}
+
+if (empty($mediaSlides)) {
+    $placeholder = asset_image_url('', false);
+    $mediaSlides[] = [
+        'type'           => 'image',
+        'src'            => $placeholder['src'],
+        'fallback'       => $placeholder['fallback'],
+        'thumb'          => $placeholder['src'],
+        'thumb_fallback' => $placeholder['fallback'],
+    ];
+}
+
 $numericPrice = (float) ($asset['price'] ?? 0);
 $isGratis     = ($numericPrice <= 0);
 $isLoggedIn   = isset($_SESSION['user_id']);
@@ -26,7 +65,7 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($title) ?></title>
+    <title><?= htmlspecialchars((string) ($title ?? 'Detail Aset - IndoFX'), ENT_QUOTES, 'UTF-8') ?></title>
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -135,8 +174,8 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             color: #FF0000;
             background: #ffffff;
             border-radius: 50%;
-            width: 24px;
-            height: 24px;
+            width: 26px;
+            height: 26px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -185,17 +224,17 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             margin-bottom: 8px;
         }
 
-        .section-text-body {
-            white-space: pre-line;
-            line-height: 1.7;
-            color: #2b2623;
-            font-size: 0.88rem;
-        }
-
         .section-divider {
             border: none;
             border-top: 1px solid #ebdcd1;
-            margin: 24px 0;
+            margin: 14px 0;
+        }
+
+        .section-text-body {
+            white-space: normal;
+            line-height: 1.65;
+            color: #2b2623;
+            font-size: 0.88rem;
         }
 
         .changelog-entry-block {
@@ -378,28 +417,6 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             font-weight: 800;
         }
 
-        .owned-badge-card {
-            background-color: #F0FDF4;
-            border: 1.5px solid #86EFAC;
-            border-radius: 8px;
-            padding: 14px 16px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            color: #15803D;
-            font-weight: 700;
-            font-size: 0.88rem;
-            text-align: center;
-            line-height: 1.35;
-        }
-
-        .owned-badge-card i {
-            color: #16A34A;
-            font-size: 1.25rem;
-            flex-shrink: 0;
-        }
-
         .btn-download-package {
             background-color: var(--indofx-orange, #ED6B1D) !important;
             color: #ffffff !important;
@@ -444,46 +461,6 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             color: var(--indofx-text-muted);
         }
 
-        .rating-stars-gold {
-            color: var(--indofx-orange);
-            font-size: 0.95rem;
-        }
-
-        .rating-bar-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.78rem;
-            margin-bottom: 4px;
-        }
-
-        .rating-bar-label {
-            width: 25px;
-            color: var(--indofx-text-main);
-            font-weight: 600;
-        }
-
-        .rating-bar-track {
-            flex-grow: 1;
-            height: 6px;
-            background-color: #eeddd2;
-            border-radius: 999px;
-            overflow: hidden;
-        }
-
-        .rating-bar-fill {
-            height: 100%;
-            background-color: var(--indofx-orange);
-            border-radius: 999px;
-        }
-
-        .rating-bar-num {
-            width: 20px;
-            text-align: right;
-            color: var(--indofx-text-muted);
-            font-weight: 600;
-        }
-
         .rating-stars {
             color: var(--indofx-orange);
             font-size: 0.92rem;
@@ -516,13 +493,10 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             padding: 0;
         }
 
-        .review-item-block {
-            padding: 14px 0;
-            border-bottom: 1px solid #efe0d5;
-        }
-
-        .review-item-block:last-child {
-            border-bottom: none;
+        @media (max-width: 767.98px) {
+            .main-preview-card {
+                height: 240px;
+            }
         }
     </style>
 </head>
@@ -574,23 +548,52 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                 <!-- ==================== KOLOM KIRI (8 KOLOM) ==================== -->
                 <div class="col-12 col-lg-8">
 
-                    <!-- Carousel Slider Gambar Utama Dinamis -->
-                    <div id="assetDetailCarousel" class="carousel slide main-preview-card mb-3" data-bs-ride="carousel" data-bs-interval="3500">
+                    <!-- Carousel Slider Gambar + Video YouTube -->
+                    <div id="assetDetailCarousel" class="carousel slide main-preview-card mb-3" data-bs-ride="carousel" data-bs-interval="4000">
                         <div class="carousel-inner h-100">
-                            <?php foreach ($gallery as $index => $img): ?>
-                                <div class="carousel-item <?= $index === 0 ? 'active' : '' ?> h-100">
-                                    <img src="<?= htmlspecialchars(getDetailImageUrl($img, $storageBasePath)) ?>" class="d-block w-100 h-100" style="object-fit: cover;" alt="Preview <?= $index + 1 ?>">
+                            <?php foreach ($mediaSlides as $index => $slide): ?>
+                                <div class="carousel-item <?= $index === 0 ? 'active' : '' ?> h-100" data-media-type="<?= htmlspecialchars($slide['type'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <?php if ($slide['type'] === 'youtube'): ?>
+                                        <div class="youtube-lite-facade position-relative w-100 h-100"
+                                            data-embed-src="<?= htmlspecialchars($slide['src'], ENT_QUOTES, 'UTF-8') ?>&autoplay=1"
+                                            style="cursor: pointer; background: #000;"
+                                            onclick="activateYoutubeFacade(this)">
+                                            <img src="<?= htmlspecialchars($slide['thumb'], ENT_QUOTES, 'UTF-8') ?>"
+                                                onerror="this.onerror=null;this.src='<?= htmlspecialchars($slide['thumb_fallback'] ?? $slide['thumb'], ENT_QUOTES, 'UTF-8') ?>';"
+                                                class="d-block w-100 h-100"
+                                                style="object-fit: cover;"
+                                                alt="Thumb <?= $index + 1 ?>">
+                                            <button type="button" aria-label="Putar Video"
+                                                    class="position-absolute top-50 start-50 translate-middle border-0 rounded-circle d-flex align-items-center justify-content-center shadow"
+                                                    style="width: 68px; height: 68px; background: #FF0000; color: #fff; font-size: 2rem;">
+                                                <i class="bi bi-play-fill ms-1"></i>
+                                            </button>
+                                        </div>
+                                    <?php else: ?>
+                                        <?php $slideAttrs = ($index === 0) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'; ?>
+                                        <img src="<?= htmlspecialchars($slide['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                            onerror="this.onerror=null;this.src='<?= htmlspecialchars($slide['fallback'] ?? $slide['src'], ENT_QUOTES, 'UTF-8') ?>';"
+                                            class="d-block w-100 h-100"
+                                            <?= $slideAttrs ?>
+                                            style="object-fit: cover;"
+                                            alt="Preview <?= $index + 1 ?>">
+                                    <?php endif; ?>
                                 </div>
                             <?php endforeach; ?>
                         </div>
                     </div>
 
-                    <!-- 4 Thumbnail Galeri Dinamis -->
-                    <div class="row g-2 mb-4 thumb-row" style="max-width: 480px;">
-                        <?php foreach ($gallery as $index => $img): ?>
+                    <!-- Thumbnail Galeri (Gambar + Thumbnail Video YouTube) -->
+                    <div class="row g-2 mb-4 thumb-row" style="max-width: 560px;">
+                        <?php foreach ($mediaSlides as $index => $slide): ?>
                             <div class="col-3">
                                 <div class="thumb-card <?= $index === 0 ? 'active' : '' ?>" data-bs-target="#assetDetailCarousel" data-bs-slide-to="<?= $index ?>">
-                                    <img src="<?= htmlspecialchars(getDetailImageUrl($img, $storageBasePath)) ?>" class="d-block w-100 h-100" style="object-fit: cover;" alt="Thumb <?= $index + 1 ?>">
+                                    <img src="<?= htmlspecialchars($slide['thumb'], ENT_QUOTES, 'UTF-8') ?>" class="d-block w-100 h-100" style="object-fit: cover;" alt="Thumb <?= $index + 1 ?>">
+                                    <?php if ($slide['type'] === 'youtube'): ?>
+                                        <span class="thumb-video-play-badge" title="Putar Video Pratinjau">
+                                            <i class="bi bi-play-fill"></i>
+                                        </span>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -610,7 +613,7 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                         <div id="tab-deskripsi" class="tab-pane-detail active">
                             <?php if (!empty($detail['description'])): ?>
                                 <?php foreach ($detail['description'] as $descParagraf): ?>
-                                    <p class="mb-3"><?= nl2br(htmlspecialchars((string) $descParagraf, ENT_QUOTES, 'UTF-8')) ?></p>
+                                    <p class="mb-2"><?= nl2br(htmlspecialchars((string) $descParagraf, ENT_QUOTES, 'UTF-8')) ?></p>
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <p class="mb-0 text-muted">Belum ada deskripsi untuk aset ini.</p>
@@ -619,7 +622,11 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                             <?php if (!empty($asset['how_to_use'])): ?>
                                 <hr class="section-divider">
                                 <h6 class="section-content-title">Cara Penggunaan</h6>
-                                <div class="section-text-body"><?= nl2br(htmlspecialchars((string) $asset['how_to_use'], ENT_QUOTES, 'UTF-8')) ?></div>
+                                <?php
+                                $cleanHowToUse = str_replace(['\r\n', '\n'], "\n", (string) $asset['how_to_use']);
+                                $cleanHowToUse = preg_replace("/\n{2,}/", "\n", trim($cleanHowToUse));
+                                ?>
+                                <div class="section-text-body"><?= nl2br(htmlspecialchars($cleanHowToUse, ENT_QUOTES, 'UTF-8')) ?></div>
                             <?php endif; ?>
                         </div>
 
@@ -628,18 +635,18 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                             <h5 class="fw-bold mb-4 changelog-main-title">Riwayat pembaruan</h5>
 
                             <?php if (!empty($detail['changelog'])): ?>
-                                <?php 
+                                <?php
                                 $totalChangelog = count($detail['changelog']);
-                                foreach ($detail['changelog'] as $idx => $log): 
+                                foreach ($detail['changelog'] as $idx => $log):
                                 ?>
                                     <div class="changelog-item">
                                         <div class="d-flex justify-content-between align-items-baseline mb-2">
-                                            <h6 class="fw-bold mb-0 changelog-version-title">Versi <?= htmlspecialchars($log['version']) ?></h6>
-                                            <span class="changelog-date"><?= htmlspecialchars($log['date']) ?></span>
+                                            <h6 class="fw-bold mb-0 changelog-version-title">Versi <?= htmlspecialchars((string) $log['version'], ENT_QUOTES, 'UTF-8') ?></h6>
+                                            <span class="changelog-date"><?= htmlspecialchars((string) $log['date'], ENT_QUOTES, 'UTF-8') ?></span>
                                         </div>
                                         <ul class="changelog-list mb-0">
                                             <?php foreach ($log['notes'] as $note): ?>
-                                                <li><?= htmlspecialchars($note) ?></li>
+                                                <li><?= htmlspecialchars((string) $note, ENT_QUOTES, 'UTF-8') ?></li>
                                             <?php endforeach; ?>
                                         </ul>
                                     </div>
@@ -654,7 +661,6 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
 
                         <!-- TAB 3: ULASAN DINAMIS -->
                         <div id="tab-ulasan" class="tab-pane-detail d-none">
-                            <!-- Box Ringkasan Rating Atas -->
                             <div class="rating-summary-box p-3 mb-4">
                                 <div class="row align-items-center g-3">
                                     <div class="col-12 col-sm-4 text-center text-sm-start ps-sm-3">
@@ -670,11 +676,11 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                                             }
                                             ?>
                                         </div>
-                                        <span class="rating-subtext d-block">Dari <?= $reviewSummary['total'] ?? 0 ?> ulasan</span>
+                                        <span class="rating-subtext d-block">Dari <?= (int) ($reviewSummary['total'] ?? 0) ?> ulasan</span>
                                     </div>
 
                                     <div class="col-12 col-sm-8 pe-sm-3">
-                                        <?php for ($star = 5; $star >= 1; $star--): 
+                                        <?php for ($star = 5; $star >= 1; $star--):
                                             $count = $reviewSummary['counts'][$star] ?? 0;
                                             $percent = ($reviewSummary['total'] ?? 0) > 0 ? ($count / ($reviewSummary['total'] ?? 1)) * 100 : 0;
                                         ?>
@@ -683,32 +689,30 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                                                 <div class="progress flex-grow-1 rating-progress">
                                                     <div class="progress-bar bg-orange-rating" style="width: <?= $percent ?>%;"></div>
                                                 </div>
-                                                <span class="rating-bar-count"><?= $count ?></span>
+                                                <span class="rating-bar-count"><?= (int) $count ?></span>
                                             </div>
                                         <?php endfor; ?>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Header List Ulasan -->
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <h6 class="fw-bold mb-0 changelog-main-title">Ulasan pembeli</h6>
-                                <span class="changelog-date"><?= $reviewSummary['total'] ?? 0 ?> ulasan</span>
+                                <span class="changelog-date"><?= (int) ($reviewSummary['total'] ?? 0) ?> ulasan</span>
                             </div>
 
-                            <!-- List Ulasan Dinamis -->
                             <?php if (!empty($reviews)): ?>
-                                <?php 
+                                <?php
                                 $totalReviews = count($reviews);
-                                foreach ($reviews as $idx => $review): 
+                                foreach ($reviews as $idx => $review):
                                 ?>
                                     <div class="review-item mb-3">
                                         <div class="d-flex justify-content-between align-items-center mb-1">
                                             <div class="d-flex align-items-center gap-2">
-                                                <span class="fw-bold reviewer-name"><?= htmlspecialchars($review['name'] ?? 'Anonim') ?></span>
+                                                <span class="fw-bold reviewer-name"><?= htmlspecialchars((string) ($review['name'] ?? 'Anonim'), ENT_QUOTES, 'UTF-8') ?></span>
                                                 <span class="badge-owner">Pembeli terverifikasi</span>
                                             </div>
-                                            <span class="changelog-date"><?= htmlspecialchars($review['date'] ?? '') ?></span>
+                                            <span class="changelog-date"><?= htmlspecialchars((string) ($review['date'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
                                         </div>
                                         <div class="rating-stars small mb-2">
                                             <?php
@@ -718,9 +722,9 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                                             }
                                             ?>
                                         </div>
-                                        <h6 class="fw-bold review-title mb-1"><?= htmlspecialchars($review['title'] ?? '') ?></h6>
+                                        <h6 class="fw-bold review-title mb-1"><?= htmlspecialchars((string) ($review['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h6>
                                         <p class="mb-0 review-desc">
-                                            <?= nl2br(htmlspecialchars($review['body'] ?? '')) ?>
+                                            <?= nl2br(htmlspecialchars((string) ($review['body'] ?? ''), ENT_QUOTES, 'UTF-8')) ?>
                                         </p>
                                     </div>
                                     <?php if ($idx < $totalReviews - 1): ?>
@@ -735,6 +739,7 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                     </div>
                 </div>
 
+                <!-- ==================== KOLOM KANAN (4 KOLOM) ==================== -->
                 <div class="col-12 col-lg-4">
                     <div class="asset-purchase-card p-4">
                         <span class="asset-category-tag d-block mb-1"><?= mb_strtoupper(htmlspecialchars((string) ($categoryLabel ?? 'KATEGORI'), ENT_QUOTES, 'UTF-8')) ?></span>
@@ -752,7 +757,6 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                             </h3>
                         <?php endif; ?>
 
-                        <!-- Urutan spesifikasi sesuai Figma: 4 baris jika belum dimiliki, 3 baris jika sudah dimiliki -->
                         <div class="specs-table-box">
                             <div class="spec-item-row">
                                 <span class="label-col">Versi Unity</span>
@@ -779,7 +783,6 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                             <?php endif; ?>
                         </div>
 
-                        <!-- Tombol Aksi Sesuai Figma -->
                         <div id="actionButtonWrapper" class="d-grid gap-2">
                             <?php if ($isSellerSelf): ?>
                                 <a href="/dashboard/add-asset?edit_id=<?= (int) ($asset['id'] ?? 0) ?>" class="btn-figma-add-cart-outline">
@@ -853,29 +856,28 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
         </div>
     </footer>
 
-    <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/assets/js/navbar-auth.js"></script>
     <script>
-        // 1. Fungsi Berpindah Tab (Deskripsi, Changelog, Ulasan)
+        let detailCarouselInstance = null;
+
         function switchDetailTab(evt, tabId) {
             document.querySelectorAll('.detail-nav-tabs .tab-link').forEach(link => link.classList.remove('active'));
             document.querySelectorAll('.tab-pane-detail').forEach(pane => pane.classList.add('d-none'));
 
             if (evt && evt.currentTarget) {
-                 evt.currentTarget.classList.add('active');
+                evt.currentTarget.classList.add('active');
             } else {
-                 const targetLink = document.querySelector(`.detail-nav-tabs .tab-link[onclick*="${tabId}"]`);
-                 if(targetLink) targetLink.classList.add('active');
+                const targetLink = document.querySelector(`.detail-nav-tabs .tab-link[onclick*="${tabId}"]`);
+                if (targetLink) targetLink.classList.add('active');
             }
-            
+
             const targetPane = document.getElementById(tabId);
             if (targetPane) {
                 targetPane.classList.remove('d-none');
             }
         }
 
-        // 2. Klaim aset gratis ke Library (Supabase entitlements)
         function claimToLibrary(assetId) {
             const btn = document.getElementById('btnClaimLibrary');
             if (btn) {
@@ -891,8 +893,7 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    alert('Aset berhasil ditambahkan ke Library Anda!');
-                    window.location.reload(); // Refresh agar berubah ke tampilan "Sudah Dimiliki"
+                    window.location.href = '/library';
                 } else {
                     alert(data.message || 'Gagal menambahkan ke Library.');
                     if (btn) {
@@ -910,7 +911,6 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             });
         }
 
-        // 3. Klaim aset gratis otomatis lalu langsung mulai unduhan
         function claimAndDownload(assetId) {
             fetch('/api/library/add', {
                 method: 'POST',
@@ -928,21 +928,49 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             .catch(() => alert('Terjadi kesalahan jaringan.'));
         }
 
-        // 4. Sinkronisasi Border Aktif pada Thumbnail saat Carousel Bergeser
+        function activateYoutubeFacade(wrapper) {
+            if (!wrapper || wrapper.dataset.loaded === '1') return;
+            if (detailCarouselInstance) {
+                detailCarouselInstance.pause();
+            }
+
+            const embedSrc = wrapper.getAttribute('data-embed-src');
+            wrapper.dataset.originalHtml = wrapper.innerHTML;
+            wrapper.dataset.loaded = '1';
+            wrapper.innerHTML = `<iframe class="w-100 h-100 border-0" src="${embedSrc}" title="Video Pratinjau Aset" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             const detailCarousel = document.getElementById('assetDetailCarousel');
             const thumbCards = document.querySelectorAll('.thumb-row .thumb-card');
 
             if (detailCarousel) {
+                detailCarouselInstance = bootstrap.Carousel.getOrCreateInstance(detailCarousel, {
+                    interval: 4000,
+                    ride: 'carousel',
+                    pause: 'hover'
+                });
+
                 detailCarousel.addEventListener('slide.bs.carousel', function(event) {
                     thumbCards.forEach(card => card.classList.remove('active'));
                     if (thumbCards[event.to]) {
                         thumbCards[event.to].classList.add('active');
                     }
+
+                    // Hentikan video YouTube jika berpindah ke slide lain & lanjutkan auto-slide
+                    detailCarousel.querySelectorAll('.youtube-lite-facade[data-loaded="1"]').forEach(facade => {
+                        if (facade.dataset.originalHtml) {
+                            facade.innerHTML = facade.dataset.originalHtml;
+                            delete facade.dataset.loaded;
+                        }
+                    });
+
+                    if (detailCarouselInstance) {
+                        detailCarouselInstance.cycle();
+                    }
                 });
             }
 
-            // Tangani tab dari URL hash (misal: /detail#ulasan)
             if (window.location.hash === '#tab-ulasan' || window.location.hash === '#ulasan') {
                 switchDetailTab(null, 'tab-ulasan');
             }

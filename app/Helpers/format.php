@@ -32,3 +32,36 @@ if (!function_exists('pipeline_badge_class')) {
         return $classes[$pipeline] ?? 'badge-pipeline';
     }
 }
+
+if (!function_exists('asset_image_url')) {
+    function asset_image_url(?string $path, bool $transform = false, int $width = 480, int $quality = 75): array {
+        $cleanPath = trim((string) $path);
+        if ($cleanPath === '') {
+            $placeholder = 'https://via.placeholder.com/480x300/2C3A47/FFFFFF?text=Gambar+Kosong';
+            return ['src' => $placeholder, 'fallback' => $placeholder];
+        }
+
+        if (str_starts_with($cleanPath, 'http://') || str_starts_with($cleanPath, 'https://') || str_starts_with($cleanPath, '/')) {
+            return ['src' => $cleanPath, 'fallback' => $cleanPath];
+        }
+
+        // Bersihkan prefix lama agar langsung berbentuk "{seller_id}/{asset_id}/nama_file.webp"
+        $trimmed   = ltrim($cleanPath, '/');
+        $cleanPath = preg_replace('#^(asset-previews/|catalog/)#i', '', $trimmed) ?? $trimmed;
+
+        $envUrl      = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? (getenv('SUPABASE_URL') ?: '');
+        $supabaseUrl = rtrim((string) $envUrl, '/');
+        $originalUrl = "{$supabaseUrl}/storage/v1/object/public/asset-previews/{$cleanPath}";
+
+        if (!$transform) {
+            return ['src' => $originalUrl, 'fallback' => $originalUrl];
+        }
+
+        $renderUrl = "{$supabaseUrl}/storage/v1/render/image/public/asset-previews/{$cleanPath}?width={$width}&quality={$quality}&resize=cover";
+
+        return [
+            'src'      => $renderUrl,
+            'fallback' => $originalUrl,
+        ];
+    }
+}

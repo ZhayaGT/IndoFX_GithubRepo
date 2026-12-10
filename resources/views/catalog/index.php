@@ -1,11 +1,3 @@
-<?php
-// Menangkap SUPABASE_URL dari .env menggunakan 3 metode untuk kompatibilitas server lokal/produksi
-$supabaseUrl = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
-
-// Merakit kerangka URL storage (pastikan .env kamu berisi URL yang benar)
-$storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
-?>
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -171,23 +163,17 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
 
                 <div class="row g-3">
                     <?php foreach ($latestAssets as $asset): ?>
-                        <div class="col-12 col-sm-6 col-lg-3"> 
+                        <div class="col-12 col-sm-6 col-lg-3">
                             <div class="asset-card-figma h-100 d-flex flex-column">
-                                
+
                                 <!-- 1. Perbaikan URL Gambar & htmlspecialchars -->
-                                <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
-                                    <?php 
-                                        $thumbnailFile = $asset['thumbnail'] ?? ''; 
-                                    
-                                        if (empty($thumbnailFile)) {
-                                            $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                        } elseif (strpos($thumbnailFile, 'http') === 0 || strpos($thumbnailFile, '/') === 0) {
-                                            $imageUrl = $thumbnailFile;
-                                        } else {
-                                            $imageUrl = $storageBasePath . $thumbnailFile;
-                                        }
-                                    ?>
-                                    <img src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($asset['title'] ?? 'Aset IndoFX') ?>" style="width: 100%; height: 175px; object-fit: cover;">
+                                <a href="/asset/detail?id=<?= urlencode((string) ($asset['public_id'] ?? '')) ?>" class="asset-thumb-wrapper d-block">
+                                    <?php $img = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? '')); ?>
+                                    <img src="<?= htmlspecialchars($img['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                        alt="<?= htmlspecialchars((string) ($asset['title'] ?? 'Aset IndoFX'), ENT_QUOTES, 'UTF-8') ?>"
+                                        fetchpriority="high"
+                                        decoding="async"
+                                        style="width: 100%; height: 175px; aspect-ratio: 16 / 10; object-fit: cover;">
                                 </a>
 
                                 <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
@@ -196,16 +182,16 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                         <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="text-decoration-none text-muted small seller-link-hover">
                                             <?= htmlspecialchars($asset['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
                                         </a>
-                                        
+
                                         <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="text-decoration-none d-block">
                                             <h6 class="asset-name"><?= htmlspecialchars($asset['title'] ?? '') ?></h6>
                                         </a>
 
                                         <!-- 3. Badge Pipeline Dinamis -->
                                         <div class="d-flex gap-1 mb-2 flex-wrap">
-                                            <?php 
+                                            <?php
                                             $pipeline = $asset['render_pipeline'] ?? '';
-                                            
+
                                             // Perhatikan penambahan kata -pipeline- pada nama class
                                             if (stripos($pipeline, 'Built-in') !== false) {
                                                 echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
@@ -222,7 +208,7 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                             ?>
                                         </div>
                                     </div>
-                                    
+
                                     <!-- 4. Format Harga Dinamis (Mencegah "Rp0") -->
                                     <div class="d-flex justify-content-between align-items-center pt-1">
                                         <span class="asset-price">
@@ -248,23 +234,17 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
 
                 <div class="row g-3">
                     <?php foreach ($freeAssets as $asset): ?>
-                        <div class="col-12 col-sm-6 col-lg-3"> 
+                        <div class="col-12 col-sm-6 col-lg-3">
                             <div class="asset-card-figma h-100 d-flex flex-column">
-                                
+
                                 <!-- 1. Perbaikan URL Gambar & htmlspecialchars -->
-                                <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="asset-thumb-wrapper d-block">
-                                    <?php 
-                                    $thumbnailFile = $asset['thumbnail'] ?? ''; 
-                                    
-                                    if (empty($thumbnailFile)) {
-                                        $imageUrl = "https://via.placeholder.com/400x220/2C3A47/FFFFFF?text=Gambar+Kosong";
-                                    } elseif (strpos($thumbnailFile, 'http') === 0) {
-                                        $imageUrl = $thumbnailFile; 
-                                    } else {
-                                        $imageUrl = $storageBasePath . $thumbnailFile;
-                                    }
-                                    ?>
-                                    <img src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($asset['title'] ?? 'Aset IndoFX') ?>" style="width: 100%; height: 175px; object-fit: cover;">
+                                <a href="/asset/detail?id=<?= urlencode((string) ($asset['public_id'] ?? '')) ?>" class="asset-thumb-wrapper d-block">
+                                    <?php $img = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? '')); ?>
+                                    <img src="<?= htmlspecialchars($img['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                        alt="<?= htmlspecialchars((string) ($asset['title'] ?? 'Aset IndoFX'), ENT_QUOTES, 'UTF-8') ?>"
+                                        loading="lazy"
+                                        decoding="async"
+                                        style="width: 100%; height: 175px; aspect-ratio: 16 / 10; object-fit: cover;">
                                 </a>
 
                                 <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
@@ -273,16 +253,16 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                         <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="text-decoration-none text-muted small seller-link-hover">
                                             <?= htmlspecialchars($asset['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
                                         </a>
-                                        
+
                                         <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="text-decoration-none d-block">
                                             <h6 class="asset-name"><?= htmlspecialchars($asset['title'] ?? '') ?></h6>
                                         </a>
-                                        
+
                                         <!-- 3. Badge Pipeline Dinamis -->
                                         <div class="d-flex gap-1 mb-2 flex-wrap">
-                                            <?php 
+                                            <?php
                                             $pipeline = $asset['render_pipeline'] ?? '';
-                                            
+
                                             // Perhatikan penambahan kata -pipeline- pada nama class
                                             if (stripos($pipeline, 'Built-in') !== false) {
                                                 echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
@@ -299,7 +279,7 @@ $storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-p
                                             ?>
                                         </div>
                                     </div>
-                                    
+
                                     <!-- 4. Format Harga Dinamis (Mencegah "Rp0") -->
                                     <div class="d-flex justify-content-between align-items-center pt-1">
                                         <span class="asset-price">
