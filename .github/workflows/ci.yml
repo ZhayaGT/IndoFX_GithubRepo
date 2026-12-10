@@ -55,6 +55,7 @@ jobs:
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
+      DB_SSLMODE: disable
       DB_USER: indofx
       DB_PASSWORD: secret
       PGPASSWORD: secret
