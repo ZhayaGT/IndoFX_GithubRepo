@@ -19,6 +19,7 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/dashboard.css">
 
     <style>
         body {
@@ -27,6 +28,54 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
             display: flex;
             flex-direction: column;
             font-family: 'Inter', sans-serif;
+        }
+
+        /* Desain Sidebar Penjual Menyerupai Admin */
+        .dashboard-sidebar {
+            background-color: #ffffff !important;
+            border-right: 1px solid #EAE4DF !important;
+            padding: 20px 14px !important;
+        }
+
+        .sidebar-nav-list {
+            gap: 6px !important;
+        }
+
+        .sidebar-link {
+            display: flex !important;
+            align-items: center !important;
+            gap: 12px !important;
+            padding: 11px 16px !important;
+            border-radius: 10px !important;
+            color: #2B2623 !important;
+            font-weight: 600 !important;
+            font-size: 0.88rem !important;
+            background-color: transparent !important;
+            transition: all 0.18s ease !important;
+        }
+
+        .sidebar-link i {
+            font-size: 1.05rem !important;
+            color: #4A433E !important;
+        }
+
+        .sidebar-link:hover {
+            background-color: #FFF4ED !important;
+            color: #ED6B1D !important;
+        }
+
+        .sidebar-link:hover i {
+            color: #ED6B1D !important;
+        }
+
+        .sidebar-link.active {
+            background-color: #FCE8DC !important;
+            color: #1A1A1A !important;
+            font-weight: 700 !important;
+        }
+
+        .sidebar-link.active i {
+            color: #1A1A1A !important;
         }
 
         .profile-edit-card {
@@ -87,21 +136,13 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
     </style>
 </head>
 
-<body>
+<body class="dashboard-body">
 
     <!-- 1. Header Navbar Oranye -->
     <nav class="navbar navbar-orange sticky-top">
-        <div class="container-figma d-flex justify-content-between align-items-center w-100">
+        <div class="container-fluid px-4 d-flex justify-content-between align-items-center w-100">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
-                    <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
-                    <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L20.66 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L3.34 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 4.5L16.5 7L12 9.5L7.5 7L12 4.5Z" fill="#FED7AA" stroke="#1A1A1A" stroke-width="1" stroke-linejoin="round" />
-                </svg>
-                <span class="brand-text">IndoFX</span>
+                <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
             </a>
 
             <div class="d-flex align-items-center gap-2">
@@ -115,98 +156,137 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
         </div>
     </nav>
 
-    <!-- 2. Konten Formulir Dinamis -->
-    <main class="flex-grow-1 py-5">
-        <div class="container-figma" style="max-width: 900px;">
-            <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-                <h1 class="profile-page-title mb-0" id="pageTitleText">Kelola Profil</h1>
-                <a href="/creator/profile?me=1" class="btn btn-outline-secondary btn-sm fw-bold px-3">
-                    <i class="bi bi-eye me-1"></i>Lihat Profil Publik
-                </a>
+    <!-- 2. Kontainer Utama -->
+    <div class="dashboard-layout-container flex-grow-1">
+
+        <!-- SIDEBAR KIRI -->
+        <aside class="dashboard-sidebar" id="profileSidebar">
+            <ul class="nav flex-column sidebar-nav-list">
+                <li class="nav-item">
+                    <a href="/dashboard" class="sidebar-link">
+                        <i class="bi bi-grid-fill"></i>
+                        <span>Dashboard Utama</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/dashboard/assets" class="sidebar-link">
+                        <i class="bi bi-stack"></i>
+                        <span>Semua Aset Saya</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/dashboard/transactions" class="sidebar-link">
+                        <i class="bi bi-receipt"></i>
+                        <span>Riwayat Transaksi</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/dashboard/withdrawals" class="sidebar-link">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Penarikan Saldo</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/dashboard/profile" class="sidebar-link active">
+                        <i class="bi bi-person"></i>
+                        <span>Profil Penjual</span>
+                    </a>
+                </li>
+            </ul>
+        </aside>
+
+        <!-- KONTEN KANAN -->
+        <main class="dashboard-main-content py-4">
+            <div class="container-figma" style="max-width: 900px;">
+                <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                    <h1 class="profile-page-title mb-0" id="pageTitleText">Kelola Profil</h1>
+                    <a href="/creator/profile?me=1" class="btn btn-outline-secondary btn-sm fw-bold px-3">
+                        <i class="bi bi-eye me-1"></i>Lihat Profil Publik
+                    </a>
+                </div>
+
+                <!-- Notifikasi Berhasil -->
+                <div id="saveSuccessAlert" class="alert alert-success py-2 px-3 mb-4 rounded-3 small d-none">
+                    <i class="bi bi-check-circle-fill me-1"></i> Profil berhasil diperbarui dan tersimpan permanen!
+                </div>
+
+                <!-- FORMULIR KHUSUS PENJUAL (Tampil Otomatis jika Penjual) -->
+                <div id="sellerFormSection" class="d-none">
+                    <form id="formSeller" onsubmit="handleSaveSeller(event)">
+                        <div class="profile-edit-card">
+                            <h5 class="fw-bold text-dark mb-3">Informasi Toko Penjual</h5>
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="profile-form-label" for="seller_name">Nama Toko / Kreator*</label>
+                                    <input type="text" class="profile-form-input" id="seller_name" required>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="profile-form-label" for="contact_email">Email Kontak*</label>
+                                    <input type="email" class="profile-form-input" id="contact_email" required>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="profile-form-label" for="seller_bio">Bio &amp; Deskripsi Kreator</label>
+                                <textarea class="profile-form-input" id="seller_bio" rows="4"></textarea>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="profile-form-label" for="portfolio_url">Tautan ArtStation / Portofolio</label>
+                                    <input type="url" class="profile-form-input" id="portfolio_url" placeholder="https://www.artstation.com/nama_anda">
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="profile-form-label" for="website_url">Tautan GitHub / Website</label>
+                                    <input type="text" class="profile-form-input" id="website_url" placeholder="https://github.com/nama_anda">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="profile-edit-card">
+                            <h5 class="fw-bold text-dark mb-3">Pencairan Dana (E-Wallet)</h5>
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="profile-form-label" for="dana_number">Nomor DANA / Rekening</label>
+                                    <input type="text" class="profile-form-input" id="dana_number">
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="profile-form-label" for="dana_account_name">Nama Pemilik Akun</label>
+                                    <input type="text" class="profile-form-input" id="dana_account_name">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end mb-4">
+                            <button type="submit" id="btnSubmitSeller" class="btn btn-profile-save">Simpan Perubahan Penjual</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- FORMULIR KHUSUS PEMBELI BIASA -->
+                <div id="buyerFormSection" class="d-none">
+                    <form action="/dashboard/ubah-profil" method="POST">
+                        <div class="profile-edit-card mb-4">
+                            <div class="mb-4">
+                                <label class="profile-form-label" for="buyer_name">Nama Pengguna</label>
+                                <input type="text" class="profile-form-input" id="buyer_name" name="name"
+                                    value="<?= htmlspecialchars($_SESSION['name'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
+                            </div>
+
+                            <div>
+                                <label class="profile-form-label" for="buyer_bio">Bio</label>
+                                <textarea class="profile-form-input" id="buyer_bio" name="bio" rows="6"><?= htmlspecialchars($_SESSION['bio'] ?? 'Hanya game developer pemula :v', ENT_QUOTES, 'UTF-8') ?></textarea>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" class="btn btn-profile-save">Simpan</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-
-            <!-- Notifikasi Berhasil -->
-            <div id="saveSuccessAlert" class="alert alert-success py-2 px-3 mb-4 rounded-3 small d-none">
-                <i class="bi bi-check-circle-fill me-1"></i> Profil berhasil diperbarui dan tersimpan permanen!
-            </div>
-
-            <!-- FORMULIR KHUSUS PENJUAL (Tampil Otomatis jika Penjual) -->
-            <div id="sellerFormSection" class="d-none">
-                <form id="formSeller" onsubmit="handleSaveSeller(event)">
-                    <div class="profile-edit-card">
-                        <h5 class="fw-bold text-dark mb-3">Informasi Toko Penjual</h5>
-                        <div class="row g-3 mb-3">
-                            <div class="col-12 col-md-6">
-                                <label class="profile-form-label" for="seller_name">Nama Toko / Kreator*</label>
-                                <input type="text" class="profile-form-input" id="seller_name" required>
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <label class="profile-form-label" for="contact_email">Email Kontak*</label>
-                                <input type="email" class="profile-form-input" id="contact_email" required>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="profile-form-label" for="seller_bio">Bio &amp; Deskripsi Kreator</label>
-                            <textarea class="profile-form-input" id="seller_bio" rows="4"></textarea>
-                        </div>
-
-                        <div class="row g-3">
-                            <div class="col-12 col-md-6">
-                                <label class="profile-form-label" for="portfolio_url">Tautan ArtStation / Portofolio</label>
-                                <input type="url" class="profile-form-input" id="portfolio_url" placeholder="https://www.artstation.com/nama_anda">
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <label class="profile-form-label" for="website_url">Tautan GitHub / Website</label>
-                                <input type="text" class="profile-form-input" id="website_url" placeholder="https://github.com/nama_anda">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="profile-edit-card">
-                        <h5 class="fw-bold text-dark mb-3">Pencairan Dana (E-Wallet)</h5>
-                        <div class="row g-3">
-                            <div class="col-12 col-md-6">
-                                <label class="profile-form-label" for="dana_number">Nomor DANA / Rekening</label>
-                                <input type="text" class="profile-form-input" id="dana_number">
-                            </div>
-                            <div class="col-12 col-md-6">
-                                <label class="profile-form-label" for="dana_account_name">Nama Pemilik Akun</label>
-                                <input type="text" class="profile-form-input" id="dana_account_name">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="d-flex justify-content-end mb-4">
-                        <button type="submit" id="btnSubmitSeller" class="btn btn-profile-save">Simpan Perubahan Penjual</button>
-                    </div>
-                </form>
-            </div>
-
-            <!-- FORMULIR KHUSUS PEMBELI BIASA -->
-            <div id="buyerFormSection" class="d-none">
-                <form action="/dashboard/ubah-profil" method="POST">
-                    <div class="profile-edit-card mb-4">
-                        <div class="mb-4">
-                            <label class="profile-form-label" for="buyer_name">Nama Pengguna</label>
-                            <input type="text" class="profile-form-input" id="buyer_name" name="name"
-                                value="<?= htmlspecialchars($_SESSION['name'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
-                        </div>
-
-                        <div>
-                            <label class="profile-form-label" for="buyer_bio">Bio</label>
-                            <textarea class="profile-form-input" id="buyer_bio" name="bio" rows="6"><?= htmlspecialchars($_SESSION['bio'] ?? 'Hanya game developer pemula :v', ENT_QUOTES, 'UTF-8') ?></textarea>
-                        </div>
-                    </div>
-
-                    <div class="d-flex justify-content-end">
-                        <button type="submit" class="btn btn-profile-save">Simpan</button>
-                    </div>
-                </form>
-            </div>
-
-        </div>
-    </main>
+        </main>
+    </div>
 
     <!-- Footer -->
     <footer class="footer-main" id="tentang">

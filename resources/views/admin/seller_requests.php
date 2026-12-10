@@ -27,6 +27,54 @@ $adminInitials = 'AP';
     <!-- Stylesheet Admin -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
+
+    <style>
+        /* Desain Tabel Header Oranye Sesuai Referensi */
+        .admin-table-card {
+            background: #ffffff !important;
+            border: 1px solid #EAE4DF !important;
+            border-radius: 12px !important;
+            overflow: hidden !important;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03) !important;
+        }
+
+        .table-admin {
+            margin-bottom: 0 !important;
+            border-collapse: collapse !important;
+        }
+
+        .table-admin thead th {
+            background-color: #ED6B1D !important;
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            font-size: 0.83rem !important;
+            text-transform: none !important;
+            letter-spacing: 0 !important;
+            padding: 14px 18px !important;
+            border: none !important;
+            vertical-align: middle !important;
+        }
+
+        .table-admin thead th#sortJoinDateHeader:hover {
+            opacity: 0.9;
+        }
+
+        .table-admin tbody td {
+            padding: 15px 18px !important;
+            font-size: 0.85rem !important;
+            border-bottom: 1px solid #F1ECE8 !important;
+            background-color: #ffffff !important;
+            vertical-align: middle !important;
+        }
+
+        .table-admin tbody tr:last-child td {
+            border-bottom: none !important;
+        }
+
+        .table-admin tbody tr:hover td {
+            background-color: #FFF9F5 !important;
+        }
+    </style>
 </head>
 
 <body class="admin-body">
@@ -36,15 +84,7 @@ $adminInitials = 'AP';
         <div class="navbar-admin-container">
             <!-- Brand Logo Kiri -->
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/admin/dashboard">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
-                    <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
-                    <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L20.66 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L3.34 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 4.5L16.5 7L12 9.5L7.5 7L12 4.5Z" fill="#FED7AA" stroke="#1A1A1A" stroke-width="1" stroke-linejoin="round" />
-                </svg>
-                <span class="brand-text text-white fw-bold fs-6">IndoFX</span>
+                <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
             </a>
 
             <!-- Profil Admin Kanan & Dropdown Menu Figma (Hanya Logout) -->
@@ -944,4 +984,3 @@ $adminInitials = 'AP';
 </body>
 
 </html>
-```[cite: 18]

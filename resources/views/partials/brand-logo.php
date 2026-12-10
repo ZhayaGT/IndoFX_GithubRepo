@@ -1,0 +1,1 @@
+<img src="/assets/img/brand-logo.png" alt="IndoFX" style="height: 32px; width: auto; object-fit: contain;">

@@ -1851,4 +1851,21 @@ input[type="file"].form-control-custom::file-selector-button:hover {
   }
 }
 
+.indofx-brand-logo {
+    height: 32px;         
+    width: auto;           
+    max-width: 140px;
+    object-fit: contain;
+    display: inline-block;
+    vertical-align: middle;
+    image-rendering: -webkit-optimize-contrast; 
+}
+
+.indofx-brand-logo.logo-light {
+    filter: none;
+}
+
+.indofx-brand-logo.logo-dark {
+    filter: brightness(0) saturate(100%);
+}
 /*

@@ -28,6 +28,98 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
     <!-- Stylesheets Eksternal Murni -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/dashboard.css">
+
+    <style>
+        /* Desain Sidebar Penjual Menyerupai Admin */
+        .dashboard-sidebar {
+            background-color: #ffffff !important;
+            border-right: 1px solid #EAE4DF !important;
+            padding: 20px 14px !important;
+        }
+
+        .sidebar-nav-list {
+            gap: 6px !important;
+        }
+
+        .sidebar-link {
+            display: flex !important;
+            align-items: center !important;
+            gap: 12px !important;
+            padding: 11px 16px !important;
+            border-radius: 10px !important;
+            color: #2B2623 !important;
+            font-weight: 600 !important;
+            font-size: 0.88rem !important;
+            background-color: transparent !important;
+            transition: all 0.18s ease !important;
+        }
+
+        .sidebar-link i {
+            font-size: 1.05rem !important;
+            color: #4A433E !important;
+        }
+
+        .sidebar-link:hover {
+            background-color: #FFF4ED !important;
+            color: #ED6B1D !important;
+        }
+
+        .sidebar-link:hover i {
+            color: #ED6B1D !important;
+        }
+
+        .sidebar-link.active {
+            background-color: #FCE8DC !important;
+            color: #1A1A1A !important;
+            font-weight: 700 !important;
+        }
+
+        .sidebar-link.active i {
+            color: #1A1A1A !important;
+        }
+
+        /* Desain Tabel Header Oranye Sesuai Admin */
+        .table-card-wrapper {
+            background: #ffffff !important;
+            border: 1px solid #EAE4DF !important;
+            border-radius: 12px !important;
+            overflow: hidden !important;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03) !important;
+        }
+
+        .table-custom {
+            margin-bottom: 0 !important;
+            border-collapse: collapse !important;
+        }
+
+        .table-custom thead th {
+            background-color: #ED6B1D !important;
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            font-size: 0.83rem !important;
+            text-transform: none !important;
+            letter-spacing: 0 !important;
+            padding: 14px 18px !important;
+            border: none !important;
+            vertical-align: middle !important;
+        }
+
+        .table-custom tbody td {
+            padding: 15px 18px !important;
+            font-size: 0.85rem !important;
+            border-bottom: 1px solid #F1ECE8 !important;
+            background-color: #ffffff !important;
+            vertical-align: middle !important;
+        }
+
+        .table-custom tbody tr:last-child td {
+            border-bottom: none !important;
+        }
+
+        .table-custom tbody tr:hover td {
+            background-color: #FFF9F5 !important;
+        }
+    </style>
 </head>
 
 <body class="dashboard-body">
@@ -36,15 +128,7 @@ $sellerInitials = mb_strtoupper(mb_substr($sellerUsername, 0, 1));
     <nav class="navbar navbar-orange sticky-top">
         <div class="container-fluid px-4 d-flex justify-content-between align-items-center">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
-                    <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
-                    <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L20.66 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L3.34 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 4.5L16.5 7L12 9.5L7.5 7L12 4.5Z" fill="#FED7AA" stroke="#1A1A1A" stroke-width="1" stroke-linejoin="round" />
-                </svg>
-                <span class="brand-text">IndoFX</span>
+                <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
             </a>
 
             <!-- Profil Kreator Kanan Dinamis -->
