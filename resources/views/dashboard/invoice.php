@@ -6,6 +6,81 @@ if (!isset($_SESSION['user_id'])) {
 
 $userName  = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna');
 $userEmail = (string) ($_SESSION['email'] ?? '');
+
+/**
+ * Konversi timestamp/tanggal transaksi dari UTC ke WIB (Asia/Jakarta)
+ */
+function formatInvoiceDateToWib(array $tx): array
+{
+    $bulanId = [
+        1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+        5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+        9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+    ];
+
+    $mapIndoToEng = [
+        'Januari' => 'January', 'Februari' => 'February', 'Maret' => 'March',
+        'April' => 'April', 'Mei' => 'May', 'Juni' => 'June',
+        'Juli' => 'July', 'Agustus' => 'August', 'September' => 'September',
+        'Oktober' => 'October', 'November' => 'November', 'Desember' => 'December',
+        'Agu' => 'Aug', 'Ags' => 'Aug', 'Okt' => 'Oct', 'Des' => 'Dec',
+    ];
+
+    $rawCandidates = [
+        $tx['paid_at'] ?? null,
+        $tx['transaction_time'] ?? null,
+        $tx['created_at'] ?? null,
+        $tx['full_date'] ?? null,
+        $tx['date'] ?? null,
+        $tx['short_date'] ?? null,
+    ];
+
+    $rawValue = '';
+    foreach ($rawCandidates as $candidate) {
+        if (is_string($candidate) && trim($candidate) !== '' && trim($candidate) !== '-') {
+            $rawValue = trim($candidate);
+            break;
+        }
+    }
+
+    if ($rawValue === '') {
+        return $tx;
+    }
+
+    $hasTime    = (strpos($rawValue, ':') !== false);
+    $normalized = str_ireplace('WIB', '+07:00', $rawValue);
+    $normalized = strtr($normalized, $mapIndoToEng);
+
+    try {
+        $dt = new DateTime($normalized, new DateTimeZone('UTC'));
+        $dt->setTimezone(new DateTimeZone('Asia/Jakarta'));
+
+        $day   = $dt->format('d');
+        $month = $bulanId[(int) $dt->format('n')] ?? $dt->format('M');
+        $year  = $dt->format('Y');
+
+        $tx['short_date'] = "{$day} {$month} {$year}";
+        if ($hasTime) {
+            $time            = $dt->format('H:i');
+            $tx['full_date'] = "{$day} {$month} {$year}, {$time} WIB";
+            $tx['date']      = $tx['full_date'];
+        } else {
+            $tx['full_date'] = str_ireplace('UTC', 'WIB', $tx['short_date']);
+            $tx['date']      = $tx['short_date'];
+        }
+    } catch (Throwable $e) {
+        if (!empty($tx['full_date'])) {
+            $tx['full_date'] = str_ireplace('UTC', 'WIB', (string) $tx['full_date']);
+        }
+        if (!empty($tx['date'])) {
+            $tx['date'] = str_ireplace('UTC', 'WIB', (string) $tx['date']);
+        }
+    }
+
+    return $tx;
+}
+
+$formattedTransactions = array_map('formatInvoiceDateToWib', is_array($transactions ?? null) ? $transactions : []);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -125,6 +200,73 @@ $userEmail = (string) ($_SESSION['email'] ?? '');
 
         .btn-view-invoice:hover {
             color: #0A58CA;
+        }
+
+        /* Pagination IndoFX */
+        .pagination-bar-wrapper {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 12px 16px;
+            background-color: #FAF7F4;
+            border-top: 1px solid #EFE4DC;
+        }
+
+        .pagination-info-text {
+            font-size: 0.8rem;
+            color: #736B66;
+            font-weight: 500;
+        }
+
+        .pagination-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .page-btn-ifx {
+            min-width: 32px;
+            height: 32px;
+            padding: 0 9px;
+            border-radius: 6px;
+            border: 1px solid #D9C8BC;
+            background-color: #ffffff;
+            color: #3C2A21;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .page-btn-ifx:hover:not(:disabled):not(.active) {
+            border-color: #ED6B1D;
+            color: #ED6B1D;
+            background-color: #FFF8F3;
+        }
+
+        .page-btn-ifx.active {
+            background-color: #ED6B1D;
+            border-color: #ED6B1D;
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        .page-btn-ifx:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .page-ellipsis-ifx {
+            padding: 0 4px;
+            font-size: 0.82rem;
+            color: #8C827B;
+            user-select: none;
         }
 
         /* Kartu Preview Invoice Kanan Sesuai Figma */
@@ -268,6 +410,7 @@ $userEmail = (string) ($_SESSION['email'] ?? '');
             .page-title,
             .col-lg-7,
             .table-custom-container,
+            .pagination-bar-wrapper,
             .btn-print-invoice,
             footer,
             .footer-main {
@@ -381,6 +524,7 @@ $userEmail = (string) ($_SESSION['email'] ?? '');
                                 <tbody id="transactionTableBody"></tbody>
                             </table>
                         </div>
+                        <div id="invoicePaginationWrapper"></div>
                     </div>
                 </div>
 
@@ -448,10 +592,14 @@ $userEmail = (string) ($_SESSION['email'] ?? '');
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        const userTransactions = <?= json_encode($transactions ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+        const userTransactions = <?= json_encode($formattedTransactions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const targetOrderId = <?= json_encode(isset($_GET['order_id']) ? (string) $_GET['order_id'] : null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const defaultBuyerName = <?= json_encode($userName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const defaultBuyerEmail = <?= json_encode($userEmail, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+
+        const INVOICE_PER_PAGE = 8;
+        let currentInvoicePage = 1;
+        let selectedInvoiceIndex = 0;
 
         function escapeHtml(text) {
             return String(text === null || text === undefined ? '' : text)
@@ -460,6 +608,10 @@ $userEmail = (string) ($_SESSION['email'] ?? '');
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+
+        function ensureWibLabel(dateStr) {
+            return String(dateStr || '-').replace(/\bUTC\b/gi, 'WIB');
         }
 
         function normalizeStatus(rawStatus) {
@@ -478,8 +630,109 @@ $userEmail = (string) ($_SESSION['email'] ?? '');
             return num > 0 ? ('Rp' + num.toLocaleString('id-ID')) : 'Gratis';
         }
 
+        function buildPageNumbers(currentPage, totalPages) {
+            const pages = [];
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) pages.push(i);
+                return pages;
+            }
+
+            pages.push(1);
+            if (currentPage > 3) pages.push('...');
+
+            const start = Math.max(2, currentPage - 1);
+            const end = Math.min(totalPages - 1, currentPage + 1);
+            for (let i = start; i <= end; i++) pages.push(i);
+
+            if (currentPage < totalPages - 2) pages.push('...');
+            pages.push(totalPages);
+            return pages;
+        }
+
+        function renderInvoicePage(page) {
+            const tbody = document.getElementById('transactionTableBody');
+            const paginationWrapper = document.getElementById('invoicePaginationWrapper');
+            const totalItems = userTransactions.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / INVOICE_PER_PAGE));
+
+            currentInvoicePage = Math.min(Math.max(1, page), totalPages);
+            const startIdx = (currentInvoicePage - 1) * INVOICE_PER_PAGE;
+            const endIdx = Math.min(startIdx + INVOICE_PER_PAGE, totalItems);
+            const slice = userTransactions.slice(startIdx, endIdx);
+
+            tbody.innerHTML = slice.map((tx, localIdx) => {
+                const globalIdx = startIdx + localIdx;
+                const items = Array.isArray(tx.items) ? tx.items : [];
+                const firstItemTitle = items.length > 0 ? (items[0].title || 'Aset Visual IndoFX') : (tx.asset_title || 'Aset Visual IndoFX');
+                const moreCount = items.length > 1 ? ` (+${items.length - 1} aset lainnya)` : '';
+                const statusObj = normalizeStatus(tx.status);
+                const isActive = globalIdx === selectedInvoiceIndex ? 'tx-row-active' : '';
+
+                return `
+                    <tr id="txRow_${globalIdx}" class="${isActive}">
+                        <td><strong>${escapeHtml(tx.invoice_no || '-')}</strong></td>
+                        <td>${escapeHtml(firstItemTitle + moreCount)}</td>
+                        <td class="text-nowrap">${escapeHtml(ensureWibLabel(tx.short_date || tx.date || '-'))}</td>
+                        <td class="text-nowrap"><strong>${escapeHtml(formatRupiah(tx.total))}</strong></td>
+                        <td><span class="${statusObj.cls}">${statusObj.label}</span></td>
+                        <td>
+                            <a href="javascript:void(0)" class="btn-view-invoice" onclick="selectInvoice(${globalIdx})">
+                                Lihat Invoice
+                            </a>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (totalPages <= 1) {
+                paginationWrapper.innerHTML = `
+                    <div class="pagination-bar-wrapper">
+                        <span class="pagination-info-text">Menampilkan ${startIdx + 1}–${endIdx} dari ${totalItems} transaksi</span>
+                    </div>
+                `;
+                return;
+            }
+
+            const pageNumbers = buildPageNumbers(currentInvoicePage, totalPages);
+            const buttonsHtml = pageNumbers.map(p => {
+                if (p === '...') {
+                    return `<span class="page-ellipsis-ifx">...</span>`;
+                }
+                const activeCls = p === currentInvoicePage ? 'active' : '';
+                return `<button type="button" class="page-btn-ifx ${activeCls}" onclick="goToInvoicePage(${p})">${p}</button>`;
+            }).join('');
+
+            paginationWrapper.innerHTML = `
+                <div class="pagination-bar-wrapper">
+                    <span class="pagination-info-text">Menampilkan ${startIdx + 1}–${endIdx} dari ${totalItems} transaksi</span>
+                    <div class="pagination-controls" aria-label="Navigasi Halaman Transaksi">
+                        <button type="button" class="page-btn-ifx" ${currentInvoicePage === 1 ? 'disabled' : ''} onclick="goToInvoicePage(${currentInvoicePage - 1})" title="Sebelumnya">
+                            <i class="bi bi-chevron-left"></i>
+                        </button>
+                        ${buttonsHtml}
+                        <button type="button" class="page-btn-ifx" ${currentInvoicePage === totalPages ? 'disabled' : ''} onclick="goToInvoicePage(${currentInvoicePage + 1})" title="Berikutnya">
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function goToInvoicePage(page) {
+            const totalPages = Math.max(1, Math.ceil(userTransactions.length / INVOICE_PER_PAGE));
+            const nextPage = Math.min(Math.max(1, page), totalPages);
+            const firstIdxOnPage = (nextPage - 1) * INVOICE_PER_PAGE;
+
+            currentInvoicePage = nextPage;
+            renderInvoicePage(currentInvoicePage);
+            if (userTransactions[firstIdxOnPage]) {
+                selectInvoice(firstIdxOnPage);
+            }
+        }
+
         function loadTransactions() {
             const tbody = document.getElementById('transactionTableBody');
+            const paginationWrapper = document.getElementById('invoicePaginationWrapper');
             const card = document.getElementById('invoiceCard');
 
             if (!Array.isArray(userTransactions) || userTransactions.length === 0) {
@@ -492,45 +745,31 @@ $userEmail = (string) ($_SESSION['email'] ?? '');
                         </td>
                     </tr>
                 `;
+                if (paginationWrapper) paginationWrapper.innerHTML = '';
                 if (card) card.style.display = 'none';
                 return;
             }
 
             if (card) card.style.display = 'block';
 
-            tbody.innerHTML = userTransactions.map((tx, idx) => {
-                const items = Array.isArray(tx.items) ? tx.items : [];
-                const firstItemTitle = items.length > 0 ? (items[0].title || 'Aset Visual IndoFX') : (tx.asset_title || 'Aset Visual IndoFX');
-                const moreCount = items.length > 1 ? ` (+${items.length - 1} aset lainnya)` : '';
-                const statusObj = normalizeStatus(tx.status);
-
-                return `
-                    <tr id="txRow_${idx}">
-                        <td><strong>${escapeHtml(tx.invoice_no || '-')}</strong></td>
-                        <td>${escapeHtml(firstItemTitle + moreCount)}</td>
-                        <td class="text-nowrap">${escapeHtml(tx.short_date || tx.date || '-')}</td>
-                        <td class="text-nowrap"><strong>${escapeHtml(formatRupiah(tx.total))}</strong></td>
-                        <td><span class="${statusObj.cls}">${statusObj.label}</span></td>
-                        <td>
-                            <a href="javascript:void(0)" class="btn-view-invoice" onclick="selectInvoice(${idx})">
-                                Lihat Invoice
-                            </a>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-
             let defaultIndex = 0;
             if (targetOrderId) {
                 const foundIndex = userTransactions.findIndex(tx => String(tx.invoice_no) === String(targetOrderId));
                 if (foundIndex !== -1) defaultIndex = foundIndex;
             }
+
+            selectedInvoiceIndex = defaultIndex;
+            currentInvoicePage = Math.floor(defaultIndex / INVOICE_PER_PAGE) + 1;
+
+            renderInvoicePage(currentInvoicePage);
             selectInvoice(defaultIndex);
         }
 
         function selectInvoice(index) {
             const tx = userTransactions[index];
             if (!tx) return;
+
+            selectedInvoiceIndex = index;
 
             document.querySelectorAll('#transactionTableBody tr').forEach(tr => tr.classList.remove('tx-row-active'));
             const activeRow = document.getElementById('txRow_' + index);
@@ -542,7 +781,7 @@ $userEmail = (string) ($_SESSION['email'] ?? '');
             badgeEl.className = statusObj.cls;
 
             document.getElementById('invNoText').textContent = tx.invoice_no || '-';
-            document.getElementById('invDateText').textContent = 'Tanggal: ' + (tx.full_date || tx.date || '-');
+            document.getElementById('invDateText').textContent = 'Tanggal: ' + ensureWibLabel(tx.full_date || tx.date || '-');
             document.getElementById('invBuyerName').textContent = tx.buyer_name || defaultBuyerName || '-';
             document.getElementById('invBuyerEmail').textContent = tx.buyer_email || defaultBuyerEmail || '-';
             document.getElementById('invPaymentMethod').textContent = tx.payment_method || 'QRIS';
