@@ -12,24 +12,43 @@ $assetFile   = $assetFile ?? null;
 
 $valTitle      = (string) ($asset['title'] ?? '');
 $valCategoryId = (int) ($asset['category_id'] ?? 0);
-$valDesc       = (string) ($asset['description'] ?? '');
-$valChangelog  = (string) ($assetFile['changelog'] ?? ($asset['changelog'] ?? ''));
-$valHowToUse   = (string) ($asset['how_to_use'] ?? '');
+$valDesc       = str_replace(['\\r\\n', '\\n', '\\r'], "\n", (string) ($asset['description'] ?? ''));
+$valChangelog  = str_replace(['\\r\\n', '\\n', '\\r'], "\n", (string) ($assetFile['changelog'] ?? ($asset['changelog'] ?? '')));
+$valHowToUse   = str_replace(['\\r\\n', '\\n', '\\r'], "\n", (string) ($asset['how_to_use'] ?? ''));
 $valUnityVer   = (string) ($asset['unity_version'] ?? '');
 $valLisensi    = (string) ($asset['lisensi'] ?? '');
 $valPrice      = isset($asset['price']) ? (int) $asset['price'] : 150000;
 $valIsFree     = $isEdit && $valPrice <= 0;
-$valVideoUrl   = (string) ($asset['preview_video_url'] ?? '');
+$rawVideoVal   = trim((string) ($asset['preview_video_url'] ?? ''));
 $valPipelines  = $isEdit ? strtolower((string) ($asset['render_pipeline'] ?? '')) : 'built-in, urp';
 
-$supabaseUrl     = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
-$storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
+// URL Publik Bucket: asset-previews/{seller_id}/{asset_id}/...
+$supabaseUrl    = rtrim((string) ($_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?: ''), '/');
+$previewBaseUrl = $supabaseUrl !== '' ? "{$supabaseUrl}/storage/v1/object/public/asset-previews/" : '';
+
+$resolvePreviewUrl = function (?string $rawPath) use ($previewBaseUrl): string {
+    $path = trim((string) $rawPath);
+    if ($path === '') {
+        return '';
+    }
+    if (preg_match('#^https?://#i', $path) || str_starts_with($path, '/') || str_starts_with($path, 'data:')) {
+        return $path;
+    }
+    $clean = ltrim($path, '/');
+    $clean = preg_replace('#^asset-previews/#', '', $clean) ?? $clean;
+    return $previewBaseUrl !== '' ? $previewBaseUrl . $clean : '/' . $clean;
+};
+
+// Bedakan apakah preview_video_url berisi link YouTube atau path file .mp4 di Supabase Storage
+$isYoutubeVideo   = $rawVideoVal !== '' && (bool) preg_match('/(?:youtube\.com|youtu\.be)/i', $rawVideoVal);
+$valVideoUrl      = $isYoutubeVideo ? $rawVideoVal : '';
+$existingMp4Url   = (!$isYoutubeVideo && $rawVideoVal !== '') ? $resolvePreviewUrl($rawVideoVal) : '';
 
 $existingImagesJs = [];
 foreach ($assetImages as $imgRow) {
     $path = trim((string) ($imgRow['image_path'] ?? ''));
     if ($path === '') continue;
-    $url = (strpos($path, 'http') === 0 || strpos($path, '/') === 0) ? $path : ($storageBasePath . $path);
+    $url = $resolvePreviewUrl($path);
     $existingImagesJs[] = [
         'dbId' => (int) ($imgRow['id'] ?? 0),
         'name' => basename($path),
@@ -41,7 +60,7 @@ foreach ($assetImages as $imgRow) {
 $activeFileName = '';
 $activeFileMeta = '';
 if ($isEdit && !empty($assetFile)) {
-    $activeFileName = (string) ($assetFile['original_name'] ?: basename((string) ($assetFile['file_path'] ?? 'package.unitypackage')));
+    $activeFileName = (string) ($assetFile['original_name'] ?: basename((string) ($assetFile['file_path'] ?? 'package.zip')));
     $sizeBytes      = (int) ($assetFile['file_size'] ?? 0);
     $sizeText       = $sizeBytes >= 1048576
         ? number_format($sizeBytes / 1048576, 1) . ' MB'
@@ -345,6 +364,7 @@ $licenseOptions = [
 
                 <!-- Penanda bahwa form mengirim daftar ID gambar lama yang dipertahankan -->
                 <input type="hidden" name="has_keep_images_sync" value="1">
+                <input type="hidden" name="remove_preview_video" id="removePreviewVideoFlag" value="0">
                 <div id="keepImagesHiddenContainer"></div>
 
                 <!-- CARD 1: INFORMASI ASET -->
@@ -473,7 +493,7 @@ $licenseOptions = [
                     </div>
                 </div>
 
-                <!-- CARD 4: PRATINJAU MEDIA (MULTI-GAMBAR MAKS TOTAL 10 MB) -->
+                <!-- CARD 4: PRATINJAU MEDIA (BUCKET: asset-previews/{seller_id}/{asset_id}/...) -->
                 <div class="form-section-card p-4 mb-4">
                     <h5 class="form-section-title mb-3">Pratinjau Media</h5>
 
@@ -489,7 +509,7 @@ $licenseOptions = [
 
                             <div class="media-dropzone-header">
                                 <div class="media-dropzone-hint">
-                                    JPG, PNG, WEBP &bull; Seret file ke area ini &bull; Maks. total <strong>10 MB</strong>
+                                    JPG, PNG, WEBP &bull; Seret file ke area ini &bull; Maks. total <strong>10 MB</strong> (otomatis dikonversi ke WebP)
                                 </div>
                                 <button type="button" class="btn-clear-all-media d-none" id="btnClearAllImages" onclick="clearAllImages()">
                                     Hapus Semua
@@ -511,13 +531,65 @@ $licenseOptions = [
                     </div>
 
                     <div class="mb-0">
-                        <label for="preview_video_url" class="form-label form-field-label">Video Pratinjau (Opsional)</label>
-                        <input type="url" class="form-control form-field-input" id="preview_video_url" name="preview_video_url"
-                            value="<?= htmlspecialchars($valVideoUrl, ENT_QUOTES, 'UTF-8') ?>" placeholder="URL Youtube">
+                        <label for="preview_video_url" class="form-label form-field-label">Video Pratinjau (Opsional — URL YouTube atau Unggah MP4)</label>
+                        <div class="row g-2">
+                            <div class="col-12 col-md-7">
+                                <input type="url" class="form-control form-field-input" id="preview_video_url" name="preview_video_url"
+                                    value="<?= htmlspecialchars($valVideoUrl, ENT_QUOTES, 'UTF-8') ?>" placeholder="https://www.youtube.com/watch?v=...">
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <input type="file" class="form-control form-field-input" id="preview_video_file" name="preview_video_file"
+                                    accept="video/mp4,video/webm">
+                            </div>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 0.76rem;">
+                            Pilih salah satu: tempel tautan YouTube atau unggah file <code>.mp4</code> (maks. 50 MB) ke bucket <code>asset-previews</code>.
+                        </div>
+
+                        <!-- Wadah Live Preview Video YouTube -->
+                        <div id="youtubePreviewBox" class="mt-3 d-none">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small fw-semibold text-muted">
+                                    <i class="bi bi-youtube text-danger me-1"></i>Pratinjau Video YouTube
+                                </span>
+                                <button type="button" id="btnClearYoutube" class="btn btn-sm btn-link text-danger text-decoration-none p-0 fw-semibold">
+                                    Hapus Video
+                                </button>
+                            </div>
+                            <div class="ratio ratio-16x9 rounded-3 overflow-hidden border bg-dark">
+                                <iframe id="youtubePreviewFrame"
+                                        src=""
+                                        title="Pratinjau Video YouTube"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                        allowfullscreen>
+                                </iframe>
+                            </div>
+                        </div>
+
+                        <!-- Wadah Live Preview Video MP4 Langsung (Supabase Storage / Lokal) -->
+                        <div id="mp4PreviewBox" class="mt-3 <?= $existingMp4Url !== '' ? '' : 'd-none' ?>">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small fw-semibold text-muted">
+                                    <i class="bi bi-film text-primary me-1"></i>Pratinjau Video MP4
+                                </span>
+                                <button type="button" id="btnClearMp4" class="btn btn-sm btn-link text-danger text-decoration-none p-0 fw-semibold">
+                                    Hapus Video
+                                </button>
+                            </div>
+                            <div class="ratio ratio-16x9 rounded-3 overflow-hidden border bg-dark">
+                                <video id="mp4PreviewPlayer"
+                                       src="<?= htmlspecialchars($existingMp4Url, ENT_QUOTES, 'UTF-8') ?>"
+                                       controls
+                                       preload="metadata"
+                                       class="w-100 h-100"
+                                       style="object-fit: contain;">
+                                </video>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- CARD 5: PANDUAN PENGGUNAAN & BERKAS ASET -->
+                <!-- CARD 5: PANDUAN PENGGUNAAN & BERKAS ASET (BUCKET: game-assets/products/{seller_id}/{asset_id}/vX.Y.Z_xxx.zip) -->
                 <div class="form-section-card p-4 mb-4">
                     <h5 class="form-section-title mb-3">Panduan Penggunaan &amp; Berkas Aset</h5>
 
@@ -530,7 +602,7 @@ $licenseOptions = [
                     <?php if ($isEdit): ?>
                         <?php if ($activeFileName !== ''): ?>
                             <div class="mb-3">
-                                <label class="form-label form-field-label">Berkas Aset (.unitypackage / .zip) *</label>
+                                <label class="form-label form-field-label">Berkas Aset Aktif (.zip) *</label>
                                 <div class="active-file-box">
                                     <div class="d-flex align-items-center gap-3">
                                         <i class="bi bi-file-earmark-zip-fill text-primary fs-4"></i>
@@ -545,24 +617,26 @@ $licenseOptions = [
                         <?php endif; ?>
 
                         <div class="mb-0">
-                            <label for="packageFileInput" class="form-label form-field-label">Unggah Versi Berkas Baru (Opsional)</label>
-                            <input type="file" id="packageFileInput" name="package_file" class="form-control form-field-input" accept=".unitypackage, .zip, .rar, .fbx">
+                            <label for="packageFileInput" class="form-label form-field-label">Unggah Versi Berkas Baru (.zip) (Opsional)</label>
+                            <input type="file" id="packageFileInput" name="package_file" class="form-control form-field-input" accept=".zip,application/zip,application/x-zip-compressed">
                             <div class="text-muted mt-1" style="font-size: 0.76rem;">
-                                Biarkan kosong jika tidak ingin memperbarui berkas .unitypackage/.zip. Maksimal 50 MB.
+                                Kemas paket aset Unity (<code>.unitypackage</code>, prefab, tekstur) ke dalam arsip <strong>.zip</strong>. Biarkan kosong jika tidak memperbarui berkas. Maksimal 50 MB.
                             </div>
                         </div>
                     <?php else: ?>
                         <div class="mb-0">
-                            <label class="form-label form-field-label">Berkas Aset (.unitypackage / .zip) *</label>
+                            <label class="form-label form-field-label">Berkas Aset (.zip) *</label>
                             <div class="dropzone-box text-center p-4" onclick="document.getElementById('packageFileInput').click()" style="cursor: pointer;">
-                                <input type="file" id="packageFileInput" name="package_file" class="d-none" accept=".unitypackage, .zip, .rar, .fbx" required>
+                                <input type="file" id="packageFileInput" name="package_file" class="d-none" accept=".zip,application/zip,application/x-zip-compressed" required>
                                 <div class="dropzone-icon mb-2">
                                     <i class="bi bi-box-seam fs-3 text-secondary"></i>
                                 </div>
                                 <div class="dropzone-title fw-bold mb-1" id="packageNameLabel">
-                                    Pilih berkas package untuk diunggah
+                                    Pilih berkas arsip .zip untuk diunggah
                                 </div>
-                                <div class="dropzone-hint text-muted small">Maksimal ukuran berkas 50MB.</div>
+                                <div class="dropzone-hint text-muted small">
+                                    Kemas <code>.unitypackage</code> atau aset Unity Anda ke dalam satu arsip <strong>.zip</strong> (maksimal 50 MB).
+                                </div>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -602,7 +676,8 @@ $licenseOptions = [
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         const MAX_TOTAL_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
-        const existingImagesFromDB = <?= json_encode($existingImagesJs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+        const MAX_PACKAGE_BYTES     = 50 * 1024 * 1024; // 50 MB
+        const existingImagesFromDB  = <?= json_encode($existingImagesJs, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
 
         let mediaItems = existingImagesFromDB.map((img, i) => ({
             uid: 'db-' + (img.dbId || i),
@@ -801,6 +876,103 @@ $licenseOptions = [
         document.addEventListener('DOMContentLoaded', function() {
             renderMediaGalleryUI();
 
+            // Live Preview Video YouTube & MP4 Langsung
+            const ytInput      = document.getElementById('preview_video_url');
+            const ytPreviewBox = document.getElementById('youtubePreviewBox');
+            const ytFrame      = document.getElementById('youtubePreviewFrame');
+            const ytClearBtn   = document.getElementById('btnClearYoutube');
+
+            const mp4Input      = document.getElementById('preview_video_file');
+            const mp4PreviewBox = document.getElementById('mp4PreviewBox');
+            const mp4Player     = document.getElementById('mp4PreviewPlayer');
+            const mp4ClearBtn   = document.getElementById('btnClearMp4');
+            const removeVidFlag = document.getElementById('removePreviewVideoFlag');
+            let localMp4BlobUrl = null;
+
+            function extractYoutubeId(url) {
+                const clean = (url || '').trim();
+                if (!clean) return null;
+                const match = clean.match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+                return match ? match[1] : null;
+            }
+
+            function hideMp4Preview(markRemoved) {
+                if (localMp4BlobUrl) {
+                    URL.revokeObjectURL(localMp4BlobUrl);
+                    localMp4BlobUrl = null;
+                }
+                if (mp4Player) {
+                    mp4Player.pause();
+                    mp4Player.removeAttribute('src');
+                    mp4Player.load();
+                }
+                if (mp4PreviewBox) mp4PreviewBox.classList.add('d-none');
+                if (mp4Input) mp4Input.value = '';
+                if (markRemoved && removeVidFlag) removeVidFlag.value = '1';
+            }
+
+            function updateYoutubePreview() {
+                if (!ytInput || !ytPreviewBox || !ytFrame) return;
+                const videoId = extractYoutubeId(ytInput.value);
+                if (videoId) {
+                    hideMp4Preview(false);
+                    if (removeVidFlag) removeVidFlag.value = '0';
+                    const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
+                    if (ytFrame.src !== embedUrl) {
+                        ytFrame.src = embedUrl;
+                    }
+                    ytPreviewBox.classList.remove('d-none');
+                } else {
+                    ytFrame.src = '';
+                    ytPreviewBox.classList.add('d-none');
+                }
+            }
+
+            if (ytInput) {
+                ytInput.addEventListener('input', updateYoutubePreview);
+                ytInput.addEventListener('paste', () => setTimeout(updateYoutubePreview, 50));
+                updateYoutubePreview();
+            }
+
+            if (ytClearBtn) {
+                ytClearBtn.addEventListener('click', function() {
+                    ytInput.value = '';
+                    updateYoutubePreview();
+                    if (removeVidFlag) removeVidFlag.value = '1';
+                });
+            }
+
+            if (mp4Input) {
+                mp4Input.addEventListener('change', function() {
+                    const file = this.files && this.files[0];
+                    if (!file) return;
+
+                    if (file.size > MAX_PACKAGE_BYTES) {
+                        alert('Ukuran file video pratinjau maksimal 50 MB.');
+                        this.value = '';
+                        return;
+                    }
+
+                    if (ytInput) {
+                        ytInput.value = '';
+                        updateYoutubePreview();
+                    }
+                    if (localMp4BlobUrl) {
+                        URL.revokeObjectURL(localMp4BlobUrl);
+                    }
+                    localMp4BlobUrl = URL.createObjectURL(file);
+                    mp4Player.src   = localMp4BlobUrl;
+                    mp4PreviewBox.classList.remove('d-none');
+                    if (removeVidFlag) removeVidFlag.value = '0';
+                });
+            }
+
+            if (mp4ClearBtn) {
+                mp4ClearBtn.addEventListener('click', function() {
+                    hideMp4Preview(true);
+                });
+            }
+
             priceInput.addEventListener('keydown', function(e) {
                 if (['-', '+', 'e', 'E'].includes(e.key)) {
                     e.preventDefault();
@@ -838,10 +1010,25 @@ $licenseOptions = [
 
             const pkgInput = document.getElementById('packageFileInput');
             const pkgLabel = document.getElementById('packageNameLabel');
-            if (pkgInput && pkgLabel) {
+            if (pkgInput) {
                 pkgInput.addEventListener('change', function() {
-                    if (this.files && this.files[0]) {
-                        pkgLabel.textContent = this.files[0].name;
+                    const file = this.files && this.files[0];
+                    if (!file) return;
+
+                    if (!file.name.toLowerCase().endsWith('.zip')) {
+                        alert('Berkas utama aset wajib dikemas dalam format .zip sesuai standar penyimpanan IndoFX.');
+                        this.value = '';
+                        if (pkgLabel) pkgLabel.textContent = 'Pilih berkas arsip .zip untuk diunggah';
+                        return;
+                    }
+                    if (file.size > MAX_PACKAGE_BYTES) {
+                        alert('Ukuran berkas aset maksimal 50 MB.');
+                        this.value = '';
+                        if (pkgLabel) pkgLabel.textContent = 'Pilih berkas arsip .zip untuk diunggah';
+                        return;
+                    }
+                    if (pkgLabel) {
+                        pkgLabel.textContent = file.name;
                     }
                 });
             }
