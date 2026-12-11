@@ -408,7 +408,28 @@
             const filterForm = document.getElementById('filterSidebarForm');
             const sortForm = document.getElementById('sortForm');
             const resultsContainer = document.getElementById('catalogResultsContainer');
+            const filterCard = document.getElementById('catalogFilterCard');
+            const filterToggle = document.getElementById('mobileFilterToggle');
+            const mobileFilters = matchMedia('(max-width: 767.98px)');
             let debounceTimer = null;
+
+            if (filterCard && filterToggle) {
+                function setFilterCollapsed(collapsed) {
+                    filterCard.toggleAttribute('data-mobile-collapsed', collapsed);
+                    filterToggle.setAttribute('aria-expanded', String(!collapsed));
+                    filterToggle.textContent = collapsed ? 'Tampilkan filter' : 'Sembunyikan filter';
+                }
+
+                filterToggle.classList.remove('d-none');
+                setFilterCollapsed(mobileFilters.matches);
+                mobileFilters.addEventListener('change', () => {
+                    clearTimeout(debounceTimer);
+                    setFilterCollapsed(mobileFilters.matches);
+                });
+                filterToggle.addEventListener('click', () => {
+                    setFilterCollapsed(!filterCard.hasAttribute('data-mobile-collapsed'));
+                });
+            }
 
             async function fetchFilteredCatalog(url) {
                 if (!resultsContainer) {
@@ -448,13 +469,19 @@
             }
 
             if (filterForm) {
+                filterForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    clearTimeout(debounceTimer);
+                    fetchFilteredCatalog(buildCatalogUrl());
+                });
                 filterForm.addEventListener('change', (e) => {
-                    if (e.target.type !== 'number') {
+                    if (!mobileFilters.matches && e.target.type !== 'number') {
                         fetchFilteredCatalog(buildCatalogUrl());
                     }
                 });
                 filterForm.querySelectorAll('input[type="number"]').forEach((input) => {
                     input.addEventListener('input', () => {
+                        if (mobileFilters.matches) return;
                         clearTimeout(debounceTimer);
                         debounceTimer = setTimeout(() => fetchFilteredCatalog(buildCatalogUrl()), 400);
                     });

@@ -616,16 +616,52 @@
 /* ==========================================================================
    RESPONSIF MOBILE & TABLET DASHBOARD
    ========================================================================== */
-@media (max-width: 768px) {
+@media (max-width: 991.98px) {
   .dashboard-layout-container {
     flex-direction: column;
   }
   .dashboard-sidebar {
     width: 100%;
     border-right: none;
-    border-bottom: 1px solid #e5d5cb;
+    border-bottom: 1px solid #eae4df;
+    padding: 10px 14px;
   }
+
+  .dashboard-sidebar .sidebar-nav-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
+    gap: 6px;
+  }
+
+  .dashboard-sidebar .sidebar-link {
+    min-height: 44px;
+    padding: 8px 10px;
+    gap: 8px;
+    border-radius: 10px;
+    color: #2b2623;
+  }
+
+  .dashboard-sidebar .sidebar-link.active {
+    background-color: #fce8dc;
+  }
+
   .dashboard-main-content {
+    min-width: 0;
     padding: 20px 16px;
+  }
+
+  .dashboard-main-content .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .table-custom thead th {
+    background-color: #ed6b1d;
+    color: #24150d;
+    vertical-align: middle;
+  }
+
+  .dashboard-main-content :is(.filter-input, .filter-select, .btn-filter-submit, .wd-filter-select) {
+    min-height: 44px;
   }
 }

@@ -1109,8 +1109,13 @@ body.admin-body {
     -webkit-overflow-scrolling: touch;
   }
 
+  .admin-sidebar .nav-item {
+    flex: 0 0 auto;
+  }
+
   .admin-sidebar-link {
     margin: 0 !important;
+    min-height: 44px;
     white-space: nowrap !important;
     padding: 6px 12px !important;
     font-size: 0.78rem !important;
@@ -1126,6 +1131,23 @@ body.admin-body {
   .admin-main-content {
     padding: 20px 16px 36px 16px !important;
     width: 100% !important;
+    min-width: 0;
+  }
+
+  .admin-filter-bar :is(.admin-search-input, .admin-select, .btn) {
+    min-height: 44px;
+    max-width: 100%;
+  }
+
+  .admin-table-card .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .table-admin thead th {
+    background-color: #ed6b1d;
+    color: #24150d;
+    vertical-align: middle;
   }
 }
 
