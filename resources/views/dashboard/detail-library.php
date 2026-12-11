@@ -16,22 +16,72 @@ $sellerPublicId = (string) ($asset['seller_public_id'] ?? '');
 $assetCategory  = strtoupper((string) ($asset['category_name'] ?? 'ASET'));
 $assetUnity     = (string) ($asset['unity_version'] ?? 'Semua Versi');
 $assetPipeline  = (string) ($asset['render_pipeline'] ?? 'Any');
-$assetDesc      = trim((string) ($asset['description'] ?? ''));
-$assetHowToUse  = trim((string) ($asset['how_to_use'] ?? ''));
+$assetDesc      = str_replace(['\\r\\n', '\\n', '\\r'], "\n", trim((string) ($asset['description'] ?? '')));
+$assetHowToUse  = str_replace(['\\r\\n', '\\n', '\\r'], "\n", trim((string) ($asset['how_to_use'] ?? '')));
+$rawVideoUrl    = trim((string) ($asset['preview_video_url'] ?? ''));
 
-$latestFile  = $files[0] ?? null;
-$assetFormat = $latestFile && !empty($latestFile['extension'])
-    ? ('.' . ltrim(strtolower((string) $latestFile['extension']), '.'))
-    : '.unitypackage';
+$latestFile = $files[0] ?? null;
+$detectedExt = '';
+if ($latestFile) {
+    $detectedExt = trim((string) ($latestFile['extension'] ?? ''));
+    if ($detectedExt === '') {
+        $sourceName  = (string) ($latestFile['file_path'] ?? $latestFile['original_name'] ?? '');
+        $detectedExt = pathinfo($sourceName, PATHINFO_EXTENSION);
+    }
+}
+$assetFormat = '.' . ltrim(strtolower($detectedExt !== '' ? $detectedExt : 'zip'), '.');
 
-$supabaseUrl     = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
-$storageBasePath = rtrim($supabaseUrl, '/') . '/storage/v1/object/public/asset-previews/catalog/';
+// URL Publik Bucket: asset-previews/{seller_id}/{asset_id}/...
+$supabaseUrl    = rtrim((string) ($_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?: ''), '/');
+$previewBaseUrl = $supabaseUrl !== '' ? "{$supabaseUrl}/storage/v1/object/public/asset-previews/" : '';
 
-$resolvedImages = [];
-foreach ($images as $img) {
-    $img = trim((string) $img);
-    if ($img !== '') {
-        $resolvedImages[] = (strpos($img, 'http') === 0 || strpos($img, '/') === 0) ? $img : $storageBasePath . $img;
+$resolvePreviewUrl = function (?string $rawPath) use ($previewBaseUrl): string {
+    $path = trim((string) $rawPath);
+    if ($path === '') {
+        return '';
+    }
+    if (preg_match('#^https?://#i', $path) || str_starts_with($path, '/') || str_starts_with($path, 'data:')) {
+        return $path;
+    }
+    $clean = ltrim($path, '/');
+    $clean = preg_replace('#^asset-previews/#', '', $clean) ?? $clean;
+    return $previewBaseUrl !== '' ? $previewBaseUrl . $clean : '/' . $clean;
+};
+
+$fallbackSvgData = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='420' viewBox='0 0 700 420'%3E%3Crect width='700' height='420' fill='%23241E24'/%3E%3Cellipse cx='350' cy='210' rx='300' ry='70' fill='%23433742' opacity='0.5'/%3E%3Cpolygon points='180,90 140,360 220,360' fill='%23151115'/%3E%3Cpolygon points='350,60 290,370 410,370' fill='%23100D10'/%3E%3Cpolygon points='520,80 480,360 560,360' fill='%23151115'/%3E%3Ccircle cx='350' cy='150' r='14' fill='%23C4B5A5' opacity='0.8'/%3E%3C/svg%3E";
+
+// Susun slide media: Video (YouTube atau MP4 langsung dari asset-previews) lebih dulu, lalu gambar
+$mediaSlides = [];
+
+if ($rawVideoUrl !== '') {
+    if (preg_match('/(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/', $rawVideoUrl, $m)) {
+        $youtubeId     = $m[1];
+        $mediaSlides[] = [
+            'type'  => 'youtube',
+            'src'   => 'https://www.youtube-nocookie.com/embed/' . $youtubeId . '?rel=0',
+            'thumb' => 'https://img.youtube.com/vi/' . $youtubeId . '/hqdefault.jpg',
+        ];
+    } else {
+        $resolvedVideo = $resolvePreviewUrl($rawVideoUrl);
+        if ($resolvedVideo !== '') {
+            $mediaSlides[] = [
+                'type'  => 'video',
+                'src'   => $resolvedVideo,
+                'thumb' => '',
+            ];
+        }
+    }
+}
+
+foreach ($images as $imgRow) {
+    $rawImg = is_array($imgRow) ? (string) ($imgRow['image_path'] ?? '') : (string) $imgRow;
+    $url    = $resolvePreviewUrl($rawImg);
+    if ($url !== '') {
+        $mediaSlides[] = [
+            'type'  => 'image',
+            'src'   => $url,
+            'thumb' => $url,
+        ];
     }
 }
 
@@ -117,6 +167,29 @@ $avgRating = $totalReviews > 0 ? round($sumRating / $totalReviews, 1) : 0;
         .thumb-card-item.active {
             border: 2.5px solid var(--indofx-orange);
             box-shadow: 0 0 0 2px rgba(237, 107, 29, 0.25);
+        }
+
+        .thumb-video-play-badge {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.35);
+            pointer-events: none;
+        }
+
+        .thumb-video-play-badge i {
+            font-size: 1.35rem;
+            color: #ED6B1D;
+            background: #ffffff;
+            border-radius: 50%;
+            width: 26px;
+            height: 26px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
         }
 
         .detail-nav-tabs {
@@ -390,15 +463,6 @@ $avgRating = $totalReviews > 0 ? round($sumRating / $totalReviews, 1) : 0;
                 <span class="brand-text text-white fw-bold">IndoFX</span>
             </a>
 
-            <?php
-                if (empty($_SESSION['user_id'])) {
-                    $searchPartial = BASE_PATH . '/resources/views/partials/navbar-search.php';
-                    if (file_exists($searchPartial)) {
-                        require $searchPartial;
-                    }
-                }
-            ?>
-
             <div class="d-flex align-items-center">
                 <?php
                 $authPartial = BASE_PATH . '/resources/views/partials/navbar-auth.php';
@@ -419,10 +483,32 @@ $avgRating = $totalReviews > 0 ? round($sumRating / $totalReviews, 1) : 0;
                 <div class="col-12 col-lg-8">
                     <div id="assetDetailCarousel" class="carousel slide main-preview-card mb-3" data-bs-ride="false">
                         <div class="carousel-inner h-100">
-                            <?php if (!empty($resolvedImages)): ?>
-                                <?php foreach ($resolvedImages as $idx => $imgUrl): ?>
+                            <?php if (!empty($mediaSlides)): ?>
+                                <?php foreach ($mediaSlides as $idx => $slide): ?>
                                     <div class="carousel-item h-100 <?= $idx === 0 ? 'active' : '' ?>">
-                                        <img src="<?= htmlspecialchars($imgUrl, ENT_QUOTES, 'UTF-8') ?>" class="w-100 h-100" style="object-fit: cover;" alt="Preview <?= $idx + 1 ?>">
+                                        <?php if ($slide['type'] === 'youtube'): ?>
+                                            <iframe class="w-100 h-100 border-0 youtube-slide-iframe"
+                                                    src="<?= htmlspecialchars($slide['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    data-base-src="<?= htmlspecialchars($slide['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                                    title="Video Pratinjau Aset"
+                                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                    allowfullscreen>
+                                            </iframe>
+                                        <?php elseif ($slide['type'] === 'video'): ?>
+                                            <video class="w-100 h-100 direct-video-slide"
+                                                   controls
+                                                   preload="metadata"
+                                                   style="object-fit: contain; background-color: #000000;">
+                                                <source src="<?= htmlspecialchars($slide['src'], ENT_QUOTES, 'UTF-8') ?>">
+                                                Browser Anda tidak mendukung pemutar video HTML5.
+                                            </video>
+                                        <?php else: ?>
+                                            <img src="<?= htmlspecialchars($slide['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                                 onerror="this.onerror=null; this.src='<?= htmlspecialchars($fallbackSvgData, ENT_QUOTES, 'UTF-8') ?>';"
+                                                 class="w-100 h-100"
+                                                 style="object-fit: cover;"
+                                                 alt="Preview <?= $idx + 1 ?>">
+                                        <?php endif; ?>
                                     </div>
                                 <?php endforeach; ?>
                             <?php else: ?>
@@ -435,11 +521,28 @@ $avgRating = $totalReviews > 0 ? round($sumRating / $totalReviews, 1) : 0;
                         </div>
                     </div>
 
-                    <?php if (!empty($resolvedImages)): ?>
+                    <?php if (!empty($mediaSlides)): ?>
                         <div class="thumb-gallery-row">
-                            <?php foreach ($resolvedImages as $idx => $imgUrl): ?>
+                            <?php foreach ($mediaSlides as $idx => $slide): ?>
                                 <div class="thumb-card-item <?= $idx === 0 ? 'active' : '' ?>" onclick="selectGallerySlide(<?= $idx ?>, this)">
-                                    <img src="<?= htmlspecialchars($imgUrl, ENT_QUOTES, 'UTF-8') ?>" class="w-100 h-100" style="object-fit: cover;" alt="Thumb <?= $idx + 1 ?>">
+                                    <?php if ($slide['type'] === 'video'): ?>
+                                        <div class="w-100 h-100 d-flex align-items-center justify-content-center" style="background: #181418;">
+                                            <span class="thumb-video-play-badge" title="Putar Video Pratinjau">
+                                                <i class="bi bi-play-fill"></i>
+                                            </span>
+                                        </div>
+                                    <?php else: ?>
+                                        <img src="<?= htmlspecialchars($slide['thumb'], ENT_QUOTES, 'UTF-8') ?>"
+                                             onerror="this.onerror=null; this.src='<?= htmlspecialchars($fallbackSvgData, ENT_QUOTES, 'UTF-8') ?>';"
+                                             class="w-100 h-100"
+                                             style="object-fit: cover;"
+                                             alt="Thumb <?= $idx + 1 ?>">
+                                        <?php if ($slide['type'] === 'youtube'): ?>
+                                            <span class="thumb-video-play-badge" title="Putar Video Pratinjau">
+                                                <i class="bi bi-play-fill"></i>
+                                            </span>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
                                 </div>
                             <?php endforeach; ?>
                         </div>
@@ -475,7 +578,7 @@ $avgRating = $totalReviews > 0 ? round($sumRating / $totalReviews, 1) : 0;
                                     <?php
                                     $ver      = (string) ($f['version'] ?? '1.0.0');
                                     $logDate  = date('d F Y', strtotime((string) ($f['created_at'] ?? 'now')));
-                                    $rawNotes = trim((string) ($f['changelog'] ?? ''));
+                                    $rawNotes = str_replace(['\\r\\n', '\\n', '\\r'], "\n", trim((string) ($f['changelog'] ?? '')));
                                     $notes    = $rawNotes !== ''
                                         ? array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $rawNotes))))
                                         : ['Rilis paket aset versi ' . $ver . '.'];
@@ -497,7 +600,7 @@ $avgRating = $totalReviews > 0 ? round($sumRating / $totalReviews, 1) : 0;
                             <?php endif; ?>
                         </div>
 
-                        <!-- TAB 3: ULASAN DINAMIS (SERVER-RENDERED, BEBAS XSS) -->
+                        <!-- TAB 3: ULASAN DINAMIS -->
                         <div id="tab-ulasan" class="tab-pane-detail d-none">
                             <?php if ($totalReviews > 0): ?>
                                 <div class="rating-summary-box p-3 mb-4">
@@ -579,7 +682,7 @@ $avgRating = $totalReviews > 0 ? round($sumRating / $totalReviews, 1) : 0;
                     </div>
                 </div>
 
-                <!-- Kolom Kanan: Kartu Unduh Sesuai Figma (3 Baris Spesifikasi + Unduh) -->
+                <!-- Kolom Kanan: Kartu Unduh Sesuai Figma -->
                 <div class="col-12 col-lg-4">
                     <div class="asset-library-card">
                         <span class="asset-category-tag d-block"><?= htmlspecialchars($assetCategory, ENT_QUOTES, 'UTF-8') ?></span>
@@ -642,6 +745,13 @@ $avgRating = $totalReviews > 0 ? round($sumRating / $totalReviews, 1) : 0;
             if (carouselEl) {
                 const carousel = bootstrap.Carousel.getOrCreateInstance(carouselEl);
                 carousel.to(index);
+                carouselEl.querySelectorAll('.youtube-slide-iframe').forEach(iframe => {
+                    const baseSrc = iframe.getAttribute('data-base-src');
+                    if (baseSrc) iframe.src = baseSrc;
+                });
+                carouselEl.querySelectorAll('.direct-video-slide').forEach(video => {
+                    video.pause();
+                });
             }
             document.querySelectorAll('.thumb-card-item').forEach(t => t.classList.remove('active'));
             if (el) el.classList.add('active');

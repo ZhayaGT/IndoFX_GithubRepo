@@ -111,7 +111,7 @@ class User extends Model
         if (!is_string($publicId) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $publicId)) {
             return false;
         }
-        $sql = "SELECT u.id, u.public_id, u.email, u.role, u.is_active, COALESCE(p.name, u.email) AS name, p.bio, s.store_name, s.contact_email, s.portfolio_url, s.website_url
+        $sql = "SELECT u.id, u.public_id, u.role, u.is_active, p.name, p.bio, s.store_name, s.contact_email, s.portfolio_url, s.website_url
                 FROM users u
                 LEFT JOIN user_profiles p ON u.id = p.user_id
                 LEFT JOIN seller_profiles s ON u.id = s.user_id
@@ -143,6 +143,7 @@ class User extends Model
     {
         $sql = "UPDATE seller_profiles SET
                 store_name = :store_name,
+                contact_email = :contact_email,
                 address = :address,
                 reason = :reason,
                 portfolio_url = :portfolio_url,

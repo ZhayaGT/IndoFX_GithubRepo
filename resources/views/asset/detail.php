@@ -15,19 +15,28 @@ function extractDetailYoutubeId(?string $url): ?string {
 }
 
 $rawGallery  = !empty($detail['gallery']) && is_array($detail['gallery']) ? $detail['gallery'] : [];
-$rawVideoUrl = (string) ($asset['preview_video_url'] ?? ($detail['preview_video_url'] ?? ''));
+$rawVideoUrl = trim((string) ($asset['preview_video_url'] ?? ($detail['preview_video_url'] ?? '')));
 $youtubeId   = extractDetailYoutubeId($rawVideoUrl);
 
-// Susun daftar slide media: Video YouTube lebih dulu (paling depan), baru diikuti gambar
+// Susun daftar slide media: Video (YouTube atau MP4) lebih dulu, lalu diikuti gambar
 $mediaSlides = [];
 
 if ($youtubeId !== null) {
     $mediaSlides[] = [
         'type'     => 'youtube',
         'video_id' => $youtubeId,
-        'src'      => 'https://www.youtube-nocookie.com/embed/' . $youtubeId . '?rel=0',
+        'src'      => 'https://www.youtube-nocookie.com/embed/' . $youtubeId . '?rel=0&enablejsapi=1',
         'thumb'    => 'https://img.youtube.com/vi/' . $youtubeId . '/hqdefault.jpg',
     ];
+} elseif ($rawVideoUrl !== '') {
+    $videoMedia = asset_image_url($rawVideoUrl);
+    if (!empty($videoMedia['src'])) {
+        $mediaSlides[] = [
+            'type'  => 'video',
+            'src'   => $videoMedia['src'],
+            'thumb' => '',
+        ];
+    }
 }
 
 foreach ($rawGallery as $img) {
@@ -493,6 +502,15 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             padding: 0;
         }
 
+        .review-item-block {
+            padding: 14px 0;
+            border-bottom: 1px solid #efe0d5;
+        }
+
+        .review-item-block:last-child {
+            border-bottom: none;
+        }
+
         @media (max-width: 767.98px) {
             .main-preview-card {
                 height: 240px;
@@ -548,8 +566,8 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                 <!-- ==================== KOLOM KIRI (8 KOLOM) ==================== -->
                 <div class="col-12 col-lg-8">
 
-                    <!-- Carousel Slider Gambar + Video YouTube -->
-                    <div id="assetDetailCarousel" class="carousel slide main-preview-card mb-3" data-bs-ride="carousel" data-bs-interval="4000">
+                    <!-- Carousel Slider Gambar + Video (Tanpa data-bs-ride agar tidak bentrok dengan video) -->
+                    <div id="assetDetailCarousel" class="carousel slide main-preview-card mb-3">
                         <div class="carousel-inner h-100">
                             <?php foreach ($mediaSlides as $index => $slide): ?>
                                 <div class="carousel-item <?= $index === 0 ? 'active' : '' ?> h-100" data-media-type="<?= htmlspecialchars($slide['type'], ENT_QUOTES, 'UTF-8') ?>">
@@ -569,6 +587,14 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                                                 <i class="bi bi-play-fill ms-1"></i>
                                             </button>
                                         </div>
+                                    <?php elseif ($slide['type'] === 'video'): ?>
+                                        <video class="w-100 h-100 direct-video-slide"
+                                               controls
+                                               preload="metadata"
+                                               style="object-fit: contain; background-color: #000000;">
+                                            <source src="<?= htmlspecialchars($slide['src'], ENT_QUOTES, 'UTF-8') ?>">
+                                            Browser Anda tidak mendukung pemutar video HTML5.
+                                        </video>
                                     <?php else: ?>
                                         <?php $slideAttrs = ($index === 0) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"'; ?>
                                         <img src="<?= htmlspecialchars($slide['src'], ENT_QUOTES, 'UTF-8') ?>"
@@ -583,16 +609,24 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                         </div>
                     </div>
 
-                    <!-- Thumbnail Galeri (Gambar + Thumbnail Video YouTube) -->
+                    <!-- Thumbnail Galeri (Gambar + Thumbnail Video) -->
                     <div class="row g-2 mb-4 thumb-row" style="max-width: 560px;">
                         <?php foreach ($mediaSlides as $index => $slide): ?>
                             <div class="col-3">
                                 <div class="thumb-card <?= $index === 0 ? 'active' : '' ?>" data-bs-target="#assetDetailCarousel" data-bs-slide-to="<?= $index ?>">
-                                    <img src="<?= htmlspecialchars($slide['thumb'], ENT_QUOTES, 'UTF-8') ?>" class="d-block w-100 h-100" style="object-fit: cover;" alt="Thumb <?= $index + 1 ?>">
-                                    <?php if ($slide['type'] === 'youtube'): ?>
-                                        <span class="thumb-video-play-badge" title="Putar Video Pratinjau">
-                                            <i class="bi bi-play-fill"></i>
-                                        </span>
+                                    <?php if ($slide['type'] === 'video'): ?>
+                                        <div class="w-100 h-100 d-flex align-items-center justify-content-center" style="background: #181418;">
+                                            <span class="thumb-video-play-badge" title="Putar Video Pratinjau">
+                                                <i class="bi bi-play-fill"></i>
+                                            </span>
+                                        </div>
+                                    <?php else: ?>
+                                        <img src="<?= htmlspecialchars($slide['thumb'], ENT_QUOTES, 'UTF-8') ?>" class="d-block w-100 h-100" style="object-fit: cover;" alt="Thumb <?= $index + 1 ?>">
+                                        <?php if ($slide['type'] === 'youtube'): ?>
+                                            <span class="thumb-video-play-badge" title="Putar Video Pratinjau">
+                                                <i class="bi bi-play-fill"></i>
+                                            </span>
+                                        <?php endif; ?>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -860,6 +894,67 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
     <script src="/assets/js/navbar-auth.js"></script>
     <script>
         let detailCarouselInstance = null;
+        let autoSlideTimer = null;
+        let isVideoPlaying = false;
+        let ytApiRequested = false;
+
+        function stopAutoSlide() {
+            if (autoSlideTimer !== null) {
+                clearInterval(autoSlideTimer);
+                autoSlideTimer = null;
+            }
+        }
+
+        function startAutoSlide() {
+            stopAutoSlide();
+            if (isVideoPlaying || !detailCarouselInstance) return;
+
+            const slideCount = document.querySelectorAll('#assetDetailCarousel .carousel-item').length;
+            if (slideCount <= 1) return;
+
+            autoSlideTimer = setInterval(() => {
+                if (!isVideoPlaying && detailCarouselInstance) {
+                    detailCarouselInstance.next();
+                }
+            }, 4500);
+        }
+
+        function bindYoutubePlayerState(iframeId) {
+            const attach = () => {
+                if (!window.YT || !window.YT.Player) return;
+                new window.YT.Player(iframeId, {
+                    events: {
+                        onStateChange: function(event) {
+                            if (event.data === window.YT.PlayerState.PLAYING || event.data === window.YT.PlayerState.BUFFERING) {
+                                isVideoPlaying = true;
+                                stopAutoSlide();
+                            } else if (event.data === window.YT.PlayerState.ENDED) {
+                                isVideoPlaying = false;
+                                startAutoSlide();
+                            }
+                        }
+                    }
+                });
+            };
+
+            if (window.YT && window.YT.Player) {
+                attach();
+                return;
+            }
+
+            const prevReady = window.onYouTubeIframeAPIReady;
+            window.onYouTubeIframeAPIReady = function() {
+                if (typeof prevReady === 'function') prevReady();
+                attach();
+            };
+
+            if (!ytApiRequested) {
+                ytApiRequested = true;
+                const tag = document.createElement('script');
+                tag.src = 'https://www.youtube.com/iframe_api';
+                document.head.appendChild(tag);
+            }
+        }
 
         function switchDetailTab(evt, tabId) {
             document.querySelectorAll('.detail-nav-tabs .tab-link').forEach(link => link.classList.remove('active'));
@@ -930,14 +1025,20 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
 
         function activateYoutubeFacade(wrapper) {
             if (!wrapper || wrapper.dataset.loaded === '1') return;
-            if (detailCarouselInstance) {
-                detailCarouselInstance.pause();
-            }
 
-            const embedSrc = wrapper.getAttribute('data-embed-src');
+            isVideoPlaying = true;
+            stopAutoSlide();
+
+            const rawSrc = wrapper.getAttribute('data-embed-src') || '';
+            const sep = rawSrc.includes('?') ? '&' : '?';
+            const embedSrc = rawSrc + sep + 'origin=' + encodeURIComponent(window.location.origin);
+            const iframeId = 'yt-detail-player-' + Date.now();
+
             wrapper.dataset.originalHtml = wrapper.innerHTML;
             wrapper.dataset.loaded = '1';
-            wrapper.innerHTML = `<iframe class="w-100 h-100 border-0" src="${embedSrc}" title="Video Pratinjau Aset" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+            wrapper.innerHTML = `<iframe id="${iframeId}" class="w-100 h-100 border-0" src="${embedSrc}" title="Video Pratinjau Aset" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+
+            bindYoutubePlayerState(iframeId);
         }
 
         document.addEventListener('DOMContentLoaded', function() {
@@ -945,10 +1046,22 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             const thumbCards = document.querySelectorAll('.thumb-row .thumb-card');
 
             if (detailCarousel) {
-                detailCarouselInstance = bootstrap.Carousel.getOrCreateInstance(detailCarousel, {
-                    interval: 4000,
-                    ride: 'carousel',
-                    pause: 'hover'
+                detailCarouselInstance = new bootstrap.Carousel(detailCarousel, {
+                    interval: false,
+                    ride: false,
+                    pause: false,
+                    wrap: true
+                });
+
+                detailCarousel.querySelectorAll('.direct-video-slide').forEach(video => {
+                    video.addEventListener('play', () => {
+                        isVideoPlaying = true;
+                        stopAutoSlide();
+                    });
+                    video.addEventListener('ended', () => {
+                        isVideoPlaying = false;
+                        startAutoSlide();
+                    });
                 });
 
                 detailCarousel.addEventListener('slide.bs.carousel', function(event) {
@@ -957,18 +1070,22 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                         thumbCards[event.to].classList.add('active');
                     }
 
-                    // Hentikan video YouTube jika berpindah ke slide lain & lanjutkan auto-slide
+                    // Hentikan video yang sedang diputar jika user klik thumbnail lain
                     detailCarousel.querySelectorAll('.youtube-lite-facade[data-loaded="1"]').forEach(facade => {
                         if (facade.dataset.originalHtml) {
                             facade.innerHTML = facade.dataset.originalHtml;
                             delete facade.dataset.loaded;
                         }
                     });
+                    detailCarousel.querySelectorAll('.direct-video-slide').forEach(video => {
+                        video.pause();
+                    });
 
-                    if (detailCarouselInstance) {
-                        detailCarouselInstance.cycle();
-                    }
+                    isVideoPlaying = false;
+                    startAutoSlide();
                 });
+
+                startAutoSlide();
             }
 
             if (window.location.hash === '#tab-ulasan' || window.location.hash === '#ulasan') {

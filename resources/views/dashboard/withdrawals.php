@@ -583,7 +583,11 @@ $defaultAccount    = $defaultAccount ?? [];
                             </button>
                         </div>
 
-                        <div class="wd-receipt-card">
+                        <div id="sellerProofImageWrap" class="mb-3 d-none text-center bg-white border rounded-3 p-2">
+                            <img id="sellerProofImage" src="" alt="Bukti Transfer" class="img-fluid rounded" style="max-height: 260px; object-fit: contain;">
+                        </div>
+
+                        <div class="wd-receipt-card" id="sellerReceiptFallbackCard">
                             <div class="wd-receipt-header">BUKTI TRANSFER - KLIKBCA BISNIS</div>
                             <div class="wd-receipt-status">
                                 <i class="bi bi-check2"></i>
@@ -788,23 +792,27 @@ $defaultAccount    = $defaultAccount ?? [];
                     document.getElementById('detStatusText').innerHTML = `Dana telah ditransfer. No. Referensi Mutasi: <strong>${escapeHtml(data.ref_number || '-')}</strong>`;
 
                     proofSection.classList.remove('d-none');
+
+                    const imgWrap = document.getElementById('sellerProofImageWrap');
+                    const imgEl   = document.getElementById('sellerProofImage');
+                    const cardEl  = document.getElementById('sellerReceiptFallbackCard');
+                    const isPdf   = data.proof_url && /\.pdf(\?|$)/i.test(data.proof_url);
+
+                    if (data.proof_url && !isPdf) {
+                        imgEl.src = data.proof_url;
+                        imgWrap.classList.remove('d-none');
+                        cardEl.classList.add('d-none');
+                    } else {
+                        imgEl.src = '';
+                        imgWrap.classList.add('d-none');
+                        cardEl.classList.remove('d-none');
+                    }
+
                     document.getElementById('proofRefNo').textContent        = ': ' + (data.ref_number || '-');
                     document.getElementById('proofDestAcc').textContent      = ': ' + (data.account_display || '-');
                     document.getElementById('proofAmount').textContent       = ': Rp ' + Number(data.nominal || 0).toLocaleString('id-ID') + ',00';
                     document.getElementById('proofNote').textContent         = ': PAYOUT INDOFX ' + data.id;
                     document.getElementById('proofVerifiedNote').textContent = `Diverifikasi oleh Admin Keuangan IndoFX • ${data.verified_at || data.created_short}`;
-                } else if (data.status === 'Gagal') {
-                    document.getElementById('detWdStatus').textContent = 'Gagal';
-                    bannerEl.className = 'wd-modal-status-banner is-failed';
-                    iconEl.className   = 'bi bi-file-earmark-x-fill fs-5 text-dark flex-shrink-0';
-                    document.getElementById('detStatusText').textContent = `${data.reject_reason || 'Rekening tujuan tidak valid.'} Saldo telah dikembalikan ke Saldo Anda.`;
-                    proofSection.classList.add('d-none');
-                } else {
-                    document.getElementById('detWdStatus').textContent = 'Menunggu Verifikasi';
-                    bannerEl.className = 'wd-modal-status-banner is-pending';
-                    iconEl.className   = 'bi bi-hourglass-split fs-5 text-dark flex-shrink-0';
-                    document.getElementById('detStatusText').textContent = 'Pengajuan sedang dalam antrean verifikasi.';
-                    proofSection.classList.add('d-none');
                 }
 
                 detailModal.show();

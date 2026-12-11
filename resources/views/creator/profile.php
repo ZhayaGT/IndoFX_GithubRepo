@@ -42,6 +42,9 @@ $safeExternalUrl = function (?string $url): string {
     return htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
 };
 
+// Email kontak publik murni dari seller_profiles.contact_email
+$publicContactEmail = trim((string) ($userData['contact_email'] ?? ''));
+
 // 7. Data Katalog / Library dari Database
 $assetsData  = $assetsList ?? [];
 $totalAssets = count($assetsData);
@@ -376,8 +379,8 @@ $avatarTextColor = $viewedIsSeller ? '#35211B' : '#7a1919';
                                         <i class="bi bi-github"></i> <span>Github</span>
                                     </a>
                                 <?php endif; ?>
-                                <?php if (!empty($userData['email'])): ?>
-                                    <a href="mailto:<?= htmlspecialchars($userData['email'], ENT_QUOTES, 'UTF-8') ?>" class="seller-social-link">
+                                <?php if ($publicContactEmail !== ''): ?>
+                                    <a href="mailto:<?= htmlspecialchars($publicContactEmail, ENT_QUOTES, 'UTF-8') ?>" class="seller-social-link">
                                         <i class="bi bi-envelope"></i> <span>Kontak E-Mail</span>
                                     </a>
                                 <?php endif; ?>
