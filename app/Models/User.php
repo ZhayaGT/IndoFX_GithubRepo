@@ -85,7 +85,7 @@ class User extends Model {
     // Mengambil user berdasarkan ID Internal (Untuk Session/Dashboard)
     public function getUserById($id) {
         $sql = "SELECT u.id, u.public_id, u.email, u.role, p.name, p.bio, 
-                       s.store_name, s.address, s.reason, s.portfolio_url, s.website_url, 
+                       s.store_name, s.contact_email, s.address, s.reason, s.portfolio_url, s.website_url, 
                        s.sample_asset_path, s.sample_asset_desc, s.status AS seller_status,
                        s.payout_number, s.payout_account_name
                 FROM users u
@@ -99,9 +99,10 @@ class User extends Model {
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    // Mengambil user berdasarkan UUID Publik (Untuk URL Publik)
+    // Mengambil user berdasarkan UUID Publik (Untuk URL Publik - menggunakan contact_email dari seller_profiles)
     public function getUserByPublicId($publicId) {
-        $sql = "SELECT u.id, u.public_id, u.email, u.role, p.name, p.bio, s.store_name, s.portfolio_url, s.website_url
+        $sql = "SELECT u.id, u.public_id, u.role, p.name, p.bio,
+                       s.store_name, s.contact_email, s.portfolio_url, s.website_url
                 FROM users u
                 LEFT JOIN user_profiles p ON u.id = p.user_id
                 LEFT JOIN seller_profiles s ON u.id = s.user_id
@@ -131,6 +132,7 @@ class User extends Model {
     public function updateSellerProfile($id, $data) {
         $sql = "UPDATE seller_profiles SET 
                 store_name = :store_name, 
+                contact_email = :contact_email,
                 address = :address,
                 reason = :reason,
                 portfolio_url = :portfolio_url,

@@ -14,7 +14,7 @@ $userName = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna')
 
 // Ambil data murni dari database (dikirim oleh ProfileController::dashboardProfile)
 $storeName         = (string) ($sellerProfile['store_name'] ?? $user['store_name'] ?? '');
-$contactEmail      = (string) ($sellerProfile['contact_email'] ?? $user['email'] ?? $_SESSION['email'] ?? '');
+$contactEmail      = (string) ($sellerProfile['contact_email'] ?? $user['contact_email'] ?? '');
 $bio               = (string) ($sellerProfile['bio'] ?? $user['bio'] ?? '');
 $portfolioUrl      = (string) ($sellerProfile['portfolio_url'] ?? $user['portfolio_url'] ?? '');
 $websiteUrl        = (string) ($sellerProfile['website_url'] ?? $user['website_url'] ?? '');
@@ -165,10 +165,11 @@ if ($initials === '') {
                                 value="<?= htmlspecialchars($storeName, ENT_QUOTES, 'UTF-8') ?>" maxlength="100" required>
                         </div>
                         <div class="col-12 col-md-6">
-                            <label for="contact_email" class="form-label form-field-label">Email Kontak*</label>
-                            <input type="email" class="form-control form-field-input bg-light" id="contact_email"
-                                value="<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>" readonly>
-                            <div class="form-text text-muted small">Email kontak mengikuti alamat email akun Anda.</div>
+                            <label for="contact_email" class="form-label form-field-label">Email Kontak Publik</label>
+                            <input type="email" class="form-control form-field-input" id="contact_email" name="contact_email"
+                                value="<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>"
+                                maxlength="120" placeholder="Contoh: halo@studioanda.com">
+                            <div class="form-text text-muted small">Email ini ditampilkan pada halaman profil publik toko Anda.</div>
                         </div>
                     </div>
 

@@ -165,7 +165,7 @@ class ProfileController extends Controller
 
         $sellerProfile = [
             'store_name'        => $user['store_name'] ?? $user['name'] ?? '',
-            'contact_email'     => $user['email'] ?? '',
+            'contact_email'     => $user['contact_email'] ?? '',
             'bio'               => $user['bio'] ?? '',
             'portfolio_url'     => $user['portfolio_url'] ?? '',
             'website_url'       => $user['website_url'] ?? '',
@@ -194,7 +194,7 @@ class ProfileController extends Controller
 
         $sellerProfile = [
             'store_name'          => $user['store_name'] ?? '',
-            'contact_email'       => $user['contact_email'] ?? $user['email'] ?? '',
+            'contact_email'       => $user['contact_email'] ?? '',
             'bio'                 => $user['bio'] ?? '',
             'portfolio_url'       => $user['portfolio_url'] ?? '',
             'website_url'         => $user['website_url'] ?? '',
@@ -266,10 +266,11 @@ class ProfileController extends Controller
             $stmtBio = $db->prepare("UPDATE user_profiles SET bio = :bio, updated_at = NOW() WHERE user_id = :id");
             $stmtBio->execute([':bio' => $bio, ':id' => $userId]);
 
-            // 2. Update data toko & pencairan dana di seller_profiles
+            // 2. Update data toko, contact_email & pencairan dana di seller_profiles
             $stmtSeller = $db->prepare("
                 UPDATE seller_profiles SET
                     store_name          = :store_name,
+                    contact_email       = :contact_email,
                     portfolio_url       = :portfolio_url,
                     website_url         = :website_url,
                     payout_number       = :payout_number,
@@ -279,6 +280,7 @@ class ProfileController extends Controller
             ");
             $stmtSeller->execute([
                 ':store_name'          => $storeName,
+                ':contact_email'       => $contactEmail !== '' ? $contactEmail : null,
                 ':portfolio_url'       => $portfolio,
                 ':website_url'         => $website,
                 ':payout_number'       => $danaNumber !== '' ? $danaNumber : null,
