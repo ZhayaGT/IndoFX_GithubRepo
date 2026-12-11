@@ -314,15 +314,7 @@ if ($profileInitials === '') {
     <nav class="navbar navbar-orange sticky-top">
         <div class="navbar-figma-container">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
-                    <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
-                    <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L20.66 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L3.34 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 4.5L16.5 7L12 9.5L7.5 7L12 4.5Z" fill="#FED7AA" stroke="#1A1A1A" stroke-width="1" stroke-linejoin="round" />
-                </svg>
-                <span class="brand-text">IndoFX</span>
+                <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
             </a>
 
             <div class="search-box-header d-none d-md-flex align-items-center">
@@ -496,17 +488,17 @@ if ($profileInitials === '') {
             const showCreatorStorefront = hasExplicitCreatorParam || Boolean(ownSellerProfile) || !isOwnProfile;
 
             if (showCreatorStorefront) {
-                const targetCreatorName = hasExplicitCreatorParam
-                    ? String(creatorParam).trim()
-                    : ((ownSellerProfile && ownSellerProfile.store_name) || initialProfileName || currentUserName);
+                const targetCreatorName = hasExplicitCreatorParam ?
+                    String(creatorParam).trim() :
+                    ((ownSellerProfile && ownSellerProfile.store_name) || initialProfileName || currentUserName);
 
                 const normTarget = targetCreatorName.toLowerCase();
 
                 // Cari detail profil toko kreator dari seluruh penyimpanan lokal
                 let matchedProfile = ownSellerProfile &&
-                    String(ownSellerProfile.store_name || '').toLowerCase() === normTarget
-                    ? ownSellerProfile
-                    : null;
+                    String(ownSellerProfile.store_name || '').toLowerCase() === normTarget ?
+                    ownSellerProfile :
+                    null;
 
                 if (!matchedProfile) {
                     Object.keys(localStorage).forEach(k => {
@@ -536,15 +528,15 @@ if ($profileInitials === '') {
                     }) || null;
                 } catch (e) {}
 
-                const displayStoreName = (matchedProfile && matchedProfile.store_name)
-                    ? matchedProfile.store_name
-                    : targetCreatorName;
+                const displayStoreName = (matchedProfile && matchedProfile.store_name) ?
+                    matchedProfile.store_name :
+                    targetCreatorName;
 
-                const displayBio = (matchedProfile && matchedProfile.bio)
-                    ? matchedProfile.bio
-                    : ((matchedRequest && matchedRequest.reason)
-                        ? matchedRequest.reason
-                        : 'Pengembang aset visual & VFX untuk Unity Engine di IndoFX Marketplace.');
+                const displayBio = (matchedProfile && matchedProfile.bio) ?
+                    matchedProfile.bio :
+                    ((matchedRequest && matchedRequest.reason) ?
+                        matchedRequest.reason :
+                        'Pengembang aset visual & VFX untuk Unity Engine di IndoFX Marketplace.');
 
                 document.title = displayStoreName + ' - IndoFX';
                 document.getElementById('creatorNameText').innerText = displayStoreName;
@@ -604,8 +596,8 @@ if ($profileInitials === '') {
                         matchedRequest && matchedRequest.name,
                         matchedRequest && matchedRequest.full_name
                     ]
-                        .map(v => String(v || '').trim().toLowerCase())
-                        .filter(Boolean)
+                    .map(v => String(v || '').trim().toLowerCase())
+                    .filter(Boolean)
                 );
 
                 function belongsToCreator(item) {
@@ -657,9 +649,8 @@ if ($profileInitials === '') {
                     container.innerHTML = creatorAssets.map(asset => {
                         const title = asset.title || 'Aset Game';
                         const category = asset.category || 'VFX Partikel';
-                        const pipes = Array.isArray(asset.pipelines) && asset.pipelines.length > 0
-                            ? asset.pipelines
-                            : [asset.pipeline || asset.render_pipeline || 'URP'];
+                        const pipes = Array.isArray(asset.pipelines) && asset.pipelines.length > 0 ?
+                            asset.pipelines : [asset.pipeline || asset.render_pipeline || 'URP'];
                         const primaryPipe = pipes[0] || 'URP';
                         const numericPrice = resolveNumericPrice(asset.price_num !== undefined ? asset.price_num : asset.price);
 
@@ -788,7 +779,9 @@ if ($profileInitials === '') {
                     const resolvedImg = asset.image ||
                         imageMap.get(String(asset.id || '').toLowerCase()) ||
                         imageMap.get(String(title).toLowerCase().trim()) || '';
-                    const enriched = Object.assign({}, asset, { image: resolvedImg });
+                    const enriched = Object.assign({}, asset, {
+                        image: resolvedImg
+                    });
                     const detailUrl = `/asset/detail?id=${encodeURIComponent(asset.id || '1')}&title=${encodeURIComponent(title)}`;
 
                     return `

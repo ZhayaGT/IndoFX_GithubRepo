@@ -522,9 +522,9 @@ if ($initials === '') {
         </defs>
     </svg>
 
-    <!-- Header Navbar Sesuai Figma (Logo + Cart dengan Badge + Profil Dinamis) -->
+    <!-- Header Navbar Sesuai Figma (Sejajar dengan Katalog) -->
     <nav class="navbar-figma-cart">
-        <div class="container-figma d-flex justify-content-between align-items-center w-100">
+        <div class="navbar-figma-container">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
                 <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
             </a>
