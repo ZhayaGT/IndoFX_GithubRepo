@@ -5,8 +5,10 @@ namespace IndoFX\Controllers;
 use IndoFX\Core\Controller;
 use IndoFX\Models\Asset;
 
-class CatalogController extends Controller {
-    public function explore() {
+class CatalogController extends Controller
+{
+    public function explore()
+    {
         $assetModel = new Asset();
 
         $isFree = ((isset($_GET['is_free']) && (string) $_GET['is_free'] === '1') ||

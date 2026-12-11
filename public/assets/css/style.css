@@ -1904,19 +1904,25 @@ input[type="file"].form-control-custom::file-selector-button:hover {
   }
 
   .library-actions-wrap,
-  #libraryMobilePaging,
+  .library-pagination-controls,
   .filter-nav-tabs {
     flex-wrap: wrap;
   }
 
   .library-actions-wrap button,
   .filter-nav-tabs .filter-tab-btn,
-  #libraryPrev,
-  #libraryNext {
+  .library-pagination-controls .lib-page-btn {
     min-height: 44px;
   }
 
   .library-actions-wrap button {
     white-space: normal;
   }
+}
+
+.indofx-brand-logo {
+  width: auto;
+  height: 32px;
+  max-width: 140px;
+  object-fit: contain;
 }

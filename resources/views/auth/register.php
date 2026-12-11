@@ -25,15 +25,19 @@
             padding: 12px 0 !important;
         }
 
-        .navbar-orange .container-figma {
+        .navbar-orange .navbar-figma-container {
             display: flex !important;
             justify-content: flex-start !important;
             align-items: center !important;
             width: 100% !important;
+            max-width: 100% !important;
+            padding: 0 100px !important;
+            margin: 0 !important;
         }
 
         .navbar-orange .navbar-brand {
             margin: 0 !important;
+            padding: 0 !important;
             display: flex !important;
             align-items: center !important;
         }
@@ -76,19 +80,11 @@
 
 <body>
 
-    <!-- Navbar Auth (Logo di Kiri) -->
+    <!-- Navbar Auth (Logo Rata Kiri Sesuai Navbar Utama) -->
     <nav class="navbar navbar-orange sticky-top">
-        <div class="container-figma">
-            <a class="navbar-brand gap-2 text-decoration-none" href="/">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
-                    <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
-                    <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L20.66 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L3.34 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 4.5L16.5 7L12 9.5L7.5 7L12 4.5Z" fill="#FED7AA" stroke="#1A1A1A" stroke-width="1" stroke-linejoin="round" />
-                </svg>
-                <span class="brand-text text-white fw-bold">IndoFX</span>
+        <div class="navbar-figma-container">
+            <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
+                <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
             </a>
         </div>
     </nav>

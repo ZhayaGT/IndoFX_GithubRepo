@@ -368,8 +368,8 @@ body.admin-body {
 }
 
 .table-admin thead th {
-  background-color: #f2eae3;
-  color: #4a3b32;
+  background-color: #ed6b1d;
+  color: #24150d;
   font-weight: 700;
   font-size: 0.74rem;
   padding: 10px 14px;
@@ -1144,11 +1144,6 @@ body.admin-body {
     overflow-x: auto;
   }
 
-  .table-admin thead th {
-    background-color: #ed6b1d;
-    color: #24150d;
-    vertical-align: middle;
-  }
 }
 
 @media (max-width: 768px) {
@@ -1756,4 +1751,19 @@ body.admin-body {
   background-color: #fef2f2;
   border-color: #dc2626;
   color: #dc2626;
+}
+
+.admin-date-sort {
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+@media (max-width: 991.98px) {
+  .admin-date-sort {
+    min-height: 44px;
+  }
 }

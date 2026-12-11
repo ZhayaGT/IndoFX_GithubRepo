@@ -5,8 +5,10 @@ namespace IndoFX\Controllers;
 use IndoFX\Core\Controller;
 use IndoFX\Models\Asset;
 
-class HomeController extends Controller {
-    public function index() {
+class HomeController extends Controller
+{
+    public function index()
+    {
         // 1. Inisialisasi model Asset
         $assetModel = new Asset();
 

@@ -37,15 +37,7 @@ $revenueFormatted  = $totalRevenue >= 1000000
     <nav class="navbar navbar-admin sticky-top">
         <div class="navbar-admin-container">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/admin/dashboard">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
-                    <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
-                    <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L20.66 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L3.34 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 4.5L16.5 7L12 9.5L7.5 7L12 4.5Z" fill="#FED7AA" stroke="#1A1A1A" stroke-width="1" stroke-linejoin="round" />
-                </svg>
-                <span class="brand-text text-white fw-bold fs-6">IndoFX</span>
+                <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
             </a>
 
             <div class="admin-dropdown-wrap">
@@ -169,7 +161,11 @@ $revenueFormatted  = $totalRevenue >= 1000000
                                 <th scope="col" class="cell-nowrap">Penjual / Studio</th>
                                 <th scope="col" class="cell-nowrap">Versi Unity</th>
                                 <th scope="col" class="cell-nowrap">Harga</th>
-                                <th scope="col" class="cell-nowrap">Tanggal Masuk &darr;</th>
+                                <th scope="col" class="cell-nowrap" aria-sort="descending">
+                                    <button type="button" class="admin-date-sort" data-sort-visible-dates title="Urutkan tanggal di halaman ini">
+                                        Tanggal Masuk <span aria-hidden="true">&darr;</span>
+                                    </button>
+                                </th>
                                 <th scope="col" class="cell-nowrap">Status Moderasi</th>
                                 <th scope="col" class="text-end pe-3 cell-nowrap">Aksi Peninjauan</th>
                             </tr>
@@ -190,7 +186,7 @@ $revenueFormatted  = $totalRevenue >= 1000000
                                     $isRejected  = ($item['status'] === 'Ditolak');
                                     $publicUrl   = '/asset/detail?id=' . urlencode((string) ($item['public_id'] ?: $item['id']));
                                     ?>
-                                    <tr>
+                                    <tr data-sort-date="<?= (int) strtotime($item['date_text']) ?>">
                                         <td>
                                             <div class="d-inline-flex align-items-center gap-2 flex-nowrap">
                                                 <span class="fw-bold text-dark text-nowrap"><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></span>
@@ -279,6 +275,7 @@ $revenueFormatted  = $totalRevenue >= 1000000
             }
         });
     </script>
+    <script src="/assets/js/admin-date-sort.js" defer></script>
 </body>
 
 </html>

@@ -5,10 +5,12 @@ namespace IndoFX\Models;
 use IndoFX\Core\Model;
 use PDO;
 
-class Asset extends Model {
+class Asset extends Model
+{
     // Halaman beranda
     // Mengambil 4 aset terbaru untuk section "Aset CG & VFX Terbaru"
-    public function getLatestAssets($limit = 4) {
+    public function getLatestAssets($limit = 4)
+    {
         $sql = "SELECT a.*,
                        (SELECT ai.image_path FROM asset_images ai WHERE ai.asset_id = a.id ORDER BY ai.sort_order ASC, ai.id ASC LIMIT 1) AS thumbnail,
                        COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
@@ -29,7 +31,8 @@ class Asset extends Model {
     }
 
     // Mengambil 4 aset gratis untuk section "Aset Gratis Unggulan"
-    public function getFreeAssets($limit = 4) {
+    public function getFreeAssets($limit = 4)
+    {
         $sql = "SELECT a.*,
                        (SELECT ai.image_path
                         FROM asset_images ai
@@ -56,7 +59,8 @@ class Asset extends Model {
 
     // Halaman Explore
     // Mengambil daftar seluruh kategori langsung dari tabel categories
-    public function getAvailableCategories(): array {
+    public function getAvailableCategories(): array
+    {
         $sql = "SELECT id, name, slug
                 FROM categories
                 WHERE slug IS NOT NULL AND TRIM(slug) <> ''
@@ -66,7 +70,8 @@ class Asset extends Model {
     }
 
     // Mengambil daftar versi Unity unik dari aset yang terpublikasi
-    public function getAvailableUnityVersions(): array {
+    public function getAvailableUnityVersions(): array
+    {
         $sql = "SELECT DISTINCT TRIM(a.unity_version) AS unity_version
                 FROM assets a
                 LEFT JOIN users u ON a.seller_id = u.id
@@ -81,7 +86,8 @@ class Asset extends Model {
     }
 
     // Helper pembangun klausa WHERE agar getFilteredAssets & getTotalFilteredAssetsCount selalu sinkron
-    private function buildFilterWhere(array $filters, array &$params): string {
+    private function buildFilterWhere(array $filters, array &$params): string
+    {
         $where = " WHERE LOWER(a.status) IN ('published', 'approved')
                      AND a.deleted_at IS NULL
                      AND (u.is_active IS NULL OR u.is_active = TRUE)";
@@ -151,7 +157,8 @@ class Asset extends Model {
     }
 
     // Mengambil semua data aset, diurutkan dari yang terbaru untuk ditampilkan pada halaman explore
-    public function getAllAssets() {
+    public function getAllAssets()
+    {
         $sql = "SELECT a.*,
                        (SELECT ai.image_path
                         FROM asset_images ai
@@ -173,7 +180,8 @@ class Asset extends Model {
         return $stmt->fetchAll();
     }
 
-    public function getFilteredAssets($filters = []) {
+    public function getFilteredAssets($filters = [])
+    {
         $sql = "SELECT a.*,
                        c.name AS category_name,
                        c.slug AS category_slug,
@@ -222,7 +230,8 @@ class Asset extends Model {
     }
 
     // Menghitung total keseluruhan aset yang lolos filter
-    public function getTotalFilteredAssetsCount($filters = []) {
+    public function getTotalFilteredAssetsCount($filters = [])
+    {
         $sql = "SELECT COUNT(a.id) as total
                 FROM assets a
                 LEFT JOIN categories c ON a.category_id = c.id
@@ -244,7 +253,8 @@ class Asset extends Model {
 
     // Halaman Detail Aset
     // Mengambil satu aset beserta nama toko penjual dan kategori berdasarkan public_id (UUID)
-    public function getAssetById($publicId, ?int $viewerUserId = null, string $viewerRole = '') {
+    public function getAssetById($publicId, ?int $viewerUserId = null, string $viewerRole = '')
+    {
         if (!is_string($publicId) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $publicId)) {
             return false;
         }
@@ -284,7 +294,8 @@ class Asset extends Model {
     }
 
     // Mengambil semua path gambar untuk galeri berdasarkan ID aset
-    public function getAssetGallery($assetId) {
+    public function getAssetGallery($assetId)
+    {
         $sql = "SELECT image_path
                 FROM asset_images
                 WHERE asset_id = :asset_id
@@ -297,10 +308,11 @@ class Asset extends Model {
     }
 
     // Mengambil semua format/ekstensi file unik dari tabel asset_files
-    public function getAssetFileFormats($assetId) {
-        $sql = "SELECT DISTINCT extension 
-                FROM asset_files 
-                WHERE asset_id = :asset_id 
+    public function getAssetFileFormats($assetId)
+    {
+        $sql = "SELECT DISTINCT extension
+                FROM asset_files
+                WHERE asset_id = :asset_id
                 AND extension IS NOT NULL";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':asset_id', $assetId, PDO::PARAM_INT);
@@ -322,8 +334,9 @@ class Asset extends Model {
     }
 
     // Mengambil semua aset milik penjual tertentu untuk halaman Profil Publik
-    public function getAssetsBySellerId($sellerId) {
-        $sql = "SELECT 
+    public function getAssetsBySellerId($sellerId)
+    {
+        $sql = "SELECT
                     a.id,
                     a.public_id,
                     a.title,
@@ -331,16 +344,16 @@ class Asset extends Model {
                     a.render_pipeline,
                     COALESCE(sp.store_name, up.name, 'Kreator IndoFX') AS seller_name,
                     (
-                        SELECT ai.image_path 
-                        FROM asset_images ai 
-                        WHERE ai.asset_id = a.id 
-                        ORDER BY ai.sort_order ASC, ai.id ASC 
+                        SELECT ai.image_path
+                        FROM asset_images ai
+                        WHERE ai.asset_id = a.id
+                        ORDER BY ai.sort_order ASC, ai.id ASC
                         LIMIT 1
                     ) AS thumbnail
                 FROM assets a
                 LEFT JOIN seller_profiles sp ON a.seller_id = sp.user_id
                 LEFT JOIN user_profiles up ON a.seller_id = up.user_id
-                WHERE a.seller_id = :seller_id 
+                WHERE a.seller_id = :seller_id
                   AND LOWER(a.status) IN ('published', 'approved')
                   AND a.deleted_at IS NULL
                 ORDER BY a.created_at DESC";
@@ -352,7 +365,8 @@ class Asset extends Model {
     }
 
     // Mengambil data aset berdasarkan ID internal (angka / INT8)
-    public function getAssetByInternalId($id) {
+    public function getAssetByInternalId($id)
+    {
         $sql = "SELECT a.*,
                        u.public_id AS seller_public_id,
                        u.email AS seller_email,
