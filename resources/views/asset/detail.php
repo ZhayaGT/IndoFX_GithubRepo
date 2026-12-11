@@ -118,8 +118,54 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
             overflow: hidden;
             border: 1.5px solid var(--indofx-border);
             background-color: #181418;
-            height: 420px;
+            height: 360px;
             width: 100%;
+        }
+
+        .asset-detail-layout {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .asset-detail-layout > * {
+            min-width: 0;
+        }
+
+        @media (min-width: 992px) {
+            .asset-detail-layout {
+                grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+                grid-template-areas:
+                    "preview purchase"
+                    "thumbnails ."
+                    "details .";
+                gap: 1rem 1.5rem;
+            }
+
+            .asset-detail-preview {
+                grid-area: preview;
+                position: relative;
+                min-height: 420px;
+            }
+
+            .asset-detail-preview .main-preview-card {
+                position: absolute;
+                inset: 0;
+                height: 100%;
+            }
+
+            .asset-detail-thumbnails { grid-area: thumbnails; }
+            .asset-detail-purchase { grid-area: purchase; display: flex; }
+            .asset-detail-content { grid-area: details; }
+
+            .asset-purchase-card {
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+            }
+
+            .asset-purchase-card #actionButtonWrapper {
+                margin-top: auto;
+            }
         }
 
         .thumb-gallery-row {
@@ -553,13 +599,10 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
     <!-- 2. Main Content Detail Area -->
     <main class="content-detail-wrapper py-4">
         <div class="container-figma">
-            <div class="row g-4 align-items-start">
-
-                <!-- ==================== KOLOM KIRI (8 KOLOM) ==================== -->
-                <div class="col-12 col-lg-8">
-
+            <div class="asset-detail-layout">
+                <div class="asset-detail-preview">
                     <!-- Carousel Slider Gambar + Video (Tanpa data-bs-ride agar tidak bentrok dengan video) -->
-                    <div id="assetDetailCarousel" class="carousel slide main-preview-card mb-3">
+                    <div id="assetDetailCarousel" class="carousel slide main-preview-card">
                         <div class="carousel-inner h-100">
                             <?php foreach ($mediaSlides as $index => $slide): ?>
                                 <div class="carousel-item <?= $index === 0 ? 'active' : '' ?> h-100" data-media-type="<?= htmlspecialchars($slide['type'], ENT_QUOTES, 'UTF-8') ?>">
@@ -600,9 +643,10 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                             <?php endforeach; ?>
                         </div>
                     </div>
-
+                </div>
+                <div class="asset-detail-thumbnails">
                     <!-- Thumbnail Galeri (Gambar + Thumbnail Video) -->
-                    <div class="row g-2 mb-4 thumb-row" style="max-width: 560px;">
+                    <div class="row g-2 thumb-row" style="max-width: 560px;">
                         <?php foreach ($mediaSlides as $index => $slide): ?>
                             <div class="col-3">
                                 <div class="thumb-card <?= $index === 0 ? 'active' : '' ?>" data-bs-target="#assetDetailCarousel" data-bs-slide-to="<?= $index ?>">
@@ -624,7 +668,100 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                             </div>
                         <?php endforeach; ?>
                     </div>
+                </div>
+                <div class="asset-detail-purchase">
+                    <div class="asset-purchase-card p-4">
+                        <span class="asset-category-tag d-block mb-1"><?= mb_strtoupper(htmlspecialchars((string) ($categoryLabel ?? 'KATEGORI'), ENT_QUOTES, 'UTF-8')) ?></span>
+                        <h2 class="asset-detail-title mb-1"><?= htmlspecialchars((string) ($asset['title'] ?? 'Judul Aset'), ENT_QUOTES, 'UTF-8') ?></h2>
+                        <p class="detail-creator-line mb-3">
+                            Oleh <a href="/creator/profile?id=<?= htmlspecialchars((string) ($asset['seller_public_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" class="creator-link fw-bold">
+                                <?= htmlspecialchars((string) ($asset['seller_name'] ?? 'Studio Kreator'), ENT_QUOTES, 'UTF-8') ?>
+                            </a>
+                        </p>
 
+                        <?php if (empty($isOwned)): ?>
+                            <span class="price-label-text d-block">Harga Aset</span>
+                            <h3 class="price-amount-text">
+                                <?= $isGratis ? 'Gratis' : 'Rp' . number_format($numericPrice, 0, ',', '.') ?>
+                            </h3>
+                        <?php endif; ?>
+
+                        <div class="specs-table-box">
+                            <div class="spec-item-row">
+                                <span class="label-col">Versi Unity</span>
+                                <?php $unityVersion = $asset['unity_version'] ?? ($detail['unity_versions'] ?? 'Semua Versi'); ?>
+                                <span class="val-col"><?= htmlspecialchars((string) $unityVersion, ENT_QUOTES, 'UTF-8') ?></span>
+                            </div>
+                            <div class="spec-item-row">
+                                <span class="label-col">Render Pipeline</span>
+                                <?php
+                                $pipelineData = $asset['render_pipeline'] ?? ($detail['pipelines'] ?? ['Any']);
+                                $pipelineText = is_array($pipelineData) ? implode(', ', $pipelineData) : (string) $pipelineData;
+                                ?>
+                                <span class="val-col"><?= htmlspecialchars($pipelineText, ENT_QUOTES, 'UTF-8') ?></span>
+                            </div>
+                            <div class="spec-item-row">
+                                <span class="label-col">Format File</span>
+                                <span class="val-col"><?= htmlspecialchars((string) ($detail['file_format'] ?? '.unitypackage'), ENT_QUOTES, 'UTF-8') ?></span>
+                            </div>
+                            <?php if (empty($isOwned)): ?>
+                                <div class="spec-item-row">
+                                    <span class="label-col">Lisensi</span>
+                                    <span class="val-col" id="displayLicense"><?= htmlspecialchars((string) ($asset['lisensi'] ?? ($detail['license'] ?? 'Standard Commercial')), ENT_QUOTES, 'UTF-8') ?></span>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <div id="actionButtonWrapper" class="d-grid gap-2">
+                            <?php if ($isSellerSelf): ?>
+                                <a href="/dashboard/add-asset?edit_id=<?= (int) ($asset['id'] ?? 0) ?>" class="btn-figma-add-cart-outline">
+                                    Kelola Aset Anda
+                                </a>
+
+                            <?php elseif (!empty($isOwned)): ?>
+                                <a href="/library/download?id=<?= urlencode((string) ($asset['id'] ?? '')) ?>" class="btn-download-package">
+                                    <i class="bi bi-download"></i>
+                                    <span>Unduh</span>
+                                </a>
+
+                            <?php elseif ($isGratis): ?>
+                                <?php if ($isLoggedIn): ?>
+                                    <button type="button" id="btnDownloadFree" class="btn-download-package" onclick="claimAndDownload(<?= (int) ($asset['id'] ?? 0) ?>)">
+                                        <i class="bi bi-download"></i>
+                                        <span>Unduh</span>
+                                    </button>
+                                    <button type="button" id="btnClaimLibrary" class="btn-figma-free-library" onclick="claimToLibrary(<?= (int) ($asset['id'] ?? 0) ?>)">
+                                        Tambahkan ke Library
+                                    </button>
+                                <?php else: ?>
+                                    <a href="/login" class="btn-figma-guest-login">
+                                        <span class="link-masuk">Masuk</span>&nbsp;untuk menambahkan ke Library
+                                    </a>
+                                <?php endif; ?>
+
+                            <?php else: ?>
+                                <?php $checkoutUrl = '/checkout?' . http_build_query(['asset_id' => $asset['public_id'] ?? '']); ?>
+                                <a href="<?= $isLoggedIn ? htmlspecialchars($checkoutUrl, ENT_QUOTES, 'UTF-8') : '/login' ?>" class="btn-figma-buy-orange" id="btnBuyPrimary">
+                                    Beli
+                                </a>
+
+                                <?php if ($isLoggedIn): ?>
+                                    <form action="/cart/add" method="POST" class="d-grid m-0 p-0">
+                                        <input type="hidden" name="asset_id" value="<?= (int) ($asset['id'] ?? 0) ?>">
+                                        <button type="submit" class="btn-figma-add-cart-outline">
+                                            Tambahkan ke Keranjang
+                                        </button>
+                                    </form>
+                                <?php else: ?>
+                                    <a href="/login" class="btn-figma-add-cart-outline">
+                                        Tambahkan ke Keranjang
+                                    </a>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+                <div class="asset-detail-content">
                     <!-- Tab Navigasi Konten -->
                     <div class="detail-nav-tabs d-flex align-items-center gap-4 mb-3">
                         <a href="javascript:void(0)" class="tab-link active" onclick="switchDetailTab(event, 'tab-deskripsi')">Deskripsi</a>
@@ -762,100 +899,6 @@ $fileFormat   = (string) ($detail['file_format'] ?? '.unitypackage');
                             <?php endif; ?>
                         </div>
 
-                    </div>
-                </div>
-
-                <!-- ==================== KOLOM KANAN (4 KOLOM) ==================== -->
-                <div class="col-12 col-lg-4">
-                    <div class="asset-purchase-card p-4">
-                        <span class="asset-category-tag d-block mb-1"><?= mb_strtoupper(htmlspecialchars((string) ($categoryLabel ?? 'KATEGORI'), ENT_QUOTES, 'UTF-8')) ?></span>
-                        <h2 class="asset-detail-title mb-1"><?= htmlspecialchars((string) ($asset['title'] ?? 'Judul Aset'), ENT_QUOTES, 'UTF-8') ?></h2>
-                        <p class="detail-creator-line mb-3">
-                            Oleh <a href="/creator/profile?id=<?= htmlspecialchars((string) ($asset['seller_public_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" class="creator-link fw-bold">
-                                <?= htmlspecialchars((string) ($asset['seller_name'] ?? 'Studio Kreator'), ENT_QUOTES, 'UTF-8') ?>
-                            </a>
-                        </p>
-
-                        <?php if (empty($isOwned)): ?>
-                            <span class="price-label-text d-block">Harga Aset</span>
-                            <h3 class="price-amount-text">
-                                <?= $isGratis ? 'Gratis' : 'Rp' . number_format($numericPrice, 0, ',', '.') ?>
-                            </h3>
-                        <?php endif; ?>
-
-                        <div class="specs-table-box">
-                            <div class="spec-item-row">
-                                <span class="label-col">Versi Unity</span>
-                                <?php $unityVersion = $asset['unity_version'] ?? ($detail['unity_versions'] ?? 'Semua Versi'); ?>
-                                <span class="val-col"><?= htmlspecialchars((string) $unityVersion, ENT_QUOTES, 'UTF-8') ?></span>
-                            </div>
-                            <div class="spec-item-row">
-                                <span class="label-col">Render Pipeline</span>
-                                <?php
-                                $pipelineData = $asset['render_pipeline'] ?? ($detail['pipelines'] ?? ['Any']);
-                                $pipelineText = is_array($pipelineData) ? implode(', ', $pipelineData) : (string) $pipelineData;
-                                ?>
-                                <span class="val-col"><?= htmlspecialchars($pipelineText, ENT_QUOTES, 'UTF-8') ?></span>
-                            </div>
-                            <div class="spec-item-row">
-                                <span class="label-col">Format File</span>
-                                <span class="val-col"><?= htmlspecialchars((string) ($detail['file_format'] ?? '.unitypackage'), ENT_QUOTES, 'UTF-8') ?></span>
-                            </div>
-                            <?php if (empty($isOwned)): ?>
-                                <div class="spec-item-row">
-                                    <span class="label-col">Lisensi</span>
-                                    <span class="val-col" id="displayLicense"><?= htmlspecialchars((string) ($asset['lisensi'] ?? ($detail['license'] ?? 'Standard Commercial')), ENT_QUOTES, 'UTF-8') ?></span>
-                                </div>
-                            <?php endif; ?>
-                        </div>
-
-                        <div id="actionButtonWrapper" class="d-grid gap-2">
-                            <?php if ($isSellerSelf): ?>
-                                <a href="/dashboard/add-asset?edit_id=<?= (int) ($asset['id'] ?? 0) ?>" class="btn-figma-add-cart-outline">
-                                    Kelola Aset Anda
-                                </a>
-
-                            <?php elseif (!empty($isOwned)): ?>
-                                <a href="/library/download?id=<?= urlencode((string) ($asset['id'] ?? '')) ?>" class="btn-download-package">
-                                    <i class="bi bi-download"></i>
-                                    <span>Unduh</span>
-                                </a>
-
-                            <?php elseif ($isGratis): ?>
-                                <?php if ($isLoggedIn): ?>
-                                    <button type="button" id="btnDownloadFree" class="btn-download-package" onclick="claimAndDownload(<?= (int) ($asset['id'] ?? 0) ?>)">
-                                        <i class="bi bi-download"></i>
-                                        <span>Unduh</span>
-                                    </button>
-                                    <button type="button" id="btnClaimLibrary" class="btn-figma-free-library" onclick="claimToLibrary(<?= (int) ($asset['id'] ?? 0) ?>)">
-                                        Tambahkan ke Library
-                                    </button>
-                                <?php else: ?>
-                                    <a href="/login" class="btn-figma-guest-login">
-                                        <span class="link-masuk">Masuk</span>&nbsp;untuk menambahkan ke Library
-                                    </a>
-                                <?php endif; ?>
-
-                            <?php else: ?>
-                                <?php $checkoutUrl = '/checkout?' . http_build_query(['asset_id' => $asset['public_id'] ?? '']); ?>
-                                <a href="<?= $isLoggedIn ? htmlspecialchars($checkoutUrl, ENT_QUOTES, 'UTF-8') : '/login' ?>" class="btn-figma-buy-orange" id="btnBuyPrimary">
-                                    Beli
-                                </a>
-
-                                <?php if ($isLoggedIn): ?>
-                                    <form action="/cart/add" method="POST" class="d-grid m-0 p-0">
-                                        <input type="hidden" name="asset_id" value="<?= (int) ($asset['id'] ?? 0) ?>">
-                                        <button type="submit" class="btn-figma-add-cart-outline">
-                                            Tambahkan ke Keranjang
-                                        </button>
-                                    </form>
-                                <?php else: ?>
-                                    <a href="/login" class="btn-figma-add-cart-outline">
-                                        Tambahkan ke Keranjang
-                                    </a>
-                                <?php endif; ?>
-                            <?php endif; ?>
-                        </div>
                     </div>
                 </div>
             </div>

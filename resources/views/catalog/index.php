@@ -118,9 +118,9 @@
 
                 <div class="col-lg-6">
                     <div class="hero-image-wrapper">
-                        <svg class="w-100 h-100 d-block" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
-                            <use href="#castle-sunset-art" />
-                        </svg>
+                        <img src="/assets/img/hero-game-assets.jpeg"
+                            alt="Koleksi aset game 3D IndoFX" width="2688" height="1512"
+                            class="w-100 h-100 d-block" style="object-fit: cover;" fetchpriority="high">
                     </div>
                 </div>
 
