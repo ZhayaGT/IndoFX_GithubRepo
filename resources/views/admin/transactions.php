@@ -380,6 +380,7 @@ $sellerPct      = (float) ($sellerPercent ?? 85);
         </div>
     </div>
 
+    <!-- Footer IndoFX -->
     <footer class="footer-main">
         <div class="container-figma">
             <div class="footer-center-content">
@@ -387,10 +388,10 @@ $sellerPct      = (float) ($sellerPercent ?? 85);
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">

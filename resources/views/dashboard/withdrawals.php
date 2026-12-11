@@ -621,7 +621,7 @@ $defaultAccount    = $defaultAccount ?? [];
             </div>
         </div>
     </div>
-
+    
     <!-- 3. Footer -->
     <footer class="footer-main" id="tentang">
         <div class="container-figma">
@@ -632,8 +632,8 @@ $defaultAccount    = $defaultAccount ?? [];
                 </p>
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">

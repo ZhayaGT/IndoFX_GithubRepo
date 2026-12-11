@@ -160,6 +160,27 @@ $existingSampleName = $existingSamplePath !== '' ? basename($existingSamplePath)
             </form>
         </div>
     </main>
+    
+    <!-- Footer IndoFX -->
+    <footer class="footer-main">
+        <div class="container-figma">
+            <div class="footer-center-content">
+                <h5 class="footer-brand-title-center">IndoFX</h5>
+                <p class="footer-brand-desc-center">
+                    Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
+                </p>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
+                </div>
+            </div>
+            <div class="footer-bottom-bar">
+                <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>
+                <span>Dibuat dengan bangga untuk Game Developer Indonesia</span>
+            </div>
+        </div>
+    </footer>
 
     <!-- MODAL POPUP: SYARAT DAN KETENTUAN -->
     <div class="modal fade" id="modalTerms" tabindex="-1" aria-hidden="true">
@@ -184,19 +205,24 @@ $existingSampleName = $existingSamplePath !== '' ? basename($existingSamplePath)
 
                     <div class="terms-text-box">
                         <p class="mb-3">
-                            Lorem ipsum dolor sit amet consectetur. Tempus pretium quisque tellus rhoncus. Elementum rutrum augue gravida arcu. Porttitor convallis gravida feugiat proin. Vitae a non pulvinar sagittis proin. Feugiat turpis metus sed amet tellus accumsan. Diam tellus id phasellus volutpat augue sit et adipiscing sagittis. Dictum tellus vel eget faucibus mi. Vestibulum ultrices nunc phasellus pellentesque nisl eget. Mauris tincidunt habitant vulputate at donec id adipiscing volutpat diam. Tempor ut blandit nunc elementum nunc in quam congue. Orci mattis massa sed ultrices et. Aliquam adipiscing risus egestas adipiscing urna ac. Quam augue dictum dictumst elit elementum. A sed interdum duis sed ornare arcu tincidunt maecenas.
+                            <strong>1. Kelayakan dan Verifikasi Akun Penjual</strong><br>
+                            Calon penjual wajib mengisi data identitas toko, alamat domisili yang valid, serta mengunggah contoh karya aset CG/VFX dalam format arsip <code>.zip</code> untuk ditinjau oleh tim Administrator IndoFX. Status akun penjual hanya akan aktif setelah pengajuan dinyatakan lolos proses kurasi dan verifikasi.
                         </p>
                         <p class="mb-3">
-                            Non eleifend quis tortor turpis fermentum. Suspendisse maecenas habitant at gravida pharetra gravida felis orci. Vel est posuere ultricies ipsum mauris. Aliquet vulputate odio pretium mauris. Sem lacus accumsan dui sem porttitor aliquam id tellus.
+                            <strong>2. Hak Kekayaan Intelektual dan Orisinalitas Karya</strong><br>
+                            Penjual menjamin sepenuhnya bahwa seluruh aset digital yang diunggah—termasuk model 3D, efek partikel VFX, shader, tekstur, maupun skrip pendukung—merupakan karya orisinal buatan sendiri atau memiliki lisensi distribusi komersial yang sah. Dilarang keras mengunggah aset hasil pembajakan, pelanggaran hak cipta pihak ketiga, maupun berkas yang mengandung malware atau skrip berbahaya.
                         </p>
                         <p class="mb-3">
-                            Interdum consequat ornare ornare tortor ultricies. In sagittis ullamcorper amet feugiat morbi libero turpis in ut. Cursus viverra platea faucibus sed at proin auctor. Tortor tortor a viverra suspendisse quis. Netus ultrices elementum urna eros a eget semper. Nunc lacus malesuada mattis urna molestie diam consequat. Nibh feugiat pellentesque laoreet ac fermentum. Ac mi commodo ac ipsum tempor adipiscing vitae dolor est. Sit sit sagittis mi eu dictum et rutrum magna elit. Nunc mauris imperdiet quis orci nec praesent nunc aenean dolor.
+                            <strong>3. Standar Kualitas dan Moderasi Produk</strong><br>
+                            Setiap aset yang diajukan ke katalog IndoFX wajib dikemas rapi dalam format <code>.zip</code>, disertai pratinjau visual yang akurat, panduan penggunaan yang jelas, serta keterangan kompatibilitas versi Unity dan <em>Render Pipeline</em> (Built-in, URP, atau HDRP). Tim IndoFX berhak menolak, meminta revisi, atau menurunkan publikasi aset yang tidak memenuhi standar teknis maupun estetika marketplace.
                         </p>
                         <p class="mb-3">
-                            Dui pellentesque enim ac justo mattis tristique a dictum consectetur. Dignissim blandit elementum volutpat pulvinar velit sit vitae. Enim purus amet eget mi elit aenean convallis. Neque mi vel ipsum nunc ultricies. Arcu elit eget scelerisque morbi. Blandit venenatis amet nisl quis proin velit. Aenean morbi egestas sagittis porttitor tincidunt. In nulla vel nunc commodo ultrices tellus vitae enim id. Massa quam a porttitor arcu. Augue orci mi est viverra morbi venenatis in. Placerat sed odio urna blandit ut dignissim vulputate vitae. Tellus amet eget urna dignissim morbi risus. Feugiat eu sit in at vel euismod massa.
+                            <strong>4. Penetapan Harga, Komisi Platform, dan Pencairan Dana</strong><br>
+                            Penjual berhak menentukan harga jual aset secara gratis maupun berbayar (minimal Rp5.000). Setiap transaksi aset berbayar yang berhasil diselesaikan akan dikenakan potongan komisi layanan platform sebesar 15%. Penjual dapat mengajukan pencairan saldo pendapatan bersih minimal Rp100.000 (dengan biaya administrasi transfer Rp5.000) ke rekening bank atau e-wallet yang terdaftar pada profil penjual.
                         </p>
                         <p class="mb-0">
-                            Et dolor enim tempor massa at mattis in. Magna pellentesque cras rhoncus eget faucibus. Molestie tempor lacus adipiscing quis consectetur in lorem molestie vulputate. Semper accumsan mauris arcu tincidunt enim diam amet tellus in. Tempus in eu sit a viverra auctor vel in. Pharetra ultrices volutpat proin ante eu gravida massa nibh mauris. Nulla erat porta fusce purus vitae cras eget amet nulla. Amet cras maecenas tincidunt enim morbi quis in at. Ipsum lacus sed amet eu nibh. Ut convallis pulvinar elit in arcu egestas nunc. Augue ornare nam magna mattis orci pretium nibh nullam. Ornare urna enim arcu amet. Luctus enim porttitor hac eros dui. In sed morbi amet adipiscing sed est feugiat egestas facilisis. Gravida in et quam mauris cras.
+                            <strong>5. Lisensi Pengguna Akhir dan Sanksi Pelanggaran</strong><br>
+                            Seluruh aset yang dibeli atau diunduh oleh pengguna tunduk pada ketentuan lisensi standar IndoFX dan Unity Asset Store EULA. Apabila ditemukan pelanggaran terhadap Syarat dan Ketentuan ini, IndoFX berhak melakukan pembekuan akun penjual, penahanan pencairan dana yang sedang berjalan, hingga penghapusan permanen aset dari sistem.
                         </p>
                     </div>
                 </div>

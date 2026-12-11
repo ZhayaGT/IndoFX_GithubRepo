@@ -1858,4 +1858,16 @@ input[type="file"].form-control-custom::file-selector-button:hover {
     padding: 0 10px !important;
   }
 }
+
+.hero-image-wrapper {
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+.hero-image-wrapper img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
 }

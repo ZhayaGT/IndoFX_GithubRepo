@@ -170,8 +170,8 @@
                 </p>
                 <div class="footer-contact-row">
                     <strong>Kontak dan Email:</strong>
-                    <span class="mx-3">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">

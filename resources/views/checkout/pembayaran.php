@@ -492,20 +492,21 @@ $grandTotal = $subtotal;
         </div>
     </main>
 
-    <!-- FOOTER SOLID PUTIH PENUH -->
-    <footer class="footer-white-solid">
-        <div class="container-figma text-center">
-            <h5 class="footer-white-brand">IndoFX</h5>
-            <p class="footer-white-desc">
-                Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
-            </p>
-            <div class="footer-white-contact">
-                <strong>Kontak dan Email:</strong>
-                <span class="ms-3 me-4">08123456xxxx</span>
-                <span>helpdesk@indofx.com</span>
+    <!-- Footer IndoFX -->
+    <footer class="footer-main">
+        <div class="container-figma">
+            <div class="footer-center-content">
+                <h5 class="footer-brand-title-center">IndoFX</h5>
+                <p class="footer-brand-desc-center">
+                    Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
+                </p>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
+                </div>
             </div>
-
-            <div class="footer-white-bottom">
+            <div class="footer-bottom-bar">
                 <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>
                 <span>Dibuat dengan bangga untuk Game Developer Indonesia</span>
             </div>
