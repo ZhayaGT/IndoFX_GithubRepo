@@ -9,8 +9,8 @@ class CatalogController extends Controller {
     public function explore() {
         $assetModel = new Asset();
 
-        $isFree = (isset($_GET['is_free']) && $_GET['is_free'] == '1') ||
-                  (isset($_GET['price_filter_radio']) && $_GET['price_filter_radio'] === 'free')
+        $isFree = ((isset($_GET['is_free']) && (string) $_GET['is_free'] === '1') ||
+                  (isset($_GET['price_filter_radio']) && $_GET['price_filter_radio'] === 'free'))
                   ? '1' : '0';
 
         $page  = max(1, (int) ($_GET['page'] ?? 1));
@@ -21,30 +21,43 @@ class CatalogController extends Controller {
             ? $_GET['sort']
             : 'terbaru';
 
+        $rawCategories = is_array($_GET['category'] ?? null)
+            ? array_values(array_filter($_GET['category'], 'is_string'))
+            : [];
+
         $filters = [
             'q'             => is_string($_GET['q'] ?? '') ? trim($_GET['q']) : '',
-            'category'      => is_array($_GET['category'] ?? null) ? array_values(array_filter($_GET['category'], 'is_string')) : [],
-            'min_price'     => is_numeric($_GET['min_price'] ?? null) ? max(0, (int) $_GET['min_price']) : '',
-            'max_price'     => is_numeric($_GET['max_price'] ?? null) ? max(0, (int) $_GET['max_price']) : '',
+            'category'      => $rawCategories,
+            'min_price'     => ($isFree === '0' && is_numeric($_GET['min_price'] ?? null)) ? max(0, (int) $_GET['min_price']) : '',
+            'max_price'     => ($isFree === '0' && is_numeric($_GET['max_price'] ?? null)) ? max(0, (int) $_GET['max_price']) : '',
             'is_free'       => $isFree,
             'pipeline'      => is_array($_GET['pipeline'] ?? null) ? array_values(array_filter($_GET['pipeline'], 'is_string')) : [],
-            'unity_version' => is_string($_GET['unity_version'] ?? '') ? $_GET['unity_version'] : '',
+            'unity_version' => is_string($_GET['unity_version'] ?? '') ? trim($_GET['unity_version']) : '',
             'sort'          => $sort,
             'limit'         => $limit,
-            'offset'        => ($page - 1) * $limit
+            'offset'        => ($page - 1) * $limit,
         ];
 
-        $filteredAssets   = $assetModel->getFilteredAssets($filters);
         $totalAssetsCount = $assetModel->getTotalFilteredAssetsCount($filters);
-        $totalPages       = (int) ceil($totalAssetsCount / $limit);
+        $totalPages       = max(1, (int) ceil($totalAssetsCount / $limit));
+        if ($page > $totalPages) {
+            $page              = $totalPages;
+            $filters['offset'] = ($page - 1) * $limit;
+        }
+
+        $filteredAssets = $assetModel->getFilteredAssets($filters);
+        $categories     = $assetModel->getAvailableCategories();
+        $unityVersions  = $assetModel->getAvailableUnityVersions();
 
         $this->view('catalog/explore', [
-            'title'       => 'Jelajahi Katalog IndoFX',
-            'assets'      => $filteredAssets,
-            'totalAssets' => $totalAssetsCount,
-            'filters'     => $filters,
-            'page'        => $page,
-            'totalPages'  => $totalPages
+            'title'         => 'Jelajahi Katalog IndoFX',
+            'assets'        => $filteredAssets,
+            'totalAssets'   => $totalAssetsCount,
+            'categories'    => $categories,
+            'unityVersions' => $unityVersions,
+            'filters'       => $filters,
+            'page'          => $page,
+            'totalPages'    => $totalPages,
         ]);
     }
 }

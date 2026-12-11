@@ -144,11 +144,23 @@
             <section class="category-section text-center">
                 <h3 class="section-heading-center mb-1">Telusuri Berdasarkan Kategori</h3>
                 <p class="section-sub-center mb-4">Temukan spesifikasi aset yang tepat untuk game engine Anda</p>
-                    <div class="d-flex justify-content-center gap-3 mb-4 flex-wrap">
-                        <a href="/catalog/explore?category[]=shader" class="btn category-pill">Shader</a>
-                        <a href="/catalog/explore?category[]=particle" class="btn category-pill">Particle</a>
-                        <a href="/catalog/explore?price_filter_radio=free" class="btn category-pill">Gratis</a>
-                    </div>
+                <div class="d-flex justify-content-center gap-3 mb-4 flex-wrap">
+                    <?php if (!empty($categories) && is_array($categories)): ?>
+                        <?php foreach ($categories as $cat): ?>
+                            <?php
+                            $catSlug = trim((string) ($cat['slug'] ?? ''));
+                            $catName = trim((string) ($cat['name'] ?? $catSlug));
+                            if ($catSlug === '') {
+                                continue;
+                            }
+                            ?>
+                            <a href="/catalog/explore?category[]=<?= urlencode($catSlug) ?>" class="btn category-pill">
+                                <?= htmlspecialchars($catName, ENT_QUOTES, 'UTF-8') ?>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                    <a href="/catalog/explore?is_free=1" class="btn category-pill">Gratis</a>
+                </div>
             </section>
 
             <!-- Aset Terbaru -->

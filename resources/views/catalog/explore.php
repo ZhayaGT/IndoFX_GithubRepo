@@ -1,3 +1,14 @@
+<?php
+$selectedCategories = array_map(
+    static fn($v) => mb_strtolower(trim((string) $v)),
+    is_array($filters['category'] ?? null) ? $filters['category'] : []
+);
+$selectedPipelines = is_array($filters['pipeline'] ?? null) ? $filters['pipeline'] : [];
+$selectedUnityVer  = trim((string) ($filters['unity_version'] ?? ''));
+$isFreeChecked     = (($filters['is_free'] ?? '0') === '1');
+$categories        = is_array($categories ?? null) ? $categories : [];
+$unityVersions     = is_array($unityVersions ?? null) ? $unityVersions : [];
+?>
 <!DOCTYPE html>
 <html lang="id">
 
@@ -8,7 +19,7 @@
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Bootstrap 5 CSS & Bootstrap Icons -->
@@ -19,7 +30,6 @@
     <link rel="stylesheet" href="/assets/css/style.css">
 
     <style>
-        /* Menggeser filter sedikit lebih ke kiri dan memberi jarak lega ke kumpulan aset */
         .filter-col-left {
             max-width: 260px;
             transform: translateX(-16px);
@@ -91,11 +101,6 @@
 
 <body style="background-color: var(--ifx-cream-bg, #FAF0E6);">
 
-    <!-- SVG Helper untuk Gambar Kartu Aset -->
-    <svg class="d-none">
-        <!-- ... (SVG biarkan sama persis dengan yang ada sebelumnya) ... -->
-    </svg>
-
     <!-- 1. Header Navbar Oranye -->
     <nav class="navbar navbar-orange sticky-top">
         <div class="navbar-figma-container">
@@ -112,10 +117,10 @@
             </a>
 
             <?php
-                $searchPartial = BASE_PATH . '/resources/views/partials/navbar-search.php';
-                if (file_exists($searchPartial)) {
-                    require $searchPartial;
-                }
+            $searchPartial = BASE_PATH . '/resources/views/partials/navbar-search.php';
+            if (file_exists($searchPartial)) {
+                require $searchPartial;
+            }
             ?>
 
             <div class="d-flex align-items-center">
@@ -139,12 +144,11 @@
                 <!-- SISI KIRI: Card Filter Pencarian -->
                 <div class="col-12 col-lg-3 filter-col-left">
                     <div class="filter-search-card p-3">
-                        <!-- Tambahkan ID form agar mudah dikontrol -->
                         <form id="filterSidebarForm" action="/catalog/explore" method="GET">
 
                             <!-- Jaga parameter pencarian teks agar tidak hilang -->
-                            <?php if(isset($_GET['q'])): ?>
-                                <input type="hidden" name="q" value="<?= htmlspecialchars($_GET['q']) ?>">
+                            <?php if (!empty($filters['q'])): ?>
+                                <input type="hidden" name="q" value="<?= htmlspecialchars((string) $filters['q'], ENT_QUOTES, 'UTF-8') ?>">
                             <?php endif; ?>
 
                             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -152,36 +156,64 @@
                                 <a href="/catalog/explore" class="filter-reset-link">Reset</a>
                             </div>
 
-                            <!-- 1. Kategori -->
+                            <!-- 1. Kategori (Dinamis dari Database) -->
                             <div class="filter-group mb-3">
                                 <label class="filter-group-label d-block mb-2">Kategori</label>
-                                <div class="form-check mb-1">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="category[]" value="shader" id="cat_shader" <?= in_array('shader', $_GET['category'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
-                                    <label class="form-check-label filter-check-text" for="cat_shader">Shader</label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="category[]" value="particle" id="cat_particle" <?= in_array('particle', $_GET['category'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
-                                    <label class="form-check-label filter-check-text" for="cat_particle">Particle</label>
-                                </div>
+                                <?php if (!empty($categories)): ?>
+                                    <?php foreach ($categories as $idx => $cat): ?>
+                                        <?php
+                                        $catSlug = trim((string) ($cat['slug'] ?? ''));
+                                        $catName = trim((string) ($cat['name'] ?? $catSlug));
+                                        $catId   = 'cat_' . $idx . '_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $catSlug);
+                                        $checked = in_array(mb_strtolower($catSlug), $selectedCategories, true);
+                                        ?>
+                                        <div class="form-check <?= $idx < count($categories) - 1 ? 'mb-1' : '' ?>">
+                                            <input class="form-check-input filter-checkbox"
+                                                   type="checkbox"
+                                                   name="category[]"
+                                                   value="<?= htmlspecialchars($catSlug, ENT_QUOTES, 'UTF-8') ?>"
+                                                   id="<?= htmlspecialchars($catId, ENT_QUOTES, 'UTF-8') ?>"
+                                                   <?= $checked ? 'checked' : '' ?>>
+                                            <label class="form-check-label filter-check-text" for="<?= htmlspecialchars($catId, ENT_QUOTES, 'UTF-8') ?>">
+                                                <?= htmlspecialchars($catName, ENT_QUOTES, 'UTF-8') ?>
+                                            </label>
+                                        </div>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <span class="text-muted small">Belum ada kategori</span>
+                                <?php endif; ?>
                             </div>
 
                             <!-- 2. Rentang Harga (Rp) -->
                             <div class="filter-group mb-3">
                                 <label class="filter-group-label d-block mb-2">Rentang Harga (Rp)</label>
                                 <div class="d-flex align-items-center gap-1 mb-2">
-                                    <input type="number" name="min_price" class="form-control form-control-sm filter-range-input" placeholder="Min" value="<?= htmlspecialchars($_GET['min_price'] ?? '') ?>"
-                                        min="1" onkeydown="if(event.key === '-' || event.key === 'e' || event.key === '+') event.preventDefault();"
-                                        oninput="if(this.value !== '' && Number(this.value) < 1) this.value = 1;"
-                                        onchange="this.form.submit()">
+                                    <input type="number"
+                                           id="filterMinPrice"
+                                           name="min_price"
+                                           class="form-control form-control-sm filter-range-input"
+                                           placeholder="Min"
+                                           value="<?= htmlspecialchars((string) ($filters['min_price'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                           min="0"
+                                           onkeydown="if(event.key === '-' || event.key === 'e' || event.key === '+') event.preventDefault();">
                                     <span class="text-muted">-</span>
-                                    <input type="number" name="max_price" class="form-control form-control-sm filter-range-input" placeholder="Max" value="<?= htmlspecialchars($_GET['max_price'] ?? '') ?>"
-                                        min="1" onkeydown="if(event.key === '-' || event.key === 'e' || event.key === '+') event.preventDefault();"
-                                        oninput="if(this.value !== '' && Number(this.value) < 1) this.value = 1;"
-                                        onchange="this.form.submit()">
+                                    <input type="number"
+                                           id="filterMaxPrice"
+                                           name="max_price"
+                                           class="form-control form-control-sm filter-range-input"
+                                           placeholder="Max"
+                                           value="<?= htmlspecialchars((string) ($filters['max_price'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                           min="0"
+                                           onkeydown="if(event.key === '-' || event.key === 'e' || event.key === '+') event.preventDefault();">
                                 </div>
                                 <div class="form-check">
-                                    <input class="form-check-input filter-radio" type="radio" name="price_filter_radio" value="free" id="price_free_radio" <?= (isset($_GET['price_filter_radio']) && $_GET['price_filter_radio'] === 'free') ? 'checked' : '' ?> onchange="this.form.submit()">
-                                    <label class="form-check-label filter-check-text" for="price_free_radio">Gratis</label>
+                                    <input class="form-check-input filter-checkbox"
+                                           type="checkbox"
+                                           name="is_free"
+                                           value="1"
+                                           id="price_free_check"
+                                           <?= $isFreeChecked ? 'checked' : '' ?>>
+                                    <label class="form-check-label filter-check-text" for="price_free_check">Gratis</label>
                                 </div>
                             </div>
 
@@ -189,27 +221,31 @@
                             <div class="filter-group mb-3">
                                 <label class="filter-group-label d-block mb-2">Render Pipeline</label>
                                 <div class="form-check mb-1">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="Built-in" id="pipe_builtin" <?= in_array('Built-in', $filters['pipeline'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="Built-in" id="pipe_builtin" <?= in_array('Built-in', $selectedPipelines, true) ? 'checked' : '' ?>>
                                     <label class="form-check-label filter-check-text" for="pipe_builtin">Built-in</label>
                                 </div>
                                 <div class="form-check mb-1">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="URP" id="pipe_urp" <?= in_array('URP', $filters['pipeline'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="URP" id="pipe_urp" <?= in_array('URP', $selectedPipelines, true) ? 'checked' : '' ?>>
                                     <label class="form-check-label filter-check-text" for="pipe_urp">URP</label>
                                 </div>
                                 <div class="form-check">
-                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="HDRP" id="pipe_hdrp" <?= in_array('HDRP', $filters['pipeline'] ?? []) ? 'checked' : '' ?> onchange="this.form.submit()">
+                                    <input class="form-check-input filter-checkbox" type="checkbox" name="pipeline[]" value="HDRP" id="pipe_hdrp" <?= in_array('HDRP', $selectedPipelines, true) ? 'checked' : '' ?>>
                                     <label class="form-check-label filter-check-text" for="pipe_hdrp">HDRP</label>
                                 </div>
                             </div>
 
-                            <!-- 4. Versi Unity -->
+                            <!-- 4. Versi Unity (Dinamis dari Database) -->
                             <div class="filter-group mb-1">
-                                <label class="filter-group-label d-block mb-2">Versi Unity</label>
-                                <select name="unity_version" class="form-select form-select-sm filter-range-input" onchange="this.form.submit()">
-                                    <option value="Semua Versi" <?= ($filters['unity_version'] ?? '') === 'Semua Versi' ? 'selected' : '' ?>>Semua Versi</option>
-                                    <option value="2021" <?= ($filters['unity_version'] ?? '') === '2021' ? 'selected' : '' ?>>2021.3 LTS</option>
-                                    <option value="2022" <?= ($filters['unity_version'] ?? '') === '2022' ? 'selected' : '' ?>>2022.3 LTS</option>
-                                    <option value="2023" <?= ($filters['unity_version'] ?? '') === '2023' ? 'selected' : '' ?>>2023.x</option>
+                                <label class="filter-group-label d-block mb-2" for="filterUnityVersion">Versi Unity</label>
+                                <select id="filterUnityVersion" name="unity_version" class="form-select form-select-sm filter-range-input">
+                                    <option value="Semua Versi" <?= ($selectedUnityVer === '' || $selectedUnityVer === 'Semua Versi') ? 'selected' : '' ?>>Semua Versi</option>
+                                    <?php foreach ($unityVersions as $ver): ?>
+                                        <?php $verStr = trim((string) $ver); ?>
+                                        <option value="<?= htmlspecialchars($verStr, ENT_QUOTES, 'UTF-8') ?>"
+                                                <?= strcasecmp($selectedUnityVer, $verStr) === 0 ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($verStr, ENT_QUOTES, 'UTF-8') ?>
+                                        </option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
                         </form>
@@ -217,145 +253,121 @@
                 </div>
 
                 <!-- SISI KANAN: Grid 3 Kartu per Baris -->
-                <div class="col-12 col-lg-9">
-                    
+                <div class="col-12 col-lg-9" id="catalogAjaxWrapper">
+
                     <!-- Bar Jumlah Aset & Opsi Urutkan -->
                     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                         <span class="text-dark" style="font-size: 0.92rem;">
-                            Menampilkan <strong><?= $totalAssets ?></strong> aset yang cocok
+                            Menampilkan <strong><?= (int) $totalAssets ?></strong> aset yang cocok
                         </span>
 
                         <div class="d-flex align-items-center gap-2">
-                            <span class="small" style="color: #2b2623; font-weight: 500;">Urutkan:</span>
-                            <form id="sortForm" action="/catalog/explore" method="GET">
-                                <?php
-                                    $allowedSingle = ['q', 'min_price', 'max_price', 'price_filter_radio', 'is_free', 'unity_version'];
-                                    foreach ($allowedSingle as $field) {
-                                        if (isset($_GET[$field]) && is_string($_GET[$field]) && $_GET[$field] !== '') {
-                                            echo '<input type="hidden" name="' . $field . '" value="' . htmlspecialchars($_GET[$field], ENT_QUOTES, 'UTF-8') . '">';
-                                        }
-                                    }
-                                    $allowedArray = ['category', 'pipeline'];
-                                    foreach ($allowedArray as $field) {
-                                        if (!empty($_GET[$field]) && is_array($_GET[$field])) {
-                                            foreach ($_GET[$field] as $v) {
-                                                if (is_string($v)) {
-                                                    echo '<input type="hidden" name="' . $field . '[]" value="' . htmlspecialchars($v, ENT_QUOTES, 'UTF-8') . '">';
-                                                }
-                                            }
-                                        }
-                                    }
-                                ?>
-
-                                <select name="sort" class="form-select form-select-sm sort-select-figma sort-select" onchange="document.getElementById('sortForm').submit()">
-                                    <option value="terbaru" <?= (!isset($filters['sort']) || $filters['sort'] === 'terbaru') ? 'selected' : '' ?>>Terbaru</option>
-                                    <option value="populer" <?= ($filters['sort'] ?? '') === 'populer' ? 'selected' : '' ?>>Terpopuler</option>
-                                    <option value="harga_rendah" <?= ($filters['sort'] ?? '') === 'harga_rendah' ? 'selected' : '' ?>>Harga: Rendah ke Tinggi</option>
-                                    <option value="harga_tinggi" <?= ($filters['sort'] ?? '') === 'harga_tinggi' ? 'selected' : '' ?>>Harga: Tinggi ke Rendah</option>
-                                </select>
-                            </form>
+                            <label for="sortSelect" class="small mb-0" style="color: #2b2623; font-weight: 500;">Urutkan:</label>
+                            <select id="sortSelect" name="sort" form="filterSidebarForm" class="form-select form-select-sm sort-select-figma sort-select">
+                                <option value="terbaru" <?= (!isset($filters['sort']) || $filters['sort'] === 'terbaru') ? 'selected' : '' ?>>Terbaru</option>
+                                <option value="populer" <?= ($filters['sort'] ?? '') === 'populer' ? 'selected' : '' ?>>Terpopuler</option>
+                                <option value="harga_rendah" <?= ($filters['sort'] ?? '') === 'harga_rendah' ? 'selected' : '' ?>>Harga: Rendah ke Tinggi</option>
+                                <option value="harga_tinggi" <?= ($filters['sort'] ?? '') === 'harga_tinggi' ? 'selected' : '' ?>>Harga: Tinggi ke Rendah</option>
+                            </select>
                         </div>
                     </div>
 
-                    <!-- Wadah Kartu Katalog Dinamis (Looping PHP dari Database) -->
+                    <!-- Wadah Kartu Katalog Dinamis -->
                     <div id="catalogResultsContainer">
-                        <div class="row g-3">
-                            <?php foreach ($assets as $idx => $asset): ?>
-                                <?php
-                                $img       = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? ''), true, 480, 75);
-                                $loadAttrs = ($idx < 3) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
-                                ?>
-                                <div class="col-12 col-sm-6 col-lg-4">
-                                    <div class="asset-card-figma h-100 d-flex flex-column">
-                                        <a href="/asset/detail?id=<?= urlencode((string) ($asset['public_id'] ?? '')) ?>" class="asset-thumb-wrapper d-block">
-                                            <?php
-                                            $img       = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? ''));
-                                            $loadAttrs = ($idx < 3) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
-                                            ?>
-                                            <img src="<?= htmlspecialchars($img['src'], ENT_QUOTES, 'UTF-8') ?>"
-                                                alt="<?= htmlspecialchars((string) ($asset['title'] ?? 'Aset IndoFX'), ENT_QUOTES, 'UTF-8') ?>"
-                                                <?= $loadAttrs ?>
-                                                style="width: 100%; height: 175px; aspect-ratio: 16 / 10; object-fit: cover;">
-                                        </a>
+                        <?php if (empty($assets)): ?>
+                            <div class="text-center py-5 px-3 bg-white rounded-3 border">
+                                <i class="bi bi-search fs-1 text-muted d-block mb-2"></i>
+                                <h6 class="fw-bold text-dark mb-1">Tidak ada aset yang sesuai filter</h6>
+                                <p class="text-muted small mb-3">Coba ubah kriteria kategori, rentang harga, atau versi Unity.</p>
+                                <a href="/catalog/explore" class="btn btn-sm btn-dark fw-semibold px-3">Reset Filter</a>
+                            </div>
+                        <?php else: ?>
+                            <div class="row g-3">
+                                <?php foreach ($assets as $idx => $asset): ?>
+                                    <?php
+                                    $img       = asset_image_url($asset['thumbnail'] ?? ($asset['thumbnail_path'] ?? ''));
+                                    $loadAttrs = ($idx < 3) ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+                                    ?>
+                                    <div class="col-12 col-sm-6 col-lg-4">
+                                        <div class="asset-card-figma h-100 d-flex flex-column">
+                                            <a href="/asset/detail?id=<?= urlencode((string) ($asset['public_id'] ?? '')) ?>" class="asset-thumb-wrapper d-block">
+                                                <img src="<?= htmlspecialchars($img['src'], ENT_QUOTES, 'UTF-8') ?>"
+                                                     alt="<?= htmlspecialchars((string) ($asset['title'] ?? 'Aset IndoFX'), ENT_QUOTES, 'UTF-8') ?>"
+                                                     <?= $loadAttrs ?>
+                                                     style="width: 100%; height: 175px; aspect-ratio: 16 / 10; object-fit: cover;">
+                                            </a>
 
-                                        <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
-                                            <div>
-                                                <!-- Tautan Penjual Dinamis Menuju Profil -->
-                                                <a href="/creator/profile?id=<?= htmlspecialchars($asset['seller_public_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>" class="text-decoration-none text-muted small seller-link-hover d-block mb-1">
-                                                    <?= htmlspecialchars($asset['seller_name'] ?? 'Kreator', ENT_QUOTES, 'UTF-8') ?>
-                                                </a>
-                                                
-                                                <a href="/asset/detail?id=<?= $asset['public_id'] ?>" class="text-decoration-none d-block">
-                                                    <h6 class="asset-name"><?= htmlspecialchars($asset['title'] ?? '') ?></h6>
-                                                </a>
-                                                
-                                                <!-- Badge Render Pipeline Dinamis -->
-                                                <div class="d-flex gap-1 mb-2 flex-wrap">
-                                                    <?php 
-                                                    $pipeline = $asset['render_pipeline'] ?? '';
-                                                    
-                                                    if (stripos($pipeline, 'Built-in') !== false) {
-                                                        echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
-                                                    }
-                                                    if (stripos($pipeline, 'URP') !== false) {
-                                                        echo '<span class="badge-pipeline badge-pipeline-urp">URP</span> ';
-                                                    }
-                                                    if (stripos($pipeline, 'HDRP') !== false) {
-                                                        echo '<span class="badge-pipeline badge-pipeline-hdrp">HDRP</span> ';
-                                                    }
-                                                    if (stripos($pipeline, 'Any') !== false) {
-                                                        echo '<span class="badge-pipeline bg-secondary text-white border-0 px-2 rounded-1" style="font-size: 0.75rem;">Any</span>';
-                                                    }
-                                                    ?>
-                                                </div>
-                                            
-                                                <div class="d-flex justify-content-between align-items-center pt-1">
-                                                    <span class="asset-price">
-                                                        <?= (!isset($asset['price']) || $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format($asset['price'], 0, ',', '.') ?>
-                                                    </span>
+                                            <div class="asset-card-body d-flex flex-column justify-content-between flex-grow-1">
+                                                <div>
+                                                    <a href="/creator/profile?id=<?= urlencode((string) ($asset['seller_public_id'] ?? '')) ?>" class="text-decoration-none text-muted small seller-link-hover d-block mb-1">
+                                                        <?= htmlspecialchars((string) ($asset['seller_name'] ?? 'Kreator'), ENT_QUOTES, 'UTF-8') ?>
+                                                    </a>
+
+                                                    <a href="/asset/detail?id=<?= urlencode((string) ($asset['public_id'] ?? '')) ?>" class="text-decoration-none d-block">
+                                                        <h6 class="asset-name"><?= htmlspecialchars((string) ($asset['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h6>
+                                                    </a>
+
+                                                    <div class="d-flex gap-1 mb-2 flex-wrap">
+                                                        <?php
+                                                        $pipeline = (string) ($asset['render_pipeline'] ?? '');
+                                                        if (stripos($pipeline, 'Built-in') !== false) {
+                                                            echo '<span class="badge-pipeline badge-pipeline-builtin">Built-In</span> ';
+                                                        }
+                                                        if (stripos($pipeline, 'URP') !== false) {
+                                                            echo '<span class="badge-pipeline badge-pipeline-urp">URP</span> ';
+                                                        }
+                                                        if (stripos($pipeline, 'HDRP') !== false) {
+                                                            echo '<span class="badge-pipeline badge-pipeline-hdrp">HDRP</span> ';
+                                                        }
+                                                        if (stripos($pipeline, 'Any') !== false) {
+                                                            echo '<span class="badge-pipeline bg-secondary text-white border-0 px-2 rounded-1" style="font-size: 0.75rem;">Any</span>';
+                                                        }
+                                                        ?>
+                                                    </div>
+
+                                                    <div class="d-flex justify-content-between align-items-center pt-1">
+                                                        <span class="asset-price">
+                                                            <?= (!isset($asset['price']) || (float) $asset['price'] == 0) ? 'Gratis' : 'Rp' . number_format((float) $asset['price'], 0, ',', '.') ?>
+                                                        </span>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
-                    
-                    <?php 
-                        // Default nilai (Nantinya variabel ini dikirim dari CatalogController)
-                        $currentPage = $page ?? (isset($_GET['page']) ? (int)$_GET['page'] : 1);
-                        $totalPages = $totalPages ?? 1; 
+
+                    <?php
+                    $currentPage = $page ?? (isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1);
+                    $totalPages  = $totalPages ?? 1;
                     ?>
                     <?php if ($totalPages > 1): ?>
                         <div class="d-flex justify-content-center align-items-center gap-3 mt-5 mb-3 explore-pagination">
                             <?php
-                                // Menyalin parameter filter saat ini agar tidak hilang saat pindah halaman
-                                $queryParams = $_GET;
-                                unset($queryParams['page']);
-                                $queryString = http_build_query($queryParams);
-                                $baseUrl = '/catalog/explore' . ($queryString ? '?' . $queryString . '&' : '?') . 'page=';
+                            $queryParams = $_GET;
+                            unset($queryParams['page']);
+                            $queryString = http_build_query($queryParams);
+                            $baseUrl     = '/catalog/explore' . ($queryString ? '?' . $queryString . '&' : '?') . 'page=';
                             ?>
 
-                            <!-- Tombol Sebelumnya -->
                             <?php if ($currentPage > 1): ?>
-                                <a href="<?= htmlspecialchars($baseUrl . ($currentPage - 1)) ?>" class="page-nav-link text-dark">Sebelumnya</a>
+                                <a href="<?= htmlspecialchars($baseUrl . ($currentPage - 1), ENT_QUOTES, 'UTF-8') ?>" class="page-nav-link text-dark">Sebelumnya</a>
                             <?php else: ?>
                                 <span class="page-nav-link text-muted" style="text-decoration: none; cursor: default;">Sebelumnya</span>
                             <?php endif; ?>
 
-                            <!-- Angka Halaman -->
                             <div class="d-flex gap-1">
                                 <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                                    <a href="<?= htmlspecialchars($baseUrl . $i) ?>" class="page-num-link <?= $i == $currentPage ? 'active' : '' ?>">
+                                    <a href="<?= htmlspecialchars($baseUrl . $i, ENT_QUOTES, 'UTF-8') ?>" class="page-num-link <?= $i == $currentPage ? 'active' : '' ?>">
                                         <?= $i ?>
                                     </a>
                                 <?php endfor; ?>
                             </div>
 
-                            <!-- Tombol Selanjutnya -->
                             <?php if ($currentPage < $totalPages): ?>
-                                <a href="<?= htmlspecialchars($baseUrl . ($currentPage + 1)) ?>" class="page-nav-link text-dark">Selanjutnya</a>
+                                <a href="<?= htmlspecialchars($baseUrl . ($currentPage + 1), ENT_QUOTES, 'UTF-8') ?>" class="page-nav-link text-dark">Selanjutnya</a>
                             <?php else: ?>
                                 <span class="page-nav-link text-muted" style="text-decoration: none; cursor: default;">Selanjutnya</span>
                             <?php endif; ?>
@@ -391,27 +403,29 @@
     <script src="/assets/js/navbar-auth.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            const filterForm = document.getElementById('filterSidebarForm');
-            const sortForm = document.getElementById('sortForm');
-            const resultsContainer = document.getElementById('catalogResultsContainer');
-            let debounceTimer = null;
+            const filterForm   = document.getElementById('filterSidebarForm');
+            const ajaxWrapper  = document.getElementById('catalogAjaxWrapper');
+            const freeCheckbox = document.getElementById('price_free_check');
+            const minPriceIn   = document.getElementById('filterMinPrice');
+            const maxPriceIn   = document.getElementById('filterMaxPrice');
+            let debounceTimer  = null;
 
             async function fetchFilteredCatalog(url) {
-                if (!resultsContainer) {
+                if (!ajaxWrapper) {
                     window.location.href = url;
                     return;
                 }
-                resultsContainer.style.opacity = '0.55';
-                resultsContainer.style.pointerEvents = 'none';
+                ajaxWrapper.style.opacity = '0.55';
+                ajaxWrapper.style.pointerEvents = 'none';
 
                 try {
                     const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
                     const html = await res.text();
                     const doc = new DOMParser().parseFromString(html, 'text/html');
-                    const nextContent = doc.getElementById('catalogResultsContainer');
+                    const nextWrapper = doc.getElementById('catalogAjaxWrapper');
 
-                    if (nextContent) {
-                        resultsContainer.innerHTML = nextContent.innerHTML;
+                    if (nextWrapper) {
+                        ajaxWrapper.innerHTML = nextWrapper.innerHTML;
                         window.history.pushState({}, '', url);
                     } else {
                         window.location.href = url;
@@ -419,19 +433,42 @@
                 } catch (err) {
                     window.location.href = url;
                 } finally {
-                    resultsContainer.style.opacity = '1';
-                    resultsContainer.style.pointerEvents = 'auto';
+                    ajaxWrapper.style.opacity = '1';
+                    ajaxWrapper.style.pointerEvents = 'auto';
                 }
             }
 
             function buildCatalogUrl() {
-                const params = new URLSearchParams(new FormData(filterForm));
-                if (sortForm) {
-                    const sortVal = new FormData(sortForm).get('sort');
-                    if (sortVal) params.set('sort', sortVal);
+                const formData = new FormData(filterForm);
+                const params   = new URLSearchParams();
+                for (const [key, value] of formData.entries()) {
+                    if (String(value).trim() !== '') {
+                        params.append(key, value);
+                    }
                 }
-                return '/catalog/explore?' + params.toString();
+                const query = params.toString();
+                return query ? ('/catalog/explore?' + query) : '/catalog/explore';
             }
+
+            if (freeCheckbox) {
+                freeCheckbox.addEventListener('change', () => {
+                    if (freeCheckbox.checked) {
+                        if (minPriceIn) minPriceIn.value = '';
+                        if (maxPriceIn) maxPriceIn.value = '';
+                    }
+                });
+            }
+
+            [minPriceIn, maxPriceIn].forEach((input) => {
+                if (!input) return;
+                input.addEventListener('input', () => {
+                    if (input.value !== '' && freeCheckbox) {
+                        freeCheckbox.checked = false;
+                    }
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(() => fetchFilteredCatalog(buildCatalogUrl()), 400);
+                });
+            });
 
             if (filterForm) {
                 filterForm.addEventListener('change', (e) => {
@@ -439,17 +476,13 @@
                         fetchFilteredCatalog(buildCatalogUrl());
                     }
                 });
-                filterForm.querySelectorAll('input[type="number"]').forEach((input) => {
-                    input.addEventListener('input', () => {
-                        clearTimeout(debounceTimer);
-                        debounceTimer = setTimeout(() => fetchFilteredCatalog(buildCatalogUrl()), 400);
-                    });
-                });
             }
 
-            if (sortForm) {
-                sortForm.addEventListener('change', () => fetchFilteredCatalog(buildCatalogUrl()));
-            }
+            document.addEventListener('change', (e) => {
+                if (e.target && e.target.id === 'sortSelect') {
+                    fetchFilteredCatalog(buildCatalogUrl());
+                }
+            });
 
             // Prefetch halaman detail saat hover > 120ms di atas kartu
             const prefetched = new Set();
