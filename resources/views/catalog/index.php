@@ -21,7 +21,7 @@
 
 <body>
 
-    <!-- SVG Definitions untuk Ilustrasi -->
+    <!-- SVG Definitions untuk Ilustrasi Cadangan Katalog -->
     <svg class="d-none">
         <defs>
             <g id="castle-sunset-art">
@@ -121,9 +121,10 @@
 
                 <div class="col-lg-6">
                     <div class="hero-image-wrapper">
-                        <svg class="w-100 h-100 d-block" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice">
-                            <use href="#castle-sunset-art" />
-                        </svg>
+                        <img src="/assets/img/hero-game-assets.jpeg"
+                            alt="Koleksi Aset Game 3D IndoFX"
+                            class="w-100 h-100 d-block"
+                            style="object-fit: cover; max-height: 280px;">
                     </div>
                 </div>
 

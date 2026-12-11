@@ -116,8 +116,26 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
             overflow: hidden;
             border: 1.5px solid var(--indofx-border);
             background-color: #181418;
-            height: 420px;
+            min-height: 420px;
             width: 100%;
+            flex: 1 1 auto;
+            position: relative;
+        }
+
+        .main-preview-card>img,
+        .main-preview-card>iframe,
+        .main-preview-card>svg {
+            position: absolute;
+            inset: 0;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        @media (max-width: 991.98px) {
+            .main-preview-card {
+                height: 360px;
+                min-height: 360px;
+            }
         }
 
         .thumb-gallery-row {
@@ -244,6 +262,13 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
             border-radius: 8px;
             padding: 24px;
             box-shadow: 0 4px 14px rgba(60, 42, 33, 0.05);
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .asset-purchase-card #actionButtonWrapper {
+            margin-top: auto;
         }
 
         .asset-category-tag {
@@ -580,16 +605,87 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
     <!-- Konten Detail Produk -->
     <main class="content-detail-wrapper">
         <div class="container-figma">
-            <div class="row g-4 align-items-start">
 
-                <!-- Kolom Kiri: Galeri Video + Foto Dinamis & Tab Deskripsi -->
-                <div class="col-12 col-lg-8">
-                    <div id="assetDetailMediaStage" class="main-preview-card mb-3">
+            <!-- BARIS 1: Preview Utama Kiri & Card Pembelian Kanan Sejajar Tinggi -->
+            <div class="row g-4 align-items-stretch mb-3">
+
+                <!-- Kolom Kiri: Stage Preview Utama -->
+                <div class="col-12 col-lg-8 d-flex">
+                    <div id="assetDetailMediaStage" class="main-preview-card">
                         <svg class="w-100 h-100 d-block" viewBox="0 0 700 420" preserveAspectRatio="xMidYMid slice">
                             <use href="#art-<?= htmlspecialchars($assetArt) ?>" />
                         </svg>
                     </div>
+                </div>
 
+                <!-- Kolom Kanan: Card Detail & Pembelian -->
+                <div class="col-12 col-lg-4 d-flex">
+                    <div class="asset-purchase-card">
+                        <span class="asset-category-tag d-block" id="displayCategoryBadge"><?= htmlspecialchars($assetCategory) ?></span>
+                        <h2 class="asset-detail-title" id="displayAssetTitle"><?= htmlspecialchars($assetTitle) ?></h2>
+
+                        <div class="detail-creator-line">
+                            Oleh <a href="/creator/profile?name=<?= urlencode($assetCreator) ?>" id="displayCreatorName"><?= htmlspecialchars($assetCreator) ?></a>
+                        </div>
+
+                        <div class="price-label-text">Harga Aset</div>
+                        <div class="price-amount-text" id="displayAssetPrice">
+                            <?php if ($isGratis): ?>
+                                Gratis
+                            <?php else: ?>
+                                Rp<?= number_format((float)$numericPrice, 0, ',', '.') ?>
+                            <?php endif; ?>
+                        </div>
+
+                        <!-- Spesifikasi Teknis Tabel -->
+                        <div class="specs-table-box">
+                            <div class="spec-item-row">
+                                <span class="label-col">Versi Unity</span>
+                                <span class="val-col" id="displayUnityVer"><?= htmlspecialchars($assetUnity) ?></span>
+                            </div>
+                            <div class="spec-item-row">
+                                <span class="label-col">Render Pipeline</span>
+                                <span class="val-col" id="displayPipeline"><?= htmlspecialchars($assetPipeline) ?></span>
+                            </div>
+                            <div class="spec-item-row">
+                                <span class="label-col">Lisensi</span>
+                                <span class="val-col" id="displayLicense"><?= htmlspecialchars($assetLicense) ?></span>
+                            </div>
+                            <div class="spec-item-row">
+                                <span class="label-col">Format File</span>
+                                <span class="val-col" id="displayFormatFile"><?= htmlspecialchars($assetFormat) ?></span>
+                            </div>
+                        </div>
+
+                        <!-- Tombol Aksi -->
+                        <div id="actionButtonWrapper" class="d-grid gap-2">
+                            <?php if ($isGratis): ?>
+                                <?php if ($isLoggedIn): ?>
+                                    <button type="button" id="btnClaimLibrary" class="btn-figma-free-library" onclick="claimAsset()">
+                                        Tambahkan ke Library
+                                    </button>
+                                <?php else: ?>
+                                    <a href="/login" class="btn-figma-guest-login">
+                                        <span><span class="link-masuk">Masuk</span> untuk menambahkan ke Library</span>
+                                    </a>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <a href="<?= $isLoggedIn ? htmlspecialchars($checkoutUrl, ENT_QUOTES, 'UTF-8') : '/login' ?>" class="btn-figma-buy-orange" id="btnBuyPrimary">
+                                    Beli
+                                </a>
+                                <button type="button" class="btn-figma-add-cart-outline" onclick="addToCart()">
+                                    Tambahkan ke Keranjang
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- BARIS 2: Thumbnail Galeri & Tab Deskripsi/Changelog/Ulasan -->
+            <div class="row g-4">
+                <div class="col-12 col-lg-8">
                     <!-- Baris Thumbnail Galeri Dinamis (YouTube + Seluruh Foto Unggahan / JSON) -->
                     <div class="thumb-gallery-row" id="thumbGalleryRow"></div>
 
@@ -694,71 +790,8 @@ $checkoutUrl = '/checkout?' . $checkoutQuery;
                         </div>
                     </div>
                 </div>
-
-                <!-- Kolom Kanan: Card Detail & Pembelian -->
-                <div class="col-12 col-lg-4">
-                    <div class="asset-purchase-card">
-                        <span class="asset-category-tag d-block" id="displayCategoryBadge"><?= htmlspecialchars($assetCategory) ?></span>
-                        <h2 class="asset-detail-title" id="displayAssetTitle"><?= htmlspecialchars($assetTitle) ?></h2>
-
-                        <div class="detail-creator-line">
-                            Oleh <a href="/creator/profile?name=<?= urlencode($assetCreator) ?>" id="displayCreatorName"><?= htmlspecialchars($assetCreator) ?></a>
-                        </div>
-
-                        <div class="price-label-text">Harga Aset</div>
-                        <div class="price-amount-text" id="displayAssetPrice">
-                            <?php if ($isGratis): ?>
-                                Gratis
-                            <?php else: ?>
-                                Rp<?= number_format((float)$numericPrice, 0, ',', '.') ?>
-                            <?php endif; ?>
-                        </div>
-
-                        <!-- Spesifikasi Teknis Tabel -->
-                        <div class="specs-table-box">
-                            <div class="spec-item-row">
-                                <span class="label-col">Versi Unity</span>
-                                <span class="val-col" id="displayUnityVer"><?= htmlspecialchars($assetUnity) ?></span>
-                            </div>
-                            <div class="spec-item-row">
-                                <span class="label-col">Render Pipeline</span>
-                                <span class="val-col" id="displayPipeline"><?= htmlspecialchars($assetPipeline) ?></span>
-                            </div>
-                            <div class="spec-item-row">
-                                <span class="label-col">Lisensi</span>
-                                <span class="val-col" id="displayLicense"><?= htmlspecialchars($assetLicense) ?></span>
-                            </div>
-                            <div class="spec-item-row">
-                                <span class="label-col">Format File</span>
-                                <span class="val-col" id="displayFormatFile"><?= htmlspecialchars($assetFormat) ?></span>
-                            </div>
-                        </div>
-
-                        <!-- Tombol Aksi -->
-                        <div id="actionButtonWrapper" class="d-grid gap-2">
-                            <?php if ($isGratis): ?>
-                                <?php if ($isLoggedIn): ?>
-                                    <button type="button" id="btnClaimLibrary" class="btn-figma-free-library" onclick="claimAsset()">
-                                        Tambahkan ke Library
-                                    </button>
-                                <?php else: ?>
-                                    <a href="/login" class="btn-figma-guest-login">
-                                        <span><span class="link-masuk">Masuk</span> untuk menambahkan ke Library</span>
-                                    </a>
-                                <?php endif; ?>
-                            <?php else: ?>
-                                <a href="<?= $isLoggedIn ? htmlspecialchars($checkoutUrl, ENT_QUOTES, 'UTF-8') : '/login' ?>" class="btn-figma-buy-orange" id="btnBuyPrimary">
-                                    Beli
-                                </a>
-                                <button type="button" class="btn-figma-add-cart-outline" onclick="addToCart()">
-                                    Tambahkan ke Keranjang
-                                </button>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                </div>
-
             </div>
+
         </div>
     </main>
 
