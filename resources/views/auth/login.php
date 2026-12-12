@@ -125,7 +125,7 @@
                     <div class="password-field-wrapper">
                         <input type="password" class="form-control auth-input auth-input-password" id="password" name="password" placeholder="" required>
                         <button type="button" class="btn-toggle-password" data-target="password" aria-label="Tampilkan kata sandi" title="Tampilkan / Sembunyikan">
-                            <i class="bi bi-eye"></i>
+                            <i class="bi bi-eye-slash"></i>
                         </button>
                     </div>
                 </div>
@@ -174,12 +174,12 @@
 
                     if (input.type === 'password') {
                         input.type = 'text';
-                        icon.classList.remove('bi-eye');
-                        icon.classList.add('bi-eye-slash');
-                    } else {
-                        input.type = 'password';
                         icon.classList.remove('bi-eye-slash');
                         icon.classList.add('bi-eye');
+                    } else {
+                        input.type = 'password';
+                        icon.classList.remove('bi-eye');
+                        icon.classList.add('bi-eye-slash');
                     }
                 });
             });
