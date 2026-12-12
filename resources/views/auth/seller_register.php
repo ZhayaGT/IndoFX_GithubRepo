@@ -141,11 +141,8 @@ $existingSampleName = $existingSamplePath !== '' ? basename($existingSamplePath)
                 <div class="mb-3 form-check-terms">
                     <input class="form-check-input" type="checkbox" name="agree_terms" id="checkTerms" value="1" required <?= $isPending ? 'disabled' : '' ?>>
                     <label class="form-check-label" for="checkTerms">
-                        Saya menyetujui Syarat dan Ketentuan IndoFX untuk penjual.
+                        Saya telah menyetujui <span class="link-terms" onclick="openTermsModal()">Syarat dan Ketentuan</span>
                     </label>
-                    <a href="/syarat-ketentuan#penjual" class="link-terms d-block mt-1" target="_blank" rel="noopener">
-                        Baca Ketentuan Penjual <span class="visually-hidden">(tab baru)</span>
-                    </a>
                 </div>
 
                 <!-- 9. Tombol Daftar Oranye -->
@@ -156,10 +153,60 @@ $existingSampleName = $existingSamplePath !== '' ? basename($existingSamplePath)
         </div>
     </main>
 
+    <!-- MODAL POPUP: SYARAT DAN KETENTUAN -->
+    <div class="modal fade" id="modalTerms" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-terms-dialog">
+            <div class="modal-content modal-terms-content shadow">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="terms-icon-badge">
+                            <i class="bi bi-file-earmark-text"></i>
+                        </span>
+                        <span class="fw-bold fs-6 text-dark">Syarat dan Ketentuan</span>
+                    </div>
+                    <button type="button" class="btn-close-modal-terms" data-bs-dismiss="modal" aria-label="Close">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="modal-body p-0">
+                    <h5 class="fw-bold mb-3 terms-heading">
+                        Mohon perhatikan Syarat dan Ketentuan berikut sebelum memutuskan menjadi Penjual di IndoFX.
+                    </h5>
+
+                    <div class="terms-text-box">
+                        <p class="mb-2">Perjanjian Pengguna IndoFX · Versi 1.0</p>
+                        <p class="mb-2"><strong>1. Ketentuan penjual</strong><br>
+                            Calon penjual mengisi data toko dan mengunggah contoh karya untuk ditinjau tim IndoFX. Penjual hanya dapat menawarkan aset yang dibuat sendiri atau yang boleh didistribusikan berdasarkan izin dari pemegang hak. Cantumkan lisensi, harga, isi paket, dan informasi kompatibilitas secara akurat. Jangan mengunggah berkas berbahaya atau materi yang melanggar hak orang lain.</p>
+                        <p class="mb-2">Tim IndoFX meninjau pendaftaran dan aset sebelum persetujuan. Rincian penjualan, komisi, serta saldo yang dapat ditarik ditampilkan di dashboard penjual. Ajukan penarikan melalui dashboard dengan data rekening yang benar. Tim IndoFX memeriksa pengajuan sebelum dana dicairkan.</p>
+                        <p class="mb-2"><strong>2. Lisensi aset</strong><br>
+                            Perolehan aset memberikan hak pakai sesuai lisensi yang tercantum pada halaman aset atau disertakan dalam paket. Hak cipta tetap pada pemegang haknya. Penggunaan komersial, modifikasi, serta distribusi ulang mengikuti lisensi tersebut. Jika lisensi kurang jelas, minta penjelasan sebelum menggunakan aset.</p>
+                        <p class="mb-2"><strong>3. Perolehan aset, pembayaran, dan unduhan</strong><br>
+                            Periksa deskripsi, kompatibilitas versi Unity, render pipeline, dan lisensi pada halaman aset sebelum mengambil atau membeli aset. Untuk aset berbayar, periksa harga, biaya yang ditampilkan, dan total di checkout sebelum meneruskan pembayaran melalui Midtrans. Jika checkout bertanda Sandbox atau simulasi, transaksi tersebut untuk uji coba.</p>
+                        <p class="mb-2">Aset gratis yang berhasil diklaim dan aset berbayar dengan pembayaran yang terkonfirmasi dapat diakses melalui Library akun yang memperolehnya. Gunakan invoice atau nomor pesanan sebagai referensi saat meminta bantuan. Jangan bagikan tautan unduh privat kepada pihak yang tidak berhak.</p>
+                        <p class="mb-2"><strong>4. Penggunaan yang diizinkan dan moderasi</strong><br>
+                            Jangan menyalahgunakan akun, menyamar sebagai pihak lain, memanipulasi transaksi atau ulasan, atau mengganggu layanan. IndoFX dapat membatasi akun atau menghapus konten yang melanggar ketentuan untuk melindungi pengguna, keamanan layanan, dan hak pihak lain. Pengguna dapat meminta penjelasan melalui kontak tim IndoFX.</p>
+                        <p class="mb-2"><strong>5. Data yang dibutuhkan untuk layanan</strong><br>
+                            IndoFX menggunakan informasi akun, transaksi, dan data penjual untuk menyediakan akses, memproses pesanan, meninjau aset, dan menangani penarikan dana. Midtrans memproses pembayaran yang dilakukan melalui layanannya. Hubungi tim IndoFX untuk pertanyaan tentang data pribadi atau untuk mengajukan permintaan terkait hak atas datamu.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
+        let modalTermsInstance = null;
+
+        function openTermsModal() {
+            if (!modalTermsInstance) {
+                modalTermsInstance = new bootstrap.Modal(document.getElementById('modalTerms'));
+            }
+            modalTermsInstance.show();
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             const form = document.getElementById('formRegisterSeller');
             const fileInput = document.getElementById('regAssetFile');

@@ -131,6 +131,8 @@ class AuthFlowTest extends TestCase
             $response = $this->request('POST', '/register', $jar, $buyerData + $consent);
             self::assertSame('/register', $response['headers']['location']);
             $body = $this->request('GET', '/register', $jar)['body'];
+            self::assertStringContainsString('id="modalUserTerms"', $body);
+            self::assertStringContainsString('Akun dan keamanan', $body);
             self::assertStringContainsString('Harap setujui Syarat dan Ketentuan', $body);
         }
         self::assertSame(0, (int) self::$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn());
@@ -141,6 +143,8 @@ class AuthFlowTest extends TestCase
             $response = $this->request('POST', '/seller/register', $jar, $consent);
             self::assertSame('/seller/register', $response['headers']['location']);
             $body = $this->request('GET', '/seller/register', $jar)['body'];
+            self::assertStringContainsString('id="modalTerms"', $body);
+            self::assertStringContainsString('Ketentuan penjual', $body);
             self::assertStringContainsString('Harap setujui Syarat dan Ketentuan', $body);
         }
         self::assertSame(0, (int) self::$pdo->query('SELECT COUNT(*) FROM seller_profiles')->fetchColumn());

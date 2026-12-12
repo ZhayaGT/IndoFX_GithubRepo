@@ -139,11 +139,8 @@
                 <div class="mb-3 form-check-terms">
                     <input class="form-check-input" type="checkbox" id="agreeTerms" name="agree_terms" value="1" required>
                     <label class="form-check-label" for="agreeTerms">
-                        Saya menyetujui Syarat dan Ketentuan IndoFX.
+                        Saya telah menyetujui <a href="#" class="link-terms" onclick="openUserTermsModal(event)">Syarat dan Ketentuan</a>
                     </label>
-                    <a href="/syarat-ketentuan" class="link-terms d-block mt-1" target="_blank" rel="noopener">
-                        Baca Syarat dan Ketentuan <span class="visually-hidden">(tab baru)</span>
-                    </a>
                 </div>
 
                 <!-- Tombol Daftar -->
@@ -180,9 +177,73 @@
         </div>
     </footer>
 
+    <!-- Modal Pop-Up Syarat dan Ketentuan -->
+    <div class="modal fade" id="modalUserTerms" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-terms-dialog">
+            <div class="modal-content modal-terms-content shadow">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="terms-icon-badge">
+                            <i class="bi bi-file-earmark-text"></i>
+                        </span>
+                        <span class="fw-bold fs-6 text-dark">Syarat dan Ketentuan</span>
+                    </div>
+                    <button type="button" class="btn-close-modal-terms" data-bs-dismiss="modal" aria-label="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="modal-body p-0">
+                    <h5 class="fw-bold mb-3 terms-heading">
+                        Mohon perhatikan Syarat dan Ketentuan berikut sebelum mendaftar akun di IndoFX.
+                    </h5>
+
+                    <div class="terms-text-box">
+                        <p class="mb-2">Perjanjian Pengguna IndoFX · Versi 1.0</p>
+                        <p class="mb-2">IndoFX adalah marketplace aset digital untuk pengembang game, termasuk aset Unity, CG, shader, dan VFX. Ketentuan ini berlaku untuk penggunaan akun, perolehan aset, dan aktivitas penjual di IndoFX.</p>
+                        <p class="mb-2"><strong>1. Akun dan keamanan</strong><br>
+                            Gunakan informasi pendaftaran yang benar dan alamat email yang dapat diakses. Jaga kerahasiaan kata sandi dan beri tahu tim IndoFX bila kamu menduga akun digunakan tanpa izin. Kamu harus berwenang menyetujui ketentuan ini. Jika perlu persetujuan orang tua atau wali menurut hukum, mintalah persetujuan sebelum mendaftar atau bertransaksi.</p>
+                        <p class="mb-2"><strong>2. Perolehan aset, pembayaran, dan unduhan</strong><br>
+                            Periksa deskripsi, kompatibilitas versi Unity, render pipeline, dan lisensi pada halaman aset sebelum mengambil atau membeli aset. Untuk aset berbayar, periksa harga, biaya yang ditampilkan, dan total di checkout sebelum meneruskan pembayaran melalui Midtrans. Jika checkout bertanda Sandbox atau simulasi, transaksi tersebut untuk uji coba.</p>
+                        <p class="mb-2">Aset gratis yang berhasil diklaim dan aset berbayar dengan pembayaran yang terkonfirmasi dapat diakses melalui Library akun yang memperolehnya. Gunakan invoice atau nomor pesanan sebagai referensi saat meminta bantuan. Jangan bagikan tautan unduh privat kepada pihak yang tidak berhak.</p>
+                        <p class="mb-2"><strong>3. Lisensi aset</strong><br>
+                            Perolehan aset memberikan hak pakai sesuai lisensi yang tercantum pada halaman aset atau disertakan dalam paket. Hak cipta tetap pada pemegang haknya. Penggunaan komersial, modifikasi, serta distribusi ulang mengikuti lisensi tersebut. Jika lisensi kurang jelas, minta penjelasan sebelum menggunakan aset.</p>
+                        <p class="mb-2"><strong>4. Ketentuan penjual</strong><br>
+                            Calon penjual mengisi data toko dan mengunggah contoh karya untuk ditinjau tim IndoFX. Penjual hanya dapat menawarkan aset yang dibuat sendiri atau yang boleh didistribusikan berdasarkan izin dari pemegang hak. Cantumkan lisensi, harga, isi paket, dan informasi kompatibilitas secara akurat. Jangan mengunggah berkas berbahaya atau materi yang melanggar hak orang lain.</p>
+                        <p class="mb-2">Tim IndoFX meninjau pendaftaran dan aset sebelum persetujuan. Rincian penjualan, komisi, serta saldo yang dapat ditarik ditampilkan di dashboard penjual. Ajukan penarikan melalui dashboard dengan data rekening yang benar. Tim IndoFX memeriksa pengajuan sebelum dana dicairkan.</p>
+                        <p class="mb-2"><strong>5. Masalah unduhan, keluhan, dan pengembalian dana</strong><br>
+                            Jika sudah membayar tetapi aset belum tersedia, paket rusak, aset berbeda secara material dari deskripsinya, atau terjadi pembayaran ganda, hubungi tim IndoFX. Sertakan nomor pesanan, nama aset, dan penjelasan masalah. Jangan kirim kata sandi atau data kartu pembayaran.</p>
+                        <p class="mb-2">Tim IndoFX meninjau keluhan dan, jika diperlukan, berkoordinasi dengan penjual atau penyedia pembayaran. Penyelesaian dapat berupa pemulihan akses, penggantian berkas, atau pengembalian dana sesuai keadaan dan hak konsumen yang berlaku.</p>
+                        <p class="mb-2"><strong>6. Penggunaan yang diizinkan dan moderasi</strong><br>
+                            Jangan menyalahgunakan akun, menyamar sebagai pihak lain, memanipulasi transaksi atau ulasan, atau mengganggu layanan. IndoFX dapat membatasi akun atau menghapus konten yang melanggar ketentuan untuk melindungi pengguna, keamanan layanan, dan hak pihak lain. Pengguna dapat meminta penjelasan melalui kontak tim IndoFX.</p>
+                        <p class="mb-2"><strong>7. Data yang dibutuhkan untuk layanan</strong><br>
+                            IndoFX menggunakan informasi akun, transaksi, dan data penjual untuk menyediakan akses, memproses pesanan, meninjau aset, dan menangani penarikan dana. Midtrans memproses pembayaran yang dilakukan melalui layanannya. Hubungi tim IndoFX untuk pertanyaan tentang data pribadi atau untuk mengajukan permintaan terkait hak atas datamu.</p>
+                        <p class="mb-2"><strong>8. Perubahan ketentuan dan penyelesaian sengketa</strong><br>
+                            Versi yang diperbarui akan ditampilkan di halaman ini. Perubahan ketentuan berlaku untuk penggunaan ke depan dengan tetap menghormati hak dari transaksi yang sudah terjadi. Ketentuan ini mengikuti hukum Indonesia. Pengguna dapat menghubungi IndoFX untuk mencoba menyelesaikan keluhan tanpa mengurangi hak untuk memakai jalur penyelesaian sengketa yang tersedia.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        let userTermsModalInstance = null;
+
+        function openUserTermsModal(e) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            if (!userTermsModalInstance) {
+                userTermsModalInstance = new bootstrap.Modal(document.getElementById('modalUserTerms'));
+            }
+            userTermsModalInstance.show();
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
+            userTermsModalInstance = new bootstrap.Modal(document.getElementById('modalUserTerms'));
+
             const form = document.getElementById('formRegisterUser');
             const passInput = document.getElementById('password');
             const confirmInput = document.getElementById('password_confirmation');

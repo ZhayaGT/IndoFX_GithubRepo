@@ -489,7 +489,6 @@ $grandTotal = $subtotal;
                             </button>
 
                             <p class="payment-disclaimer">
-                                <a href="/syarat-ketentuan" target="_blank" rel="noopener">Baca Syarat dan Ketentuan <span class="visually-hidden">(tab baru)</span></a>.
                                 Catatan: Anda akan diarahkan ke gerbang pembayaran aman Midtrans untuk simulasi transfer (Sandbox/Simulasi Mode).
                             </p>
                         </div>

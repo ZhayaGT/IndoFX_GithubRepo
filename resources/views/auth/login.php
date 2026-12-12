@@ -96,9 +96,6 @@
                 <p class="auth-footer-text mb-0 text-center">
                     Belum punya akun? <a href="/register" class="auth-link fw-bold">Daftar</a>
                 </p>
-                <p class="auth-footer-text mt-2 mb-0 text-center">
-                    <a href="/syarat-ketentuan" class="auth-link">Syarat dan Ketentuan</a>
-                </p>
             </form>
         </div>
     </main>
