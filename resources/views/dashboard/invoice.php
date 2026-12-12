@@ -107,6 +107,37 @@ $formattedTransactions = array_map('formatInvoiceDateToWib', is_array($transacti
             color: #1A1A1A;
         }
 
+        .invoice-navbar .navbar-auth-group {
+            gap: clamp(0.5rem, 2vw, 1rem);
+        }
+
+        .invoice-navbar .btn-nav-cart {
+            font-size: 1.5rem;
+        }
+
+        .invoice-navbar .navbar-avatar {
+            gap: 10px;
+        }
+
+        .invoice-navbar .avatar-circle-inner {
+            width: 36px;
+            height: 36px;
+            background-color: #cfcfcf;
+            color: #2d2d2d;
+        }
+
+        .invoice-navbar .avatar-username-label {
+            max-width: 14rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .invoice-navbar .navbar-avatar-menu {
+            min-width: 200px;
+            max-width: calc(100vw - 28px);
+        }
+
         .page-title {
             font-size: 1.95rem;
             font-weight: 800;
@@ -475,8 +506,8 @@ $formattedTransactions = array_map('formatInvoiceDateToWib', is_array($transacti
 
 <body>
 
-    <!-- Header Navbar (Sejajar dengan Katalog, Library & Keranjang) -->
-    <nav class="navbar navbar-orange sticky-top">
+    <!-- Header Navbar (Logo, Keranjang, dan Profil Akun) -->
+    <nav class="navbar navbar-orange invoice-navbar sticky-top">
         <div class="navbar-figma-container">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
                 <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
@@ -484,10 +515,8 @@ $formattedTransactions = array_map('formatInvoiceDateToWib', is_array($transacti
 
             <div class="d-flex align-items-center gap-3">
                 <?php
-                $authPartial = BASE_PATH . '/resources/views/partials/navbar-auth.php';
-                if (file_exists($authPartial)) {
-                    require $authPartial;
-                }
+                $navShowCartMenuLink = true;
+                require BASE_PATH . '/resources/views/partials/navbar-auth.php';
                 ?>
             </div>
         </div>
@@ -562,7 +591,7 @@ $formattedTransactions = array_map('formatInvoiceDateToWib', is_array($transacti
         </div>
     </main>
 
-    <footer class="footer-main mt-auto">
+    <footer id="footer" class="footer-main mt-auto">
         <div class="container-figma">
             <div class="footer-center-content">
                 <h5 class="footer-brand-title-center">IndoFX</h5>

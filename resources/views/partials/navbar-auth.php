@@ -164,6 +164,9 @@ if ($navIsLoggedIn && !$navIsAdmin && class_exists(\IndoFX\Models\Cart::class)) 
                             <a href="/dashboard/ubah-profil" class="navbar-menu-item">Edit Profile</a>
                         <?php endif; ?>
                         <a href="/invoice" class="navbar-menu-item">Histori Pembelian</a>
+                        <?php if (!empty($navShowCartMenuLink)): ?>
+                            <a href="/cart" class="navbar-menu-item">Keranjang</a>
+                        <?php endif; ?>
                     <?php endif; ?>
 
                     <a href="/#footer" class="navbar-menu-item" id="menuSupportLink">Dukungan</a>
