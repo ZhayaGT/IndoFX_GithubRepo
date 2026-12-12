@@ -55,6 +55,42 @@
             font-size: 0.88rem !important;
         }
 
+        .password-field-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .password-field-wrapper .auth-input-password {
+            padding-right: 40px !important;
+        }
+
+        .btn-toggle-password {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            padding: 0;
+            color: #6c757d;
+            font-size: 1.05rem;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s ease;
+        }
+
+        .btn-toggle-password:hover {
+            color: #1A1A1A;
+        }
+
+        .btn-toggle-password:focus {
+            outline: none;
+        }
+
         .btn-auth-register {
             background-color: #ED6B1D;
             color: #ffffff !important;
@@ -122,13 +158,23 @@
                 <div class="row g-2 mb-3">
                     <div class="col-12 col-sm-6">
                         <label for="password" class="form-label auth-label">Buat Kata Sandi</label>
-                        <input type="password" class="form-control auth-input auth-input-rounded" id="password" name="password"
-                            placeholder="Minimal 8 karakter" minlength="8" required>
+                        <div class="password-field-wrapper">
+                            <input type="password" class="form-control auth-input auth-input-rounded auth-input-password" id="password" name="password"
+                                placeholder="Minimal 8 karakter" minlength="8" required>
+                            <button type="button" class="btn-toggle-password" data-target="password" aria-label="Tampilkan kata sandi" title="Tampilkan / Sembunyikan">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
                     </div>
                     <div class="col-12 col-sm-6">
                         <label for="password_confirmation" class="form-label auth-label">Ulangi Kata Sandi</label>
-                        <input type="password" class="form-control auth-input auth-input-rounded" id="password_confirmation" name="password_confirmation"
-                            placeholder="Ulangi kata sandi" minlength="8" required>
+                        <div class="password-field-wrapper">
+                            <input type="password" class="form-control auth-input auth-input-rounded auth-input-password" id="password_confirmation" name="password_confirmation"
+                                placeholder="Ulangi kata sandi" minlength="8" required>
+                            <button type="button" class="btn-toggle-password" data-target="password_confirmation" aria-label="Tampilkan ulangi kata sandi" title="Tampilkan / Sembunyikan">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
                     </div>
                     <div class="col-12">
                         <div id="passwordMatchHint" class="password-match-feedback d-none"></div>
@@ -226,6 +272,26 @@
 
         document.addEventListener('DOMContentLoaded', function() {
             userTermsModalInstance = new bootstrap.Modal(document.getElementById('modalUserTerms'));
+
+            // Toggle Lihat / Sembunyikan Kata Sandi
+            document.querySelectorAll('.btn-toggle-password').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    const targetId = btn.getAttribute('data-target');
+                    const input = document.getElementById(targetId);
+                    const icon = btn.querySelector('i');
+                    if (!input || !icon) return;
+
+                    if (input.type === 'password') {
+                        input.type = 'text';
+                        icon.classList.remove('bi-eye');
+                        icon.classList.add('bi-eye-slash');
+                    } else {
+                        input.type = 'password';
+                        icon.classList.remove('bi-eye-slash');
+                        icon.classList.add('bi-eye');
+                    }
+                });
+            });
 
             const form = document.getElementById('formRegisterUser');
             const nameInput = document.getElementById('name');
