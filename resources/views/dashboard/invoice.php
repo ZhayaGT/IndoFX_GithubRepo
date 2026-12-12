@@ -41,6 +41,105 @@ if ($initials === '') {
             font-family: 'Inter', sans-serif;
         }
 
+        /* Navbar Minimalis (Keranjang + Avatar + Nama) */
+        .cart-icon-wrapper {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cart-badge-count {
+            position: absolute;
+            top: -5px;
+            right: -9px;
+            background-color: #ffffff;
+            color: #ED6B1D;
+            border: 1.5px solid #1A1A1A;
+            font-size: 0.68rem;
+            font-weight: 800;
+            line-height: 1;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+            pointer-events: none;
+        }
+
+        .cart-badge-count.show {
+            display: inline-flex;
+        }
+
+        .avatar-circle-header {
+            width: 36px;
+            height: 36px;
+            background-color: #CFCFCF;
+            color: #2D2D2D;
+            font-weight: 700;
+            font-size: 0.85rem;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .profile-dropdown-wrapper {
+            position: relative;
+        }
+
+        .btn-profile-trigger {
+            background: transparent;
+            border: none;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #ffffff;
+            cursor: pointer;
+        }
+
+        .profile-custom-menu {
+            position: absolute;
+            top: calc(100% + 12px);
+            right: 0;
+            background-color: #ffffff;
+            border: 1px solid #e0d0c5;
+            border-radius: 8px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+            min-width: 200px;
+            z-index: 1050;
+            display: none;
+            padding: 6px 0;
+        }
+
+        .profile-custom-menu.show {
+            display: block;
+        }
+
+        .profile-custom-item {
+            display: block;
+            padding: 9px 18px;
+            color: #2b2129;
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: background-color 0.15s ease;
+        }
+
+        .profile-custom-item:hover {
+            background-color: #fdf5f0;
+            color: #ed6b1d;
+        }
+
+        .profile-custom-item.fw-bold {
+            border-bottom: 1px solid #f0e6df;
+            margin-bottom: 4px;
+            color: #1a1a1a;
+        }
+
         .page-title {
             font-size: 2rem;
             font-weight: 800;
@@ -308,7 +407,7 @@ if ($initials === '') {
 
 <body>
 
-    <!-- Header Navbar (Sejajar dengan Katalog, Library & Keranjang) -->
+    <!-- Header Navbar (Logo + Keranjang + Avatar & Nama Akun) -->
     <nav class="navbar navbar-orange sticky-top">
         <div class="navbar-figma-container">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
@@ -316,12 +415,38 @@ if ($initials === '') {
             </a>
 
             <div class="d-flex align-items-center gap-3">
-                <?php
-                $authPartial = BASE_PATH . '/resources/views/partials/navbar-auth.php';
-                if (file_exists($authPartial)) {
-                    require $authPartial;
-                }
-                ?>
+                <a href="/cart" class="text-white text-decoration-none cart-icon-wrapper" title="Keranjang">
+                    <i class="bi bi-cart3 fs-4"></i>
+                    <span id="headerCartBadge" class="cart-badge-count">0</span>
+                </a>
+
+                <div class="profile-dropdown-wrapper">
+                    <button type="button" class="btn-profile-trigger" id="profileDropdownBtn" aria-expanded="false">
+                        <span class="avatar-circle-header" id="navAvatarInitials"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="fw-bold fs-6" id="navDisplayName"><?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?></span>
+                    </button>
+
+                    <div class="profile-custom-menu" id="profileDropdownMenu">
+                        <a href="/creator/profile?me=1" class="profile-custom-item fw-bold" id="dropdownMenuUserName">
+                            <?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>
+                        </a>
+                        <a href="/dashboard/ubahprofile" class="profile-custom-item">
+                            Edit Profile
+                        </a>
+                        <a href="/invoice" class="profile-custom-item">
+                            Histori Pembelian
+                        </a>
+                        <a href="/cart" class="profile-custom-item">
+                            Keranjang
+                        </a>
+                        <a href="#footer" class="profile-custom-item" id="invoiceSupportLink">
+                            Dukungan
+                        </a>
+                        <a href="/logout" class="profile-custom-item text-danger">
+                            Keluar
+                        </a>
+                    </div>
+                </div>
             </div>
         </div>
     </nav>
@@ -399,7 +524,7 @@ if ($initials === '') {
         require $footerPartial;
     } else {
     ?>
-        <footer class="footer-main mt-auto">
+        <footer id="footer" class="footer-main mt-auto">
             <div class="container-figma">
                 <div class="footer-center-content">
                     <h5 class="footer-brand-title-center">IndoFX</h5>
@@ -421,11 +546,68 @@ if ($initials === '') {
     <?php } ?>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="/assets/js/navbar-auth.js"></script>
     <script>
         const userKey = '<?= $userKey ?>';
+        const defaultUserName = <?= json_encode($userName, JSON_UNESCAPED_UNICODE) ?>;
+        const cartStorageKey = 'indofx_cart_' + userKey;
         const txKey = 'indofx_transactions_' + userKey;
         let userTransactions = [];
+
+        function computeInitials(nameStr) {
+            const parts = String(nameStr || '').trim().split(/\s+/).filter(Boolean);
+            let res = '';
+            parts.slice(0, 2).forEach(p => {
+                res += p.charAt(0).toUpperCase();
+            });
+            return res || 'U';
+        }
+
+        function syncHeaderIdentity() {
+            let resolvedName = defaultUserName;
+
+            try {
+                const userProf = JSON.parse(localStorage.getItem('indofx_user_profile_' + userKey) || 'null');
+                if (userProf && userProf.name) {
+                    resolvedName = userProf.name;
+                }
+
+                const sellerProf = JSON.parse(localStorage.getItem('indofx_seller_profile_' + userKey) || 'null');
+                if (sellerProf && (sellerProf.is_seller === true || sellerProf.status === 'approved') && sellerProf.store_name) {
+                    resolvedName = sellerProf.store_name;
+                }
+            } catch (e) {}
+
+            const initialsEl = document.getElementById('navAvatarInitials');
+            const nameEl = document.getElementById('navDisplayName');
+            const dropdownNameEl = document.getElementById('dropdownMenuUserName');
+
+            if (initialsEl) initialsEl.textContent = computeInitials(resolvedName);
+            if (nameEl) nameEl.textContent = resolvedName;
+            if (dropdownNameEl) dropdownNameEl.textContent = resolvedName;
+        }
+
+        function updateHeaderCartBadge() {
+            const badge = document.getElementById('headerCartBadge');
+            if (!badge) return;
+
+            let count = 0;
+            try {
+                const items = JSON.parse(localStorage.getItem(cartStorageKey)) || [];
+                if (Array.isArray(items)) {
+                    count = items.length;
+                }
+            } catch (e) {
+                count = 0;
+            }
+
+            if (count > 0) {
+                badge.textContent = count > 99 ? '99+' : String(count);
+                badge.classList.add('show');
+            } else {
+                badge.textContent = '0';
+                badge.classList.remove('show');
+            }
+        }
 
         function getTransactions() {
             try {
@@ -488,7 +670,7 @@ if ($initials === '') {
             document.getElementById('invNoText').innerText = tx.invoice_no;
             document.getElementById('invBadgeStatus').innerText = tx.status || 'Berhasil';
             document.getElementById('invDateText').innerText = 'Tanggal: ' + (tx.full_date || tx.date);
-            document.getElementById('invBuyerName').innerText = tx.buyer_name || '<?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>';
+            document.getElementById('invBuyerName').innerText = tx.buyer_name || defaultUserName;
             document.getElementById('invBuyerEmail').innerText = tx.buyer_email || 'user@email.com';
             document.getElementById('invPaymentMethod').innerText = tx.payment_method || 'QRIS (GoPay)';
 
@@ -516,7 +698,50 @@ if ($initials === '') {
             window.print();
         }
 
-        document.addEventListener('DOMContentLoaded', loadTransactions);
+        document.addEventListener('DOMContentLoaded', function() {
+            syncHeaderIdentity();
+            updateHeaderCartBadge();
+            loadTransactions();
+
+            const dropdownBtn = document.getElementById('profileDropdownBtn');
+            const dropdownMenu = document.getElementById('profileDropdownMenu');
+            const supportLink = document.getElementById('invoiceSupportLink');
+
+            if (dropdownBtn && dropdownMenu) {
+                dropdownBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    dropdownMenu.classList.toggle('show');
+                });
+
+                document.addEventListener('click', function(e) {
+                    if (!dropdownMenu.contains(e.target) && !dropdownBtn.contains(e.target)) {
+                        dropdownMenu.classList.remove('show');
+                    }
+                });
+            }
+
+            if (supportLink) {
+                supportLink.addEventListener('click', function(e) {
+                    const targetFooter = document.getElementById('footer') || document.querySelector('footer');
+                    if (targetFooter) {
+                        e.preventDefault();
+                        if (dropdownMenu) dropdownMenu.classList.remove('show');
+                        targetFooter.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start'
+                        });
+                    }
+                });
+            }
+
+            window.addEventListener('storage', function(e) {
+                if (!e.key) return;
+                if (e.key === cartStorageKey) updateHeaderCartBadge();
+                if (e.key.startsWith('indofx_user_profile_') || e.key.startsWith('indofx_seller_profile_')) {
+                    syncHeaderIdentity();
+                }
+            });
+        });
     </script>
 </body>
 
