@@ -117,6 +117,35 @@ class AuthFlowTest extends TestCase
         self::assertStringContainsString('value="budi@example.com"', $page);
     }
 
+    public function testRegistrationRequiresExplicitAgreementForBuyerAndSeller(): void
+    {
+        $jar = [];
+        $buyerData = [
+            'name' => 'Pembeli Uji',
+            'email' => 'terms@example.com',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ];
+
+        foreach ([[], ['agree_terms' => '0']] as $consent) {
+            $response = $this->request('POST', '/register', $jar, $buyerData + $consent);
+            self::assertSame('/register', $response['headers']['location']);
+            $body = $this->request('GET', '/register', $jar)['body'];
+            self::assertStringContainsString('Harap setujui Syarat dan Ketentuan', $body);
+        }
+        self::assertSame(0, (int) self::$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn());
+
+        $this->insertUser('terms@example.com', 'rahasia123');
+        $this->request('POST', '/login', $jar, ['email' => 'terms@example.com', 'password' => 'rahasia123']);
+        foreach ([[], ['agree_terms' => '0']] as $consent) {
+            $response = $this->request('POST', '/seller/register', $jar, $consent);
+            self::assertSame('/seller/register', $response['headers']['location']);
+            $body = $this->request('GET', '/seller/register', $jar)['body'];
+            self::assertStringContainsString('Harap setujui Syarat dan Ketentuan', $body);
+        }
+        self::assertSame(0, (int) self::$pdo->query('SELECT COUNT(*) FROM seller_profiles')->fetchColumn());
+    }
+
     public function testRegisterRejectsDuplicateEmail(): void
     {
         $this->insertUser('ada@example.com', 'rahasia123');

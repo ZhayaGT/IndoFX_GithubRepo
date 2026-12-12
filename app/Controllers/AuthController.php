@@ -107,7 +107,7 @@ class AuthController extends Controller
         $email                = strtolower(trim($_POST['email'] ?? ''));
         $password             = $_POST['password'] ?? '';
         $passwordConfirmation = $_POST['password_confirmation'] ?? '';
-        $agreeTerms           = isset($_POST['agree_terms']);
+        $agreeTerms           = ($_POST['agree_terms'] ?? null) === '1';
 
         $oldInput = ['name' => $name, 'email' => $email];
 
@@ -249,7 +249,7 @@ class AuthController extends Controller
         $reason       = trim($_POST['reason'] ?? '');
         $assetDesc    = trim($_POST['sample_asset_desc'] ?? '');
         $portfolioUrl = trim($_POST['portfolio_url'] ?? '');
-        $agreeTerms   = isset($_POST['agree_terms']);
+        $agreeTerms   = ($_POST['agree_terms'] ?? null) === '1';
 
         // 1. Validasi Input Dasar
         if (!$agreeTerms) {

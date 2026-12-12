@@ -139,8 +139,11 @@
                 <div class="mb-3 form-check-terms">
                     <input class="form-check-input" type="checkbox" id="agreeTerms" name="agree_terms" value="1" required>
                     <label class="form-check-label" for="agreeTerms">
-                        Saya telah menyetujui <a href="#" class="link-terms" onclick="openUserTermsModal(event)">Syarat dan Ketentuan</a>
+                        Saya menyetujui Syarat dan Ketentuan IndoFX.
                     </label>
+                    <a href="/syarat-ketentuan" class="link-terms d-block mt-1" target="_blank" rel="noopener">
+                        Baca Syarat dan Ketentuan <span class="visually-hidden">(tab baru)</span>
+                    </a>
                 </div>
 
                 <!-- Tombol Daftar -->
@@ -177,60 +180,9 @@
         </div>
     </footer>
 
-    <!-- Modal Pop-Up Syarat dan Ketentuan -->
-    <div class="modal fade" id="modalUserTerms" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-terms-dialog">
-            <div class="modal-content modal-terms-content shadow">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="terms-icon-badge">
-                            <i class="bi bi-file-earmark-text"></i>
-                        </span>
-                        <span class="fw-bold fs-6 text-dark">Syarat dan Ketentuan</span>
-                    </div>
-                    <button type="button" class="btn-close-modal-terms" data-bs-dismiss="modal" aria-label="Tutup">
-                        <i class="bi bi-x-lg"></i>
-                    </button>
-                </div>
-
-                <div class="modal-body p-0">
-                    <h5 class="fw-bold mb-3 terms-heading">
-                        Mohon perhatikan Syarat dan Ketentuan berikut sebelum mendaftar akun di IndoFX.
-                    </h5>
-
-                    <div class="terms-text-box">
-                        <p class="mb-2"><strong>1. Ketentuan Umum Akun</strong><br>
-                            Pengguna wajib memberikan informasi identitas dan alamat email yang valid saat melakukan pendaftaran akun di platform IndoFX.</p>
-                        <p class="mb-2"><strong>2. Lisensi Penggunaan Aset</strong><br>
-                            Setiap aset CG, VFX, Shader, maupun Script Unity yang diunduh atau dibeli terikat pada lisensi penggunaan sesuai ketentuan kreator dan marketplace IndoFX. Dilarang mendistribusikan ulang berkas mentah tanpa izin tertulis.</p>
-                        <p class="mb-2"><strong>3. Keamanan Kata Sandi</strong><br>
-                            Pengguna bertanggung jawab penuh atas kerahasiaan kata sandi serta seluruh aktivitas transaksi yang terjadi pada akun masing-masing.</p>
-                        <p class="mb-0"><strong>4. Kebijakan Transaksi</strong><br>
-                            Seluruh pembayaran aset berbayar diproses melalui gerbang pembayaran resmi Midtrans sesuai nominal tagihan yang tertera pada halaman checkout.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        let userTermsModalInstance = null;
-
-        function openUserTermsModal(e) {
-            if (e) {
-                e.preventDefault();
-                e.stopPropagation();
-            }
-            if (!userTermsModalInstance) {
-                userTermsModalInstance = new bootstrap.Modal(document.getElementById('modalUserTerms'));
-            }
-            userTermsModalInstance.show();
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
-            userTermsModalInstance = new bootstrap.Modal(document.getElementById('modalUserTerms'));
-
             const form = document.getElementById('formRegisterUser');
             const passInput = document.getElementById('password');
             const confirmInput = document.getElementById('password_confirmation');

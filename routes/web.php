@@ -7,6 +7,9 @@
 // ==========================================
 $router->add('GET', '/', 'HomeController', 'index');
 $router->add('GET', '/catalog/explore', 'CatalogController', 'explore');
+$router->get('/syarat-ketentuan', static function () {
+    require BASE_PATH . '/resources/views/legal/terms.php';
+});
 
 // Halaman Detail Aset
 $router->add('GET', '/asset/detail', 'AssetController', 'detail');

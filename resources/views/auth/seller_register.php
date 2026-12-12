@@ -141,8 +141,11 @@ $existingSampleName = $existingSamplePath !== '' ? basename($existingSamplePath)
                 <div class="mb-3 form-check-terms">
                     <input class="form-check-input" type="checkbox" name="agree_terms" id="checkTerms" value="1" required <?= $isPending ? 'disabled' : '' ?>>
                     <label class="form-check-label" for="checkTerms">
-                        Saya telah menyetujui <span class="link-terms" onclick="openTermsModal()">Syarat dan Ketentuan</span>
+                        Saya menyetujui Syarat dan Ketentuan IndoFX untuk penjual.
                     </label>
+                    <a href="/syarat-ketentuan#penjual" class="link-terms d-block mt-1" target="_blank" rel="noopener">
+                        Baca Ketentuan Penjual <span class="visually-hidden">(tab baru)</span>
+                    </a>
                 </div>
 
                 <!-- 9. Tombol Daftar Oranye -->
@@ -153,62 +156,10 @@ $existingSampleName = $existingSamplePath !== '' ? basename($existingSamplePath)
         </div>
     </main>
 
-    <!-- MODAL POPUP: SYARAT DAN KETENTUAN -->
-    <div class="modal fade" id="modalTerms" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-terms-dialog">
-            <div class="modal-content modal-terms-content shadow">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="terms-icon-badge">
-                            <i class="bi bi-file-earmark-text"></i>
-                        </span>
-                        <span class="fw-bold fs-6 text-dark">Syarat dan Ketentuan</span>
-                    </div>
-                    <button type="button" class="btn-close-modal-terms" data-bs-dismiss="modal" aria-label="Close">
-                        <i class="bi bi-x-lg"></i>
-                    </button>
-                </div>
-
-                <div class="modal-body p-0">
-                    <h5 class="fw-bold mb-3 terms-heading">
-                        Mohon perhatikan Syarat dan Ketentuan berikut sebelum memutuskan menjadi Penjual di IndoFX.
-                    </h5>
-
-                    <div class="terms-text-box">
-                        <p class="mb-3">
-                            Lorem ipsum dolor sit amet consectetur. Tempus pretium quisque tellus rhoncus. Elementum rutrum augue gravida arcu. Porttitor convallis gravida feugiat proin. Vitae a non pulvinar sagittis proin. Feugiat turpis metus sed amet tellus accumsan. Diam tellus id phasellus volutpat augue sit et adipiscing sagittis. Dictum tellus vel eget faucibus mi. Vestibulum ultrices nunc phasellus pellentesque nisl eget. Mauris tincidunt habitant vulputate at donec id adipiscing volutpat diam. Tempor ut blandit nunc elementum nunc in quam congue. Orci mattis massa sed ultrices et. Aliquam adipiscing risus egestas adipiscing urna ac. Quam augue dictum dictumst elit elementum. A sed interdum duis sed ornare arcu tincidunt maecenas.
-                        </p>
-                        <p class="mb-3">
-                            Non eleifend quis tortor turpis fermentum. Suspendisse maecenas habitant at gravida pharetra gravida felis orci. Vel est posuere ultricies ipsum mauris. Aliquet vulputate odio pretium mauris. Sem lacus accumsan dui sem porttitor aliquam id tellus.
-                        </p>
-                        <p class="mb-3">
-                            Interdum consequat ornare ornare tortor ultricies. In sagittis ullamcorper amet feugiat morbi libero turpis in ut. Cursus viverra platea faucibus sed at proin auctor. Tortor tortor a viverra suspendisse quis. Netus ultrices elementum urna eros a eget semper. Nunc lacus malesuada mattis urna molestie diam consequat. Nibh feugiat pellentesque laoreet ac fermentum. Ac mi commodo ac ipsum tempor adipiscing vitae dolor est. Sit sit sagittis mi eu dictum et rutrum magna elit. Nunc mauris imperdiet quis orci nec praesent nunc aenean dolor.
-                        </p>
-                        <p class="mb-3">
-                            Dui pellentesque enim ac justo mattis tristique a dictum consectetur. Dignissim blandit elementum volutpat pulvinar velit sit vitae. Enim purus amet eget mi elit aenean convallis. Neque mi vel ipsum nunc ultricies. Arcu elit eget scelerisque morbi. Blandit venenatis amet nisl quis proin velit. Aenean morbi egestas sagittis porttitor tincidunt. In nulla vel nunc commodo ultrices tellus vitae enim id. Massa quam a porttitor arcu. Augue orci mi est viverra morbi venenatis in. Placerat sed odio urna blandit ut dignissim vulputate vitae. Tellus amet eget urna dignissim morbi risus. Feugiat eu sit in at vel euismod massa.
-                        </p>
-                        <p class="mb-0">
-                            Et dolor enim tempor massa at mattis in. Magna pellentesque cras rhoncus eget faucibus. Molestie tempor lacus adipiscing quis consectetur in lorem molestie vulputate. Semper accumsan mauris arcu tincidunt enim diam amet tellus in. Tempus in eu sit a viverra auctor vel in. Pharetra ultrices volutpat proin ante eu gravida massa nibh mauris. Nulla erat porta fusce purus vitae cras eget amet nulla. Amet cras maecenas tincidunt enim morbi quis in at. Ipsum lacus sed amet eu nibh. Ut convallis pulvinar elit in arcu egestas nunc. Augue ornare nam magna mattis orci pretium nibh nullam. Ornare urna enim arcu amet. Luctus enim porttitor hac eros dui. In sed morbi amet adipiscing sed est feugiat egestas facilisis. Gravida in et quam mauris cras.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
-        let modalTermsInstance = null;
-
-        function openTermsModal() {
-            if (!modalTermsInstance) {
-                modalTermsInstance = new bootstrap.Modal(document.getElementById('modalTerms'));
-            }
-            modalTermsInstance.show();
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
             const form = document.getElementById('formRegisterSeller');
             const fileInput = document.getElementById('regAssetFile');

@@ -314,6 +314,9 @@
                     <span>helpdesk@indofx.com</span>
                 </div>
             </div>
+            <p class="mb-3 text-center">
+                <a href="/syarat-ketentuan" class="link-terms">Syarat dan Ketentuan</a>
+            </p>
             <div class="footer-bottom-bar">
                 <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>
                 <span>Dibuat dengan bangga untuk Game Developer Indonesia</span>
