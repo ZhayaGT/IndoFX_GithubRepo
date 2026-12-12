@@ -162,7 +162,7 @@
                             <input type="password" class="form-control auth-input auth-input-rounded auth-input-password" id="password" name="password"
                                 placeholder="Minimal 8 karakter" minlength="8" required>
                             <button type="button" class="btn-toggle-password" data-target="password" aria-label="Tampilkan kata sandi" title="Tampilkan / Sembunyikan">
-                                <i class="bi bi-eye"></i>
+                                <i class="bi bi-eye-slash"></i>
                             </button>
                         </div>
                     </div>
@@ -172,7 +172,7 @@
                             <input type="password" class="form-control auth-input auth-input-rounded auth-input-password" id="password_confirmation" name="password_confirmation"
                                 placeholder="Ulangi kata sandi" minlength="8" required>
                             <button type="button" class="btn-toggle-password" data-target="password_confirmation" aria-label="Tampilkan ulangi kata sandi" title="Tampilkan / Sembunyikan">
-                                <i class="bi bi-eye"></i>
+                                <i class="bi bi-eye-slash"></i>
                             </button>
                         </div>
                     </div>
@@ -283,12 +283,12 @@
 
                     if (input.type === 'password') {
                         input.type = 'text';
-                        icon.classList.remove('bi-eye');
-                        icon.classList.add('bi-eye-slash');
-                    } else {
-                        input.type = 'password';
                         icon.classList.remove('bi-eye-slash');
                         icon.classList.add('bi-eye');
+                    } else {
+                        input.type = 'password';
+                        icon.classList.remove('bi-eye');
+                        icon.classList.add('bi-eye-slash');
                     }
                 });
             });
