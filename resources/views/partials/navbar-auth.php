@@ -166,6 +166,7 @@ if ($navIsLoggedIn && !$navIsAdmin && class_exists(\IndoFX\Models\Cart::class)) 
                         <a href="/invoice" class="navbar-menu-item">Histori Pembelian</a>
                     <?php endif; ?>
 
+                    <a href="/#footer" class="navbar-menu-item" id="menuSupportLink">Dukungan</a>
                     <a href="/logout" class="navbar-menu-item text-danger">Keluar</a>
                 </div>
             </div>
@@ -192,6 +193,14 @@ if ($navIsLoggedIn && !$navIsAdmin && class_exists(\IndoFX\Models\Cart::class)) 
                 } else {
                     avatarMenu.setAttribute('hidden', '');
                     avatarBtn.setAttribute('aria-expanded', 'false');
+                }
+            } else if (e.target.closest('#menuSupportLink')) {
+                const footer = document.querySelector('footer');
+                if (footer) {
+                    e.preventDefault();
+                    avatarMenu.setAttribute('hidden', '');
+                    avatarBtn.setAttribute('aria-expanded', 'false');
+                    footer.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }
             } else if (!avatarMenu.contains(e.target)) {
                 avatarMenu.setAttribute('hidden', '');

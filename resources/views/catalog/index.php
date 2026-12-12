@@ -300,7 +300,7 @@
         </div>
     </main>
 
-    <footer class="footer-main">
+    <footer class="footer-main" id="footer">
         <div class="container-figma">
             <div class="footer-center-content">
                 <h5 class="footer-brand-title-center">IndoFX</h5>
