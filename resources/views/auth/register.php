@@ -107,7 +107,7 @@
                     <label for="name" class="form-label auth-label">Nama Lengkap</label>
                     <input type="text" class="form-control auth-input auth-input-rounded" id="name" name="name"
                         value="<?= htmlspecialchars((string) ($old['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
-                        placeholder="Andi Pratama" required>
+                        placeholder="" required>
                 </div>
 
                 <!-- Alamat Email -->
@@ -115,7 +115,7 @@
                     <label for="email" class="form-label auth-label">Alamat Email</label>
                     <input type="email" class="form-control auth-input auth-input-rounded" id="email" name="email"
                         value="<?= htmlspecialchars((string) ($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
-                        placeholder="apratama@mail.com" required>
+                        placeholder="   " required>
                 </div>
 
                 <!-- Buat Kata Sandi & Ulangi Kata Sandi -->
