@@ -29,7 +29,7 @@ $userEmail  = $isLoggedIn ? (string)($_SESSION['email'] ?? '') : '';
 
     <!-- 1. NAVBAR ORANYE INDOFX -->
     <nav class="navbar navbar-seller-auth sticky-top">
-        <div class="container-figma d-flex align-items-center justify-content-between">
+        <div class="navbar-figma-container">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
                 <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
             </a>
