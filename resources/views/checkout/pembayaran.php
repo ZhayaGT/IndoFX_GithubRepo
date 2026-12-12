@@ -42,14 +42,6 @@ if ($initials === '') {
             font-family: 'Inter', sans-serif;
         }
 
-        .navbar-checkout {
-            background-color: #ED6B1D;
-            padding: 12px 0;
-            position: sticky;
-            top: 0;
-            z-index: 1030;
-        }
-
         .cart-icon-wrapper {
             position: relative;
             display: inline-flex;
@@ -367,47 +359,6 @@ if ($initials === '') {
             margin-top: 14px;
             margin-bottom: 0;
         }
-
-        .footer-white-solid {
-            background-color: #ffffff !important;
-            border-top: 1px solid #ebdcd1;
-            padding: 48px 0 24px 0;
-            width: 100%;
-            margin-top: auto;
-        }
-
-        .footer-white-brand {
-            font-size: 1.25rem;
-            font-weight: 800;
-            color: #1A1A1A;
-            margin-bottom: 6px;
-        }
-
-        .footer-white-desc {
-            font-size: 0.85rem;
-            color: #3C2A21;
-            margin-bottom: 8px;
-        }
-
-        .footer-white-contact {
-            font-size: 0.85rem;
-            color: #1A1A1A;
-            margin-bottom: 46px;
-        }
-
-        .footer-white-contact strong {
-            font-weight: 800;
-        }
-
-        .footer-white-bottom {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 0.8rem;
-            color: #1A1A1A;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
     </style>
 </head>
 
@@ -442,19 +393,11 @@ if ($initials === '') {
         </defs>
     </svg>
 
-    <!-- Header Navbar Oranye -->
-    <nav class="navbar navbar-checkout sticky-top">
-        <div class="container-figma d-flex justify-content-between align-items-center w-100">
+    <!-- Header Navbar Oranye (Sejajar dengan Katalog, Library & Keranjang) -->
+    <nav class="navbar navbar-orange sticky-top">
+        <div class="navbar-figma-container">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" fill="#ED6B1D" stroke="#1A1A1A" stroke-width="1.8" stroke-linejoin="round" />
-                    <path d="M12 2L20.66 7L12 12L3.34 7L12 2Z" fill="#FDBA74" stroke="#1A1A1A" stroke-width="1.5" stroke-linejoin="round" />
-                    <path d="M12 12V22" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L20.66 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 12L3.34 7" stroke="#1A1A1A" stroke-width="1.5" />
-                    <path d="M12 4.5L16.5 7L12 9.5L7.5 7L12 4.5Z" fill="#FED7AA" stroke="#1A1A1A" stroke-width="1" stroke-linejoin="round" />
-                </svg>
-                <span class="brand-text text-white fw-bold">IndoFX</span>
+                <?php require BASE_PATH . '/resources/views/partials/brand-logo.php'; ?>
             </a>
 
             <div class="d-flex align-items-center gap-3">
@@ -556,25 +499,33 @@ if ($initials === '') {
         </div>
     </main>
 
-    <!-- FOOTER SOLID PUTIH PENUH -->
-    <footer class="footer-white-solid">
-        <div class="container-figma text-center">
-            <h5 class="footer-white-brand">IndoFX</h5>
-            <p class="footer-white-desc">
-                Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
-            </p>
-            <div class="footer-white-contact">
-                <strong>Kontak dan Email:</strong>
-                <span class="ms-3 me-4">08123456xxxx</span>
-                <span>helpdesk@indofx.com</span>
+    <!-- Footer Resmi IndoFX -->
+    <?php
+    $footerPartial = BASE_PATH . '/resources/views/partials/footer.php';
+    if (file_exists($footerPartial)) {
+        require $footerPartial;
+    } else {
+    ?>
+        <footer class="footer-main mt-auto">
+            <div class="container-figma">
+                <div class="footer-center-content">
+                    <h5 class="footer-brand-title-center">IndoFX</h5>
+                    <p class="footer-brand-desc-center">
+                        Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
+                    </p>
+                    <div class="footer-contact-row">
+                        <strong>Kontak dan Email:</strong>
+                        <span class="ms-3 me-3">08123456xxxx</span>
+                        <span>helpdesk@indofx.com</span>
+                    </div>
+                </div>
+                <div class="footer-bottom-bar">
+                    <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>
+                    <span>Dibuat dengan bangga untuk Game Developer Indonesia</span>
+                </div>
             </div>
-
-            <div class="footer-white-bottom">
-                <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>
-                <span>Dibuat dengan bangga untuk Game Developer Indonesia</span>
-            </div>
-        </div>
-    </footer>
+        </footer>
+    <?php } ?>
 
     <script>
         const userKey = '<?= $userKey ?>';

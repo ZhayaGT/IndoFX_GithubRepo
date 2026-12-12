@@ -110,7 +110,7 @@ if ($initials === '') {
                 <a href="/cart" class="navbar-menu-item">
                     Keranjang
                 </a>
-                <a href="/#tentang" class="navbar-menu-item">
+                <a href="#footer" class="navbar-menu-item" id="menuSupportLink">
                     Dukungan
                 </a>
                 <a href="/logout" class="navbar-menu-item text-danger" id="btnLogoutLink">
@@ -271,6 +271,7 @@ if ($initials === '') {
         function initSingleAvatarDropdown() {
             const avatarBtn = document.getElementById('navbar-avatar');
             const avatarMenu = document.getElementById('navbar-avatar-menu');
+            const supportLink = document.getElementById('menuSupportLink');
             if (!avatarBtn || !avatarMenu) return;
 
             avatarBtn.addEventListener('click', function(e) {
@@ -287,6 +288,23 @@ if ($initials === '') {
                     avatarBtn.setAttribute('aria-expanded', 'false');
                 }
             }, true);
+
+            if (supportLink) {
+                supportLink.addEventListener('click', function(e) {
+                    const targetFooter = document.getElementById('footer') || document.querySelector('footer');
+                    if (targetFooter) {
+                        e.preventDefault();
+                        avatarMenu.setAttribute('hidden', '');
+                        avatarBtn.setAttribute('aria-expanded', 'false');
+                        targetFooter.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start'
+                        });
+                    } else {
+                        window.location.href = '/#footer';
+                    }
+                });
+            }
 
             document.addEventListener('click', function(e) {
                 if (!avatarMenu.hasAttribute('hidden') && !avatarMenu.contains(e.target) && !avatarBtn.contains(e.target)) {
