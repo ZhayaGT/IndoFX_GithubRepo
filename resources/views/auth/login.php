@@ -42,6 +42,42 @@
             display: flex !important;
             align-items: center !important;
         }
+
+        .password-field-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .password-field-wrapper .auth-input-password {
+            padding-right: 40px !important;
+        }
+
+        .btn-toggle-password {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: transparent;
+            border: none;
+            padding: 0;
+            color: #6c757d;
+            font-size: 1.05rem;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s ease;
+        }
+
+        .btn-toggle-password:hover {
+            color: #1A1A1A;
+        }
+
+        .btn-toggle-password:focus {
+            outline: none;
+        }
     </style>
 </head>
 
@@ -86,7 +122,12 @@
                             Ingat Saya
                         </label>
                     </div>
-                    <input type="password" class="form-control auth-input" id="password" name="password" placeholder="" required>
+                    <div class="password-field-wrapper">
+                        <input type="password" class="form-control auth-input auth-input-password" id="password" name="password" placeholder="" required>
+                        <button type="button" class="btn-toggle-password" data-target="password" aria-label="Tampilkan kata sandi" title="Tampilkan / Sembunyikan">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="d-grid mb-3">
@@ -122,6 +163,28 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('.btn-toggle-password').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    const targetId = btn.getAttribute('data-target');
+                    const input = document.getElementById(targetId);
+                    const icon = btn.querySelector('i');
+                    if (!input || !icon) return;
+
+                    if (input.type === 'password') {
+                        input.type = 'text';
+                        icon.classList.remove('bi-eye');
+                        icon.classList.add('bi-eye-slash');
+                    } else {
+                        input.type = 'password';
+                        icon.classList.remove('bi-eye-slash');
+                        icon.classList.add('bi-eye');
+                    }
+                });
+            });
+        });
+    </script>
 </body>
 
 </html>
