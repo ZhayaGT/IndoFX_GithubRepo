@@ -3,6 +3,8 @@
 namespace IndoFX\Controllers;
 
 use IndoFX\Core\Controller;
+use IndoFX\Models\Cart;
+use IndoFX\Models\Library;
 use IndoFX\Models\Transaction;
 
 class UserController extends Controller {
@@ -13,14 +15,14 @@ class UserController extends Controller {
         }
 
         $txModel = new Transaction();
-        
+
         // Menarik semua induk transaksi
         $rawTransactions = $txModel->getUserTransactions($_SESSION['user_id']);
-        
+
         // Konfigurasi Midtrans untuk cek status transaksi pending di localhost
-        \Midtrans\Config::$serverKey = $_ENV['MIDTRANS_SERVER_KEY'] ?? getenv('MIDTRANS_SERVER_KEY');
-        \Midtrans\Config::$isProduction = ($_ENV['MIDTRANS_IS_PRODUCTION'] ?? getenv('MIDTRANS_IS_PRODUCTION')) === 'true';
-        \Midtrans\Config::$curlOptions = [
+        \Midtrans\Config::$serverKey    = (string) ($_ENV['MIDTRANS_SERVER_KEY'] ?? $_SERVER['MIDTRANS_SERVER_KEY'] ?? getenv('MIDTRANS_SERVER_KEY') ?: '');
+        \Midtrans\Config::$isProduction = strtolower((string) ($_ENV['MIDTRANS_IS_PRODUCTION'] ?? $_SERVER['MIDTRANS_IS_PRODUCTION'] ?? getenv('MIDTRANS_IS_PRODUCTION') ?: 'false')) === 'true';
+        \Midtrans\Config::$curlOptions  = [
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => 0,
             CURLOPT_HTTPHEADER     => []
@@ -33,28 +35,41 @@ class UserController extends Controller {
             if (strtolower($tx['status']) === 'pending') {
                 try {
                     $statusMidtrans = \Midtrans\Transaction::status($tx['invoice_number']);
-                    $newStatus      = $statusMidtrans->transaction_status ?? 'pending';
-                    $paymentType    = $statusMidtrans->payment_type ?? ($tx['payment_type'] ?? 'qris');
+                    $rawStatus      = strtolower((string) ($statusMidtrans->transaction_status ?? 'pending'));
+                    $fraudStatus    = strtolower((string) ($statusMidtrans->fraud_status ?? ''));
+                    $paymentType    = (string) ($statusMidtrans->payment_type ?? ($tx['payment_type'] ?? 'qris'));
+                    $midtransTxId   = isset($statusMidtrans->transaction_id) ? trim((string) $statusMidtrans->transaction_id) : null;
 
-                    if ($newStatus !== 'pending') {
-                        $txModel->updateStatusByInvoice($tx['invoice_number'], $newStatus, $paymentType);
-                        $tx['status']       = $newStatus;
+                    $isPaid = ($rawStatus === 'settlement') ||
+                              ($rawStatus === 'capture' && ($fraudStatus === '' || $fraudStatus === 'accept'));
+
+                    // Jika challenge, pertahankan status pending sampai di-accept
+                    $finalStatus = ($rawStatus === 'capture' && $fraudStatus === 'challenge') ? 'pending' : $rawStatus;
+
+                    if ($finalStatus !== 'pending' || ($midtransTxId !== null && $midtransTxId !== '')) {
+                        $txModel->updateStatusByInvoice($tx['invoice_number'], $finalStatus, $paymentType, $midtransTxId);
+                        $tx['status']       = $finalStatus;
                         $tx['payment_type'] = $paymentType;
 
-                        if (in_array(strtolower($newStatus), ['settlement', 'capture'])) {
-                            $libModel = new \IndoFX\Models\Library();
-                            $libModel->grantFromInvoice($tx['invoice_number']);
+                        if ($isPaid) {
+                            (new \IndoFX\Models\Library())->grantFromInvoice($tx['invoice_number']);
+                            (new \IndoFX\Models\Cart())->clearItemsFromInvoice($tx['invoice_number']);
                         }
                     }
                 } catch (\Exception $e) {
-                    // Biarkan tetap pending jika transaksi belum diproses di Midtrans
+                    // Jika pop-up Snap ditutup sebelum pilih metode (> 24 jam), tandai expire otomatis
+                    $createdTs = strtotime((string) ($tx['created_at'] ?? 'now'));
+                    if ($createdTs && (time() - $createdTs) > 86400) {
+                        $txModel->updateStatusByInvoice($tx['invoice_number'], 'expire', $tx['payment_type'] ?? 'qris', null);
+                        $tx['status'] = 'expire';
+                    }
                 }
             }
 
             // Menarik detail barang untuk setiap transaksi berdasarkan ID
             $rawItems = $txModel->getTransactionDetails($tx['id']);
             $items = [];
-            
+
             foreach ($rawItems as $item) {
                 $items[] = [
                     'title' => $item['title'] ?? 'Aset Terhapus',

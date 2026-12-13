@@ -44,19 +44,18 @@ class AuthController extends Controller {
 
             session_regenerate_id(true);
 
-            $_SESSION['user_id'] = $user['id'];
-            $_SESSION['public_id'] = $user['public_id'];
-            $_SESSION['role'] = $user['role'];
-            $_SESSION['name'] = $user['name'];
-            $_SESSION['email'] = $user['email'];
+            $defaultBio = 'Halo saya adalah pengguna baru';
+            $userBio    = trim((string) ($user['bio'] ?? ''));
+
+            $_SESSION['user_id']    = $user['id'];
+            $_SESSION['public_id']  = $user['public_id'];
+            $_SESSION['role']       = $user['role'];
+            $_SESSION['name']       = $user['name'];
+            $_SESSION['email']      = $user['email'];
             $_SESSION['store_name'] = $user['store_name'] ?? $user['name'];
-            $_SESSION['bio'] = $user['bio'] ?? 'Halo saya adalah pengguna baru';
+            $_SESSION['bio']        = $userBio !== '' ? $userBio : $defaultBio;
 
-            if ($user['role'] === 'admin') {
-                $this->redirect('/admin/dashboard');
-            }
-
-            // Fitur "Ingat Saya"
+            // Fitur "Ingat Saya" dijalankan untuk semua role (termasuk admin)
             if (isset($_POST['remember_me'])) {
                 $token = bin2hex(random_bytes(32));
                 $userModel->updateRememberToken($user['id'], hash('sha256', $token));
@@ -67,6 +66,10 @@ class AuthController extends Controller {
                     'httponly' => true,
                     'samesite' => 'Lax',
                 ]);
+            }
+
+            if (strtolower((string) $user['role']) === 'admin') {
+                $this->redirect('/admin/dashboard');
             }
 
             $this->redirect('/');

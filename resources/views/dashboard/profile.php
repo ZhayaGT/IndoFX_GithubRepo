@@ -15,7 +15,10 @@ $userName = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna')
 // Ambil data murni dari database (dikirim oleh ProfileController::dashboardProfile)
 $storeName         = (string) ($sellerProfile['store_name'] ?? $user['store_name'] ?? '');
 $contactEmail      = (string) ($sellerProfile['contact_email'] ?? $user['contact_email'] ?? '');
-$bio               = (string) ($sellerProfile['bio'] ?? $user['bio'] ?? '');
+$rawBio            = trim((string) ($sellerProfile['bio'] ?? $user['bio'] ?? ''));
+$bio               = $rawBio !== ''
+    ? $rawBio
+    : (trim((string) ($_SESSION['bio'] ?? '')) !== '' ? (string) $_SESSION['bio'] : 'Halo saya adalah pengguna baru');
 $portfolioUrl      = (string) ($sellerProfile['portfolio_url'] ?? $user['portfolio_url'] ?? '');
 $websiteUrl        = (string) ($sellerProfile['website_url'] ?? $user['website_url'] ?? '');
 $payoutNumber      = (string) ($sellerProfile['payout_number'] ?? $sellerProfile['dana_number'] ?? $user['payout_number'] ?? '');
