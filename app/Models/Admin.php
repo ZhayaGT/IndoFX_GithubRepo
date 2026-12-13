@@ -94,75 +94,71 @@ class Admin {
         ];
     }
 
+    // Menggunakan View v_admin_moderation_assets + Full-Text Search (FTS)
     public function getModerationQueue(array $filters = [], int $limit = 5, int $offset = 0): array {
-        $where  = ["a.deleted_at IS NULL"];
+        $where  = [];
         $params = [];
+
+        $status = trim((string) ($filters['status'] ?? 'all'));
+        if ($status === 'Dihapus') {
+            $where[] = "deleted_at IS NOT NULL";
+        } else {
+            $where[] = "deleted_at IS NULL";
+            if ($status !== '' && $status !== 'all') {
+                if ($status === 'Pending Review') {
+                    $where[] = "LOWER(status) IN ('pending', 'pending review')";
+                } elseif ($status === 'Published') {
+                    $where[] = "LOWER(status) IN ('published', 'approved', 'disetujui')";
+                } elseif ($status === 'Ditolak') {
+                    $where[] = "LOWER(status) IN ('rejected', 'ditolak')";
+                }
+            }
+        }
 
         $search = trim((string) ($filters['q'] ?? ''));
         if ($search !== '') {
-            $where[]      = "(a.title ILIKE :q OR COALESCE(sp.store_name, up.name, '') ILIKE :q)";
-            $params[':q'] = '%' . $search . '%';
-        }
-
-        $status = trim((string) ($filters['status'] ?? 'all'));
-        if ($status !== '' && $status !== 'all') {
-            if ($status === 'Pending Review') {
-                $where[] = "LOWER(a.status::text) IN ('pending', 'pending review')";
-            } elseif ($status === 'Published') {
-                $where[] = "LOWER(a.status::text) IN ('published', 'approved', 'disetujui')";
-            } elseif ($status === 'Ditolak') {
-                $where[] = "LOWER(a.status::text) IN ('rejected', 'ditolak')";
-            }
+            $where[] = "(
+                to_tsvector('simple', COALESCE(title, '') || ' ' || COALESCE(studio_name, '')) @@ plainto_tsquery('simple', :q_fts)
+                OR title ILIKE :q_like
+                OR studio_name ILIKE :q_like
+            )";
+            $params[':q_fts']  = $search;
+            $params[':q_like'] = '%' . $search . '%';
         }
 
         $categoryId = (int) ($filters['category_id'] ?? 0);
         if ($categoryId > 0) {
-            $where[]           = "a.category_id = :cat_id";
+            $where[]           = "category_id = :cat_id";
             $params[':cat_id'] = $categoryId;
         }
 
         $whereSql = implode(' AND ', $where);
 
-        $countStmt = $this->db->prepare("
-            SELECT COUNT(*)
-            FROM assets a
-            LEFT JOIN seller_profiles sp ON a.seller_id = sp.user_id
-            LEFT JOIN user_profiles up ON a.seller_id = up.user_id
-            WHERE {$whereSql}
-        ");
+        $countStmt = $this->db->prepare("SELECT COUNT(*) FROM v_admin_moderation_assets WHERE {$whereSql}");
         $countStmt->execute($params);
         $total = (int) $countStmt->fetchColumn();
 
         $sql = "
             SELECT
-                a.id,
-                a.public_id,
-                a.slug,
-                a.title,
-                a.price,
-                a.render_pipeline,
-                a.unity_version,
-                a.status::text AS status,
-                a.created_at,
-                COALESCE(c.name, 'Umum') AS category_name,
-                COALESCE(sp.store_name, up.name, 'Studio Kreator') AS studio_name,
-                af.original_name AS file_original_name,
-                af.file_size AS file_size_bytes
-            FROM assets a
-            LEFT JOIN categories c ON a.category_id = c.id
-            LEFT JOIN seller_profiles sp ON a.seller_id = sp.user_id
-            LEFT JOIN user_profiles up ON a.seller_id = up.user_id
-            LEFT JOIN LATERAL (
-                SELECT original_name, file_size
-                FROM asset_files
-                WHERE asset_id = a.id
-                ORDER BY created_at DESC, id DESC
-                LIMIT 1
-            ) af ON TRUE
+                id,
+                public_id,
+                slug,
+                title,
+                price,
+                render_pipeline,
+                unity_version,
+                status,
+                deleted_at,
+                created_at,
+                category_name,
+                studio_name,
+                file_original_name,
+                file_size_bytes
+            FROM v_admin_moderation_assets
             WHERE {$whereSql}
             ORDER BY
-                CASE WHEN LOWER(a.status::text) IN ('pending', 'pending review') THEN 0 ELSE 1 END ASC,
-                a.created_at DESC
+                CASE WHEN LOWER(status) IN ('pending', 'pending review') THEN 0 ELSE 1 END ASC,
+                created_at DESC
             LIMIT :limit OFFSET :offset
         ";
 
@@ -225,29 +221,37 @@ class Admin {
         return $asset;
     }
 
-    public function approveAsset(int $assetId): bool {
+    public function approveAsset(int $assetId, int $adminId): bool {
         $stmt = $this->db->prepare("
             UPDATE assets
             SET status = 'published',
                 reject_reason = NULL,
-                updated_at = NOW()
-            WHERE id = :id AND deleted_at IS NULL
-        ");
-        $stmt->execute([':id' => $assetId]);
-        return $stmt->rowCount() > 0;
-    }
-
-    public function rejectAsset(int $assetId, string $reason): bool {
-        $stmt = $this->db->prepare("
-            UPDATE assets
-            SET status = 'rejected',
-                reject_reason = :reason,
+                reviewed_by = :admin_id,
+                reviewed_at = NOW(),
                 updated_at = NOW()
             WHERE id = :id AND deleted_at IS NULL
         ");
         $stmt->execute([
-            ':id'     => $assetId,
-            ':reason' => $reason,
+            ':id'       => $assetId,
+            ':admin_id' => $adminId,
+        ]);
+        return $stmt->rowCount() > 0;
+    }
+
+    public function rejectAsset(int $assetId, string $reason, int $adminId): bool {
+        $stmt = $this->db->prepare("
+            UPDATE assets
+            SET status = 'rejected',
+                reject_reason = :reason,
+                reviewed_by = :admin_id,
+                reviewed_at = NOW(),
+                updated_at = NOW()
+            WHERE id = :id AND deleted_at IS NULL
+        ");
+        $stmt->execute([
+            ':id'       => $assetId,
+            ':reason'   => $reason,
+            ':admin_id' => $adminId,
         ]);
         return $stmt->rowCount() > 0;
     }
@@ -331,7 +335,7 @@ class Admin {
     }
 
     // =========================================================================
-    // PENGELOLAAN PENGGUNA PLATFORM (/admin/users)
+    // PENGELOLAAN PENGGUNA PLATFORM (/admin/users) - View v_user_accounts + FTS
     // =========================================================================
 
     public function getUserManagementStats(): array {
@@ -354,75 +358,72 @@ class Admin {
 
         $search = trim((string) ($filters['q'] ?? ''));
         if ($search !== '') {
-            $where[]      = "(COALESCE(sp.store_name, up.name, u.email) ILIKE :q OR u.email ILIKE :q)";
-            $params[':q'] = '%' . $search . '%';
+            $where[] = "(
+                to_tsvector('simple', COALESCE(ua.display_name, '') || ' ' || COALESCE(ua.email, '')) @@ plainto_tsquery('simple', :q_fts)
+                OR ua.display_name ILIKE :q_like
+                OR ua.email ILIKE :q_like
+            )";
+            $params[':q_fts']  = $search;
+            $params[':q_like'] = '%' . $search . '%';
         }
 
         $role = trim((string) ($filters['role'] ?? 'all'));
         if ($role !== '' && $role !== 'all') {
             if ($role === 'Penjual') {
-                $where[] = "LOWER(u.role::text) = 'seller'";
+                $where[] = "LOWER(ua.role) = 'seller'";
             } elseif ($role === 'Pembeli') {
-                $where[] = "LOWER(u.role::text) = 'buyer'";
+                $where[] = "LOWER(ua.role) = 'buyer'";
             } elseif ($role === 'Admin') {
-                $where[] = "LOWER(u.role::text) = 'admin'";
+                $where[] = "LOWER(ua.role) = 'admin'";
             }
         }
 
         $status = trim((string) ($filters['status'] ?? 'all'));
         if ($status !== '' && $status !== 'all') {
             if ($status === 'Aktif') {
-                $where[] = "u.is_active IS NOT FALSE AND LOWER(COALESCE(sp.status, 'approved')) != 'pending'";
+                $where[] = "ua.is_active IS NOT FALSE AND LOWER(COALESCE(ua.seller_status, 'approved')) != 'pending'";
             } elseif ($status === 'Pending') {
-                $where[] = "LOWER(COALESCE(sp.status, '')) = 'pending'";
+                $where[] = "LOWER(COALESCE(ua.seller_status, '')) = 'pending'";
             } elseif ($status === 'Diblokir') {
-                $where[] = "u.is_active IS FALSE";
+                $where[] = "ua.is_active IS FALSE";
             }
         }
 
         $whereSql = implode(' AND ', $where);
 
-        $countStmt = $this->db->prepare("
-            SELECT COUNT(*)
-            FROM users u
-            LEFT JOIN user_profiles up ON u.id = up.user_id
-            LEFT JOIN seller_profiles sp ON u.id = sp.user_id
-            WHERE {$whereSql}
-        ");
+        $countStmt = $this->db->prepare("SELECT COUNT(*) FROM v_user_accounts ua WHERE {$whereSql}");
         $countStmt->execute($params);
         $total = (int) $countStmt->fetchColumn();
 
         $sql = "
             SELECT
-                u.id,
-                u.email,
-                u.role::text AS role,
+                ua.id,
+                ua.email,
+                ua.role,
                 CASE
-                    WHEN u.is_active IS FALSE THEN 'blocked'
-                    WHEN LOWER(COALESCE(sp.status, '')) = 'pending' THEN 'pending'
+                    WHEN ua.is_active IS FALSE THEN 'blocked'
+                    WHEN LOWER(COALESCE(ua.seller_status, '')) = 'pending' THEN 'pending'
                     ELSE 'active'
                 END AS account_status,
-                u.created_at,
-                COALESCE(NULLIF(sp.store_name, ''), NULLIF(up.name, ''), split_part(u.email, '@', 1)) AS display_name,
-                COALESCE(sp.status, '') AS seller_verification_status,
+                ua.created_at,
+                ua.display_name,
+                COALESCE(ua.seller_status, '') AS seller_verification_status,
                 COALESCE(ac.asset_count, 0) AS asset_count,
                 COALESCE(sl.total_sales, 0) AS total_sales,
                 COALESCE(tx.trx_count, 0) AS trx_count,
                 COALESCE(tx.total_spent, 0) AS total_spent
-            FROM users u
-            LEFT JOIN user_profiles up ON u.id = up.user_id
-            LEFT JOIN seller_profiles sp ON u.id = sp.user_id
+            FROM v_user_accounts ua
             LEFT JOIN LATERAL (
                 SELECT COUNT(*) AS asset_count
                 FROM assets a
-                WHERE a.seller_id = u.id AND a.deleted_at IS NULL
+                WHERE a.seller_id = ua.id AND a.deleted_at IS NULL
             ) ac ON TRUE
             LEFT JOIN LATERAL (
                 SELECT COALESCE(SUM(td.price), 0) AS total_sales
                 FROM transaction_details td
                 INNER JOIN assets a2 ON td.asset_id = a2.id
                 INNER JOIN transactions t2 ON td.transaction_id = t2.id
-                WHERE a2.seller_id = u.id
+                WHERE a2.seller_id = ua.id
                   AND LOWER(t2.status::text) IN ('settlement', 'capture', 'success')
             ) sl ON TRUE
             LEFT JOIN LATERAL (
@@ -430,11 +431,11 @@ class Admin {
                     COUNT(*) AS trx_count,
                     COALESCE(SUM(t.amount), 0) AS total_spent
                 FROM transactions t
-                WHERE t.buyer_id = u.id
+                WHERE t.buyer_id = ua.id
                   AND LOWER(t.status::text) IN ('settlement', 'capture', 'success')
             ) tx ON TRUE
             WHERE {$whereSql}
-            ORDER BY u.created_at DESC
+            ORDER BY ua.created_at DESC
             LIMIT :limit OFFSET :offset
         ";
 
@@ -497,7 +498,7 @@ class Admin {
     }
 
     // =========================================================================
-    // PENGAJUAN & VERIFIKASI PENJUAL (/admin/seller-requests)
+    // PENGAJUAN & VERIFIKASI PENJUAL (/admin/seller-requests) - FTS + Stored Procedure
     // =========================================================================
 
     public function getSellerRequestStats(): array {
@@ -525,8 +526,14 @@ class Admin {
 
         $search = trim((string) ($filters['q'] ?? ''));
         if ($search !== '') {
-            $where[]      = "(COALESCE(sp.store_name, '') ILIKE :q OR COALESCE(up.name, '') ILIKE :q OR COALESCE(sp.contact_email, u.email) ILIKE :q)";
-            $params[':q'] = '%' . $search . '%';
+            $where[] = "(
+                to_tsvector('simple', COALESCE(sp.store_name, '') || ' ' || COALESCE(up.name, '') || ' ' || COALESCE(sp.contact_email, u.email, '')) @@ plainto_tsquery('simple', :q_fts)
+                OR COALESCE(sp.store_name, '') ILIKE :q_like
+                OR COALESCE(up.name, '') ILIKE :q_like
+                OR COALESCE(sp.contact_email, u.email) ILIKE :q_like
+            )";
+            $params[':q_fts']  = $search;
+            $params[':q_like'] = '%' . $search . '%';
         }
 
         $status = trim((string) ($filters['status'] ?? 'all'));
@@ -584,43 +591,17 @@ class Admin {
         ];
     }
 
+    // Menggunakan Stored Procedure sp_approve_seller_request
     public function approveSellerRequest(int $userId, int $adminId): bool {
-        $this->db->beginTransaction();
-        try {
-            $stmtSp = $this->db->prepare("
-                UPDATE seller_profiles
-                SET status = 'approved',
-                    reject_reason = NULL,
-                    reviewed_by = :admin_id,
-                    reviewed_at = NOW(),
-                    updated_at = NOW()
-                WHERE user_id = :id
-            ");
-            $stmtSp->execute([
-                ':id'       => $userId,
-                ':admin_id' => $adminId,
-            ]);
+        $stmt = $this->db->prepare("CALL sp_approve_seller_request(:user_id, :admin_id)");
+        $stmt->execute([
+            ':user_id'  => $userId,
+            ':admin_id' => $adminId,
+        ]);
 
-            if ($stmtSp->rowCount() === 0) {
-                $this->db->rollBack();
-                return false;
-            }
-
-            $stmtUser = $this->db->prepare("
-                UPDATE users
-                SET role = 'seller',
-                    is_active = TRUE,
-                    updated_at = NOW()
-                WHERE id = :id AND LOWER(role::text) != 'admin'
-            ");
-            $stmtUser->execute([':id' => $userId]);
-
-            $this->db->commit();
-            return true;
-        } catch (\Throwable $e) {
-            $this->db->rollBack();
-            throw $e;
-        }
+        $check = $this->db->prepare("SELECT 1 FROM seller_profiles WHERE user_id = :id AND status = 'approved' LIMIT 1");
+        $check->execute([':id' => $userId]);
+        return (bool) $check->fetchColumn();
     }
 
     public function rejectSellerRequest(int $userId, string $reason, int $adminId): bool {
@@ -642,7 +623,7 @@ class Admin {
     }
 
     // =========================================================================
-    // MONITORING TRANSAKSI & MIDTRANS GATEWAY (/admin/transactions)
+    // MONITORING TRANSAKSI & MIDTRANS GATEWAY (/admin/transactions) - FTS
     // =========================================================================
 
     public function getTransactionStats(float $commissionPercent): array {
@@ -674,14 +655,16 @@ class Admin {
         $search = trim((string) ($filters['q'] ?? ''));
         if ($search !== '') {
             $where[] = "(
-                t.invoice_number ILIKE :q
-                OR COALESCE(t.midtrans_transaction_id, '') ILIKE :q
-                OR COALESCE(up_b.name, u_b.email, '') ILIKE :q
-                OR COALESCE(u_b.email, '') ILIKE :q
-                OR COALESCE(item_agg.asset_titles, '') ILIKE :q
-                OR COALESCE(item_agg.seller_names, '') ILIKE :q
+                to_tsvector('simple', COALESCE(t.invoice_number, '') || ' ' || COALESCE(t.midtrans_transaction_id, '')) @@ plainto_tsquery('simple', :q_fts)
+                OR t.invoice_number ILIKE :q_like
+                OR COALESCE(t.midtrans_transaction_id, '') ILIKE :q_like
+                OR COALESCE(up_b.name, u_b.email, '') ILIKE :q_like
+                OR COALESCE(u_b.email, '') ILIKE :q_like
+                OR COALESCE(item_agg.asset_titles, '') ILIKE :q_like
+                OR COALESCE(item_agg.seller_names, '') ILIKE :q_like
             )";
-            $params[':q'] = '%' . $search . '%';
+            $params[':q_fts']  = $search;
+            $params[':q_like'] = '%' . $search . '%';
         }
 
         $status = trim((string) ($filters['status'] ?? 'all'));
@@ -892,7 +875,7 @@ class Admin {
     }
 
     // =========================================================================
-    // PENGATURAN BIAYA LAYANAN & KOMISI (/admin/service-fees)
+    // PENGATURAN BIAYA LAYANAN & KOMISI (/admin/service-fees) - Stored Procedure
     // =========================================================================
 
     public function getPlatformFeeLogs(int $limit = 15): array {
@@ -911,41 +894,40 @@ class Admin {
         }
     }
 
+    // Menggunakan Stored Procedure sp_update_platform_commission
     public function updatePlatformCommission(float $commissionPercent, string $note, int $adminId): void {
         $cleanPercent = round(max(0.0, min(100.0, $commissionPercent)), 2);
         $cleanNote    = trim($note) !== ''
             ? trim($note)
             : 'Pembaruan persentase komisi platform menjadi ' . $cleanPercent . '%.';
 
-        $this->db->beginTransaction();
-        try {
-            $stmtSet = $this->db->prepare("
-                INSERT INTO platform_settings (setting_key, setting_value, updated_by, updated_at)
-                VALUES ('commission_percent', :val, :admin_id, NOW())
-                ON CONFLICT (setting_key)
-                DO UPDATE SET setting_value = EXCLUDED.setting_value,
-                              updated_by = EXCLUDED.updated_by,
-                              updated_at = NOW()
-            ");
-            $stmtSet->execute([
-                ':val'      => (string) $cleanPercent,
-                ':admin_id' => $adminId,
-            ]);
+        $stmt = $this->db->prepare("CALL sp_update_platform_commission(:comm, :note, :admin_id)");
+        $stmt->execute([
+            ':comm'     => $cleanPercent,
+            ':note'     => $cleanNote,
+            ':admin_id' => $adminId,
+        ]);
+    }
 
-            $stmtLog = $this->db->prepare("
-                INSERT INTO platform_fee_logs (commission_percent, note, changed_by, created_at)
-                VALUES (:comm, :note, :admin_id, NOW())
-            ");
-            $stmtLog->execute([
-                ':comm'     => $cleanPercent,
-                ':note'     => $cleanNote,
-                ':admin_id' => $adminId,
-            ]);
+    public function softDeleteAsset(int $assetId): bool {
+        $stmt = $this->db->prepare("
+            UPDATE assets
+            SET deleted_at = NOW(),
+                updated_at = NOW()
+            WHERE id = :id AND deleted_at IS NULL
+        ");
+        $stmt->execute([':id' => $assetId]);
+        return $stmt->rowCount() > 0;
+    }
 
-            $this->db->commit();
-        } catch (\Throwable $e) {
-            $this->db->rollBack();
-            throw $e;
-        }
+    public function restoreAsset(int $assetId): bool {
+        $stmt = $this->db->prepare("
+            UPDATE assets
+            SET deleted_at = NULL,
+                updated_at = NOW()
+            WHERE id = :id AND deleted_at IS NOT NULL
+        ");
+        $stmt->execute([':id' => $assetId]);
+        return $stmt->rowCount() > 0;
     }
 }

@@ -20,12 +20,11 @@ class Transaction extends Model {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // 2. Mengambil Detail Item di Dalam Transaksi Tersebut
+    // 2. Mengambil Detail Item Transaksi dari View v_transaction_items
     public function getTransactionDetails($transactionId) {
-        $sql = "SELECT td.price, a.title 
-                FROM transaction_details td
-                LEFT JOIN assets a ON td.asset_id = a.id
-                WHERE td.transaction_id = :transaction_id";
+        $sql = "SELECT price, title 
+                FROM v_transaction_items
+                WHERE transaction_id = :transaction_id";
                 
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':transaction_id', $transactionId, PDO::PARAM_INT);
@@ -81,24 +80,36 @@ class Transaction extends Model {
         }
     }
 
-    // 4. Memperbarui Status Transaksi dari Webhook / Cek Status Midtrans
+    // 4. Memperbarui Status Transaksi dari Webhook / Cek Status Midtrans (Memakai Stored Procedure saat Lunas)
     public function updateStatusByInvoice(string $invoiceNumber, string $status, string $paymentType, ?string $midtransTxId = null): bool {
-        $isPaid = in_array(strtolower($status), ['settlement', 'capture'], true);
+        $normalizedStatus = strtolower(trim($status));
+        $isPaid           = in_array($normalizedStatus, ['settlement', 'capture'], true);
+        $cleanTxId        = trim((string) $midtransTxId);
+        $cleanMethod      = trim($paymentType);
 
         if ($isPaid) {
+            $stmt = $this->db->prepare("CALL sp_settle_transaction_and_grant(:invoice_number, :status, :payment_type, :midtrans_tx_id)");
+            return $stmt->execute([
+                ':invoice_number' => $invoiceNumber,
+                ':status'         => $normalizedStatus,
+                ':payment_type'   => $cleanMethod,
+                ':midtrans_tx_id' => $cleanTxId,
+            ]);
+        }
+
+        if ($normalizedStatus === 'pending') {
             $sql = "UPDATE transactions
                     SET status                  = :status,
-                        payment_type            = :payment_type,
-                        midtrans_transaction_id = COALESCE(:midtrans_tx_id, midtrans_transaction_id),
-                        paid_at                 = COALESCE(paid_at, NOW()),
+                        payment_type            = COALESCE(NULLIF(:payment_type, ''), payment_type),
+                        midtrans_transaction_id = COALESCE(NULLIF(:midtrans_tx_id, ''), midtrans_transaction_id),
                         updated_at              = NOW()
-                    WHERE invoice_number = :invoice_number";
+                    WHERE invoice_number = :invoice_number
+                      AND LOWER(status) NOT IN ('settlement', 'capture', 'expire', 'expired', 'cancel', 'deny')";
         } else {
-            // Jangan menimpa transaksi yang sudah lunas dengan status pending/expire
             $sql = "UPDATE transactions
                     SET status                  = :status,
-                        payment_type            = :payment_type,
-                        midtrans_transaction_id = COALESCE(:midtrans_tx_id, midtrans_transaction_id),
+                        payment_type            = COALESCE(NULLIF(:payment_type, ''), payment_type),
+                        midtrans_transaction_id = COALESCE(NULLIF(:midtrans_tx_id, ''), midtrans_transaction_id),
                         updated_at              = NOW()
                     WHERE invoice_number = :invoice_number
                       AND LOWER(status) NOT IN ('settlement', 'capture')";
@@ -106,9 +117,9 @@ class Transaction extends Model {
 
         $stmt = $this->db->prepare($sql);
         return $stmt->execute([
-            ':status'         => $status,
-            ':payment_type'   => $paymentType,
-            ':midtrans_tx_id' => $midtransTxId,
+            ':status'         => $normalizedStatus,
+            ':payment_type'   => $cleanMethod,
+            ':midtrans_tx_id' => $cleanTxId,
             ':invoice_number' => $invoiceNumber
         ]);
     }

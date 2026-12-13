@@ -7,38 +7,25 @@ use PDO;
 
 class Library extends Model {
 
-    // 1. Ambil semua aset di Library milik user (pakai EXISTS agar tidak pernah duplikat baris)
+    // 1. Ambil semua aset di Library milik user dari View v_user_library_assets
     public function getUserLibrary(int $userId): array {
         $sql = "SELECT
-                    e.id AS entitlement_id,
-                    e.asset_id,
-                    e.source,
-                    e.granted_at,
-                    a.public_id AS asset_public_id,
-                    a.title,
-                    a.price,
-                    a.render_pipeline,
-                    a.unity_version,
-                    c.name AS category_name,
-                    COALESCE(sp.store_name, up.name, 'Kreator IndoFX') AS creator_name,
-                    (
-                        SELECT ai.image_path
-                        FROM asset_images ai
-                        WHERE ai.asset_id = a.id
-                        ORDER BY ai.sort_order ASC, ai.id ASC
-                        LIMIT 1
-                    ) AS thumbnail,
-                    EXISTS (
-                        SELECT 1 FROM reviews r
-                        WHERE r.asset_id = a.id AND r.user_id = e.user_id
-                    ) AS is_reviewed
-                FROM entitlements e
-                INNER JOIN assets a ON e.asset_id = a.id
-                LEFT JOIN categories c ON a.category_id = c.id
-                LEFT JOIN seller_profiles sp ON a.seller_id = sp.user_id
-                LEFT JOIN user_profiles up ON a.seller_id = up.user_id
-                WHERE e.user_id = :user_id
-                ORDER BY e.granted_at DESC";
+                    entitlement_id,
+                    asset_id,
+                    source,
+                    granted_at,
+                    asset_public_id,
+                    title,
+                    price,
+                    render_pipeline,
+                    unity_version,
+                    category_name,
+                    creator_name,
+                    thumbnail,
+                    is_reviewed
+                FROM v_user_library_assets
+                WHERE user_id = :user_id
+                ORDER BY granted_at DESC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
@@ -46,32 +33,27 @@ class Library extends Model {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // 2. Cek kepemilikan & ambil detail lengkap aset untuk halaman detail-library.php
+    // 2. Cek kepemilikan & ambil detail lengkap aset dari View v_user_library_assets
     public function getOwnedAssetDetail(int $userId, int $assetId) {
         $sql = "SELECT
-                    e.id AS entitlement_id,
-                    e.transaction_id,
-                    e.source,
-                    e.granted_at,
-                    a.id,
-                    a.public_id,
-                    a.title,
-                    a.description,
-                    a.how_to_use,
-                    a.price,
-                    a.render_pipeline,
-                    a.unity_version,
-                    a.lisensi,
-                    c.name AS category_name,
-                    u.public_id AS seller_public_id,
-                    COALESCE(sp.store_name, up.name, 'Kreator IndoFX') AS creator_name
-                FROM entitlements e
-                INNER JOIN assets a ON e.asset_id = a.id
-                LEFT JOIN categories c ON a.category_id = c.id
-                LEFT JOIN users u ON a.seller_id = u.id
-                LEFT JOIN seller_profiles sp ON a.seller_id = sp.user_id
-                LEFT JOIN user_profiles up ON a.seller_id = up.user_id
-                WHERE e.user_id = :user_id AND a.id = :asset_id
+                    entitlement_id,
+                    transaction_id,
+                    source,
+                    granted_at,
+                    asset_id AS id,
+                    asset_public_id AS public_id,
+                    title,
+                    description,
+                    how_to_use,
+                    price,
+                    render_pipeline,
+                    unity_version,
+                    lisensi,
+                    category_name,
+                    seller_public_id,
+                    creator_name
+                FROM v_user_library_assets
+                WHERE user_id = :user_id AND asset_id = :asset_id
                 LIMIT 1";
 
         $stmt = $this->db->prepare($sql);
@@ -102,14 +84,15 @@ class Library extends Model {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // 5. Ambil semua ulasan publik khusus dari role buyer
+    // 5. Ambil semua ulasan publik (mendukung akun buyer maupun seller)
     public function getAssetReviews(int $assetId): array {
-        $sql = "SELECT r.*, COALESCE(p.name, 'Pengguna IndoFX') AS user_name
+        $sql = "SELECT r.*,
+                       COALESCE(NULLIF(sp.store_name, ''), NULLIF(up.name, ''), 'Pengguna IndoFX') AS user_name
                 FROM reviews r
-                INNER JOIN users u ON r.user_id = u.id
-                LEFT JOIN user_profiles p ON r.user_id = p.user_id
+                LEFT JOIN users u ON r.user_id = u.id
+                LEFT JOIN seller_profiles sp ON u.id = sp.user_id
+                LEFT JOIN user_profiles up ON u.id = up.user_id
                 WHERE r.asset_id = :asset_id
-                  AND u.role = 'buyer'
                 ORDER BY r.created_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':asset_id', $assetId, PDO::PARAM_INT);
@@ -126,7 +109,7 @@ class Library extends Model {
         return (bool) $stmt->fetchColumn();
     }
 
-    // 7. Berikan hak akses aset (klaim gratis atau pembelian)
+    // 7. Berikan hak akses aset (Trigger trg_entitlements_cleanup_cart otomatis membersihkan cart)
     public function grantEntitlement(int $userId, int $assetId, string $source = 'free', ?int $transactionId = null): bool {
         $sql = "INSERT INTO entitlements (public_id, user_id, asset_id, transaction_id, source, granted_at, created_at, updated_at)
                 VALUES (gen_random_uuid(), :user_id, :asset_id, :transaction_id, :source, NOW(), NOW(), NOW())
@@ -140,20 +123,13 @@ class Library extends Model {
         ]);
     }
 
-    // 8. Otomatis masukkan item transaksi yang BENAR-BENAR LUNAS ke entitlements
+    // 8. Otomatis masukkan item transaksi lunas ke entitlements via Stored Procedure
     public function grantFromInvoice(string $invoiceNumber): bool {
-        $sql = "INSERT INTO entitlements (public_id, user_id, asset_id, transaction_id, source, granted_at, created_at, updated_at)
-                SELECT gen_random_uuid(), t.buyer_id, td.asset_id, t.id, 'purchase', NOW(), NOW(), NOW()
-                FROM transactions t
-                INNER JOIN transaction_details td ON td.transaction_id = t.id
-                WHERE t.invoice_number = :invoice_number
-                  AND LOWER(t.status) IN ('settlement', 'capture')
-                ON CONFLICT (user_id, asset_id) DO NOTHING";
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->db->prepare("CALL sp_settle_transaction_and_grant(:invoice_number, 'settlement', '', '')");
         return $stmt->execute([':invoice_number' => $invoiceNumber]);
     }
 
-    // 9. Simpan ulasan pembeli ke tabel reviews
+    // 9. Simpan ulasan pembeli/seller ke tabel reviews
     public function createReview(int $userId, int $assetId, int $rating, string $title, string $comment): bool {
         $sql = "INSERT INTO reviews (public_id, user_id, asset_id, rating, title, comment, created_at, updated_at)
                 VALUES (gen_random_uuid(), :user_id, :asset_id, :rating, :title, :comment, NOW(), NOW())";
@@ -167,7 +143,7 @@ class Library extends Model {
         ]);
     }
 
-    // 10. Catat unduhan ke download_logs dan tambah download_count di assets
+    // 10. Catat unduhan ke download_logs (download_count di assets otomatis bertambah +1 via Trigger DB)
     public function recordDownload(int $entitlementId, int $assetId, string $ipAddress): void {
         $sqlLog = "INSERT INTO download_logs (public_id, entitlement_id, ip_address, downloaded_at)
                    VALUES (gen_random_uuid(), :entitlement_id, :ip_address, NOW())";
@@ -175,8 +151,5 @@ class Library extends Model {
             ':entitlement_id' => $entitlementId,
             ':ip_address'     => $ipAddress
         ]);
-
-        $sqlCount = "UPDATE assets SET download_count = COALESCE(download_count, 0) + 1 WHERE id = :asset_id";
-        $this->db->prepare($sqlCount)->execute([':asset_id' => $assetId]);
     }
 }
