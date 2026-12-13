@@ -69,7 +69,7 @@
                         Indonesia
                     </h1>
                     <p class="hero-desc mb-4">
-                        Percepat pengembangan game Anda dengan aset visual lokal berkualitas tinggi. Dukungan pembayaran lokal (QRIS, GoPay, Transfer Bank) serta dokumentasi lengkap dalam Bahasa Indonesia.
+                        Percepat pengembangan game Anda dengan aset visual lokal berkualitas tinggi. Dukungan pembayaran lokal (QRIS) serta dokumentasi lengkap dalam Bahasa Indonesia.
                     </p>
                     <div class="d-flex flex-wrap gap-3">
                         <a href="#katalog" class="btn btn-hero-orange">Jelajahi Katalog</a>
@@ -77,11 +77,11 @@
                 </div>
 
                 <div class="col-lg-6">
-                    <div class="hero-image-wrapper" style="aspect-ratio: 400 / 220; overflow: hidden; border-radius: 12px;">
+                    <div class="hero-image-wrapper w-100" style="max-width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px;">
                         <img src="/assets/images/hero-castle.jpeg"
                             alt="Ilustrasi Kastil IndoFX"
                             class="w-100 h-100 d-block"
-                            style="object-fit: cover;"
+                            style="object-fit: cover; object-position: center;"
                             onerror="if(!this.dataset.triedPng){this.dataset.triedPng=1;this.src='/assets/images/hero-castle.png';}else if(!this.dataset.triedWebp){this.dataset.triedWebp=1;this.src='/assets/images/hero-castle.webp';}">
                     </div>
                 </div>

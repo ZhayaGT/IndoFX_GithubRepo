@@ -23,7 +23,8 @@ $isOwnProfile   = $isOwnProfile ?? false;
 $rawViewedName = ($viewedIsSeller && !empty($userData['store_name']))
     ? (string) $userData['store_name']
     : (string) ($userData['name'] ?? 'Pengguna');
-$viewedBio = htmlspecialchars($userData['bio'] ?? 'Belum ada bio atau deskripsi.', ENT_QUOTES, 'UTF-8');
+$rawViewedBio  = trim((string) ($userData['bio'] ?? ''));
+$viewedBio     = htmlspecialchars($rawViewedBio !== '' ? $rawViewedBio : 'Halo saya adalah pengguna baru', ENT_QUOTES, 'UTF-8');
 
 // 5. Menyiapkan Inisial Avatar
 $viewedInitials = '';
