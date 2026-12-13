@@ -69,6 +69,7 @@ $adminInitials = 'AP';
         }
     </style>
 </head>
+<!--  -->
 
 <body class="admin-body">
 
