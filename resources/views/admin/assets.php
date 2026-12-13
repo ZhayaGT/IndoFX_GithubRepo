@@ -124,6 +124,7 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                         <option value="Pending Review" <?= $statusVal === 'Pending Review' ? 'selected' : '' ?>>Pending Review</option>
                         <option value="Published" <?= $statusVal === 'Published' ? 'selected' : '' ?>>Published</option>
                         <option value="Ditolak" <?= $statusVal === 'Ditolak' ? 'selected' : '' ?>>Ditolak</option>
+                        <option value="Dihapus" <?= $statusVal === 'Dihapus' ? 'selected' : '' ?>>Dihapus (Arsip)</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-3">
@@ -185,7 +186,9 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                                             <div class="text-muted small" style="font-size: 0.72rem;"><?= htmlspecialchars($item['relative_date'], ENT_QUOTES, 'UTF-8') ?></div>
                                         </td>
                                         <td class="cell-nowrap">
-                                            <?php if ($isPublished): ?>
+                                            <?php if (!empty($item['is_deleted'])): ?>
+                                                <span class="badge bg-secondary">Dihapus</span>
+                                            <?php elseif ($isPublished): ?>
                                                 <span class="badge-status-published">Published</span>
                                             <?php elseif ($isRejected): ?>
                                                 <span class="badge-status-blocked">Ditolak</span>
@@ -193,21 +196,46 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                                                 <span class="badge-status-review">Pending Review</span>
                                             <?php endif; ?>
                                         </td>
+
+                                        <!-- INI KOLOM AKSI PENINJAUAN (Baris 198-215) -->
                                         <td class="text-end pe-3 cell-nowrap">
-                                            <?php if ($isPublished): ?>
-                                                <a href="<?= htmlspecialchars($publicUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn-admin-public">
-                                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
-                                                        <rect x="2" y="2" width="12" height="12" rx="2.5" />
-                                                        <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
-                                                        <line x1="5.5" y1="8" x2="10.5" y2="8" />
-                                                        <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
-                                                    </svg>
-                                                    <span>Halaman Publik</span>
-                                                </a>
+                                            <?php if (!empty($item['is_deleted'])): ?>
+                                                <form method="POST" action="/admin/assets/restore" class="d-inline">
+                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="hidden" name="asset_id" value="<?= (int) $item['id'] ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline-success fw-bold" style="border-radius: 7px; font-size: 0.78rem;">
+                                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Pulihkan
+                                                    </button>
+                                                </form>
                                             <?php else: ?>
-                                                <a href="/admin/assets/review?id=<?= (int) $item['id'] ?>" class="btn-admin-detail">
-                                                    <i class="bi bi-file-earmark-text"></i> Detail
-                                                </a>
+                                                <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                                    <?php if ($isPublished): ?>
+                                                        <a href="<?= htmlspecialchars($publicUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn-admin-public">
+                                                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
+                                                                <rect x="2" y="2" width="12" height="12" rx="2.5" />
+                                                                <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
+                                                                <line x1="5.5" y1="8" x2="10.5" y2="8" />
+                                                                <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
+                                                            </svg>
+                                                            <span>Halaman Publik</span>
+                                                        </a>
+                                                    <?php else: ?>
+                                                        <a href="/admin/assets/review?id=<?= (int) $item['id'] ?>" class="btn-admin-detail">
+                                                            <i class="bi bi-file-earmark-text"></i> Detail
+                                                        </a>
+                                                    <?php endif; ?>
+
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
+                                                            style="border-radius: 7px; font-weight: 700; font-size: 0.78rem; padding: 0.36rem 0.65rem;"
+                                                            onclick="openDeleteAssetModal(<?= (int) $item['id'] ?>, <?= htmlspecialchars(json_encode((string) $item['title']), ENT_QUOTES, 'UTF-8') ?>)"
+                                                            title="Nonaktifkan / Hapus Aset (Soft Delete)">
+                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                                                            <circle cx="12" cy="12" r="9.5" />
+                                                            <line x1="5.3" y1="5.3" x2="18.7" y2="18.7" />
+                                                        </svg>
+                                                    </button>
+                                                </div>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -272,6 +300,47 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
             </div>
         </div>
     </footer>
+
+    <!-- Modal Konfirmasi Soft Delete Aset -->
+    <div class="modal fade" id="deleteAssetModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                <form method="POST" action="/admin/assets/delete">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="asset_id" id="deleteAssetIdInput" value="">
+                    <input type="hidden" name="redirect_to" value="/admin/assets">
+
+                    <div class="modal-header border-bottom-0 pb-0">
+                        <h5 class="modal-title fw-bold text-dark fs-6">
+                            <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Konfirmasi Hapus Aset
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body py-3">
+                        <p class="small text-secondary mb-2">
+                            Apakah Anda yakin ingin menghapus aset <strong class="text-dark" id="deleteAssetTitleText">-</strong>?
+                        </p>
+                        <div class="alert alert-warning py-2 px-3 mb-0 small rounded-3">
+                            Aset akan disembunyikan dari katalog publik dan antrean moderasi, namun riwayat transaksi pembeli tetap aman tersimpan.
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0 pt-0">
+                        <button type="button" class="btn btn-sm btn-light fw-semibold px-3" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-sm btn-danger fw-bold px-3">Ya, Hapus Aset</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openDeleteAssetModal(assetId, assetTitle) {
+            document.getElementById('deleteAssetIdInput').value = assetId;
+            document.getElementById('deleteAssetTitleText').textContent = assetTitle;
+            const modal = new bootstrap.Modal(document.getElementById('deleteAssetModal'));
+            modal.show();
+        }
+    </script>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>

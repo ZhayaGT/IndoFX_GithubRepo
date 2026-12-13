@@ -19,6 +19,55 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
+
+    <style>
+        .admin-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background-color: #FAF6F3;
+            border-top: 1px solid #E5D9D0;
+            font-size: 0.82rem;
+            color: #7A685D;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .admin-pagination-btns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-page-admin {
+            min-width: 32px;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #D8C8BD;
+            background-color: #FFFFFF;
+            color: #3C2A21;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn-page-admin:hover:not(:disabled):not(.active) {
+            background-color: #F5EBE4;
+            border-color: #BFA89A;
+        }
+        .btn-page-admin.active {
+            background-color: #ED6B1D;
+            border-color: #ED6B1D;
+            color: #FFFFFF;
+        }
+        .btn-page-admin:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    </style>
 </head>
 
 <body class="admin-body">
@@ -124,7 +173,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
                                 <th scope="col" class="text-end pe-4" style="width: 14%;">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="adminCategoriesTableBody">
                             <?php if (empty($categories)): ?>
                                 <tr>
                                     <td colspan="5" class="text-center py-4 text-muted small">
@@ -137,7 +186,7 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
                                     $iconClass = htmlspecialchars((string) ($cat['icon'] ?: 'bi-tags'), ENT_QUOTES, 'UTF-8');
                                     $totalAssets = (int) ($cat['published_asset_count'] ?? 0);
                                     ?>
-                                    <tr>
+                                    <tr class="admin-category-row">
                                         <td class="text-muted fw-bold"><?= $index + 1 ?></td>
                                         <td>
                                             <div class="d-flex align-items-center gap-2">
@@ -177,6 +226,11 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
                             <?php endif; ?>
                         </tbody>
                     </table>
+                </div>
+
+                <div class="admin-pagination-bar" id="adminCategoryPaginationBar" style="display: none;">
+                    <span id="adminCategoryPaginationInfo">Menampilkan 0 dari 0 kategori</span>
+                    <div class="admin-pagination-btns" id="adminCategoryPaginationBtns"></div>
                 </div>
             </div>
         </main>
@@ -348,6 +402,9 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
         let modalEditInstance = null;
         let modalDeleteInstance = null;
 
+        const CATEGORIES_PER_PAGE = 5;
+        let currentCategoryPage = 1;
+
         function autoGenerateAddSlug(val) {
             const slug = String(val || '')
                 .toLowerCase()
@@ -372,9 +429,69 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
             modalDeleteInstance.show();
         }
 
+        function renderCategoryPaginationControls(totalPages) {
+            const container = document.getElementById('adminCategoryPaginationBtns');
+            if (!container) return;
+
+            let html = `
+                <button type="button" class="btn-page-admin" ${currentCategoryPage === 1 ? 'disabled' : ''} onclick="renderCategoryPagination(${currentCategoryPage - 1})" title="Sebelumnya">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            `;
+
+            const startPage = Math.max(1, Math.min(currentCategoryPage - 2, totalPages - 4));
+            const endPage   = Math.min(totalPages, startPage + 4);
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `
+                    <button type="button" class="btn-page-admin ${i === currentCategoryPage ? 'active' : ''}" onclick="renderCategoryPagination(${i})">
+                        ${i}
+                    </button>
+                `;
+            }
+
+            html += `
+                <button type="button" class="btn-page-admin" ${currentCategoryPage === totalPages ? 'disabled' : ''} onclick="renderCategoryPagination(${currentCategoryPage + 1})" title="Berikutnya">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function renderCategoryPagination(page = 1) {
+            const rows           = Array.from(document.querySelectorAll('#adminCategoriesTableBody tr.admin-category-row'));
+            const paginationBar  = document.getElementById('adminCategoryPaginationBar');
+            const paginationInfo = document.getElementById('adminCategoryPaginationInfo');
+            const totalItems     = rows.length;
+
+            if (totalItems === 0 || !paginationBar) {
+                if (paginationBar) paginationBar.style.display = 'none';
+                return;
+            }
+
+            const totalPages    = Math.max(1, Math.ceil(totalItems / CATEGORIES_PER_PAGE));
+            currentCategoryPage = Math.min(Math.max(1, page), totalPages);
+
+            const startIndex = (currentCategoryPage - 1) * CATEGORIES_PER_PAGE;
+            const endIndex   = Math.min(startIndex + CATEGORIES_PER_PAGE, totalItems);
+
+            rows.forEach((row, idx) => {
+                row.style.display = (idx >= startIndex && idx < endIndex) ? '' : 'none';
+            });
+
+            paginationBar.style.display = 'flex';
+            if (paginationInfo) {
+                paginationInfo.textContent = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} kategori`;
+            }
+            renderCategoryPaginationControls(totalPages);
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             modalEditInstance = new bootstrap.Modal(document.getElementById('modalEditCategory'));
             modalDeleteInstance = new bootstrap.Modal(document.getElementById('modalDeleteCategory'));
+
+            renderCategoryPagination(1);
 
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');
