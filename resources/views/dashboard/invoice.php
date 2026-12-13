@@ -597,7 +597,7 @@ $formattedTransactions = array_map('formatInvoiceDateToWib', is_array($transacti
         const defaultBuyerName = <?= json_encode($userName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const defaultBuyerEmail = <?= json_encode($userEmail, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
 
-        const INVOICE_PER_PAGE = 8;
+        const INVOICE_PER_PAGE = 5;
         let currentInvoicePage = 1;
         let selectedInvoiceIndex = 0;
 

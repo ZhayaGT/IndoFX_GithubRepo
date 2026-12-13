@@ -217,6 +217,73 @@ $isCartEmpty = empty($cartData);
             padding: 40px 20px;
         }
 
+        /* Pagination Keranjang */
+        .cart-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid #E5D6CA;
+        }
+
+        .cart-pagination-info {
+            font-size: 0.84rem;
+            color: #7A685D;
+            font-weight: 500;
+        }
+
+        .cart-pagination-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .cart-page-btn {
+            min-width: 36px;
+            height: 36px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1.2px solid #D9C8BC;
+            background-color: #ffffff;
+            color: #3C2A21;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .cart-page-btn:hover:not(:disabled):not(.active) {
+            border-color: #ED6B1D;
+            color: #ED6B1D;
+            background-color: #FFF8F3;
+        }
+
+        .cart-page-btn.active {
+            background-color: #ED6B1D;
+            border-color: #ED6B1D;
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        .cart-page-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .cart-page-ellipsis {
+            padding: 0 4px;
+            font-size: 0.85rem;
+            color: #8C7B70;
+            user-select: none;
+        }
+
         @media (max-width: 767.98px) {
             .cart-page-title {
                 font-size: 1.5rem;
@@ -244,6 +311,11 @@ $isCartEmpty = empty($cartData);
                 justify-content: space-between;
                 padding-top: 10px;
                 border-top: 1px solid #f0e6df;
+            }
+
+            .cart-pagination-bar {
+                justify-content: center;
+                text-align: center;
             }
 
             #cartFooterArea {
@@ -341,7 +413,7 @@ $isCartEmpty = empty($cartData);
         </defs>
     </svg>
 
-    <!-- Header Navbar Oranye (Sama dengan detail.php) -->
+    <!-- Header Navbar Oranye -->
     <nav class="navbar navbar-orange sticky-top">
         <div class="navbar-figma-container">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
@@ -371,7 +443,7 @@ $isCartEmpty = empty($cartData);
 
     <!-- Konten Utama Keranjang -->
     <main class="flex-grow-1 py-5">
-        <div class="container-figma">
+        <div class="container-figma" id="cartTopAnchor">
             <div class="mb-4">
                 <h1 class="cart-page-title mb-0">Keranjang</h1>
                 <p class="cart-page-sub mb-0">Semua aset visual Unity yang Anda Ingin Beli</p>
@@ -468,6 +540,7 @@ $isCartEmpty = empty($cartData);
                 </div>
 
                 <?php if (!$isCartEmpty): ?>
+                    <div id="cartPaginationContainer"></div>
                     <div id="cartFooterArea" class="d-flex justify-content-end align-items-center mt-4">
                         <button type="submit" class="btn-cart-checkout">Checkout</button>
                     </div>
@@ -528,6 +601,8 @@ $isCartEmpty = empty($cartData);
     <script src="/assets/js/navbar-auth.js"></script>
     <script>
         let deleteModalInstance = null;
+        const CART_PER_PAGE = 5;
+        let currentCartPage = 1;
 
         function openDeleteModal(assetId) {
             document.getElementById('deleteTargetId').value = String(assetId);
@@ -538,7 +613,86 @@ $isCartEmpty = empty($cartData);
             deleteModalInstance.show();
         }
 
+        function buildCartPageNumbers(currentPage, totalPages) {
+            const pages = [];
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) pages.push(i);
+                return pages;
+            }
+
+            pages.push(1);
+            if (currentPage > 3) pages.push('...');
+
+            const start = Math.max(2, currentPage - 1);
+            const end = Math.min(totalPages - 1, currentPage + 1);
+            for (let i = start; i <= end; i++) pages.push(i);
+
+            if (currentPage < totalPages - 2) pages.push('...');
+            pages.push(totalPages);
+            return pages;
+        }
+
+        function renderCartPagination(page, shouldScroll = false) {
+            const cards = Array.from(document.querySelectorAll('#cartListContainer .cart-item-card'));
+            const paginationContainer = document.getElementById('cartPaginationContainer');
+            const totalItems = cards.length;
+
+            if (totalItems === 0 || !paginationContainer) return;
+
+            const totalPages = Math.max(1, Math.ceil(totalItems / CART_PER_PAGE));
+            currentCartPage = Math.min(Math.max(1, page), totalPages);
+
+            const startIdx = (currentCartPage - 1) * CART_PER_PAGE;
+            const endIdx = Math.min(startIdx + CART_PER_PAGE, totalItems);
+
+            cards.forEach((card, idx) => {
+                card.style.display = (idx >= startIdx && idx < endIdx) ? 'flex' : 'none';
+            });
+
+            if (totalPages <= 1) {
+                paginationContainer.innerHTML = `
+                    <div class="cart-pagination-bar">
+                        <span class="cart-pagination-info">Menampilkan ${startIdx + 1}–${endIdx} dari ${totalItems} aset</span>
+                    </div>
+                `;
+            } else {
+                const pageNumbers = buildCartPageNumbers(currentCartPage, totalPages);
+                const pageButtonsHtml = pageNumbers.map(p => {
+                    if (p === '...') {
+                        return `<span class="cart-page-ellipsis">...</span>`;
+                    }
+                    const activeCls = p === currentCartPage ? 'active' : '';
+                    return `<button type="button" class="cart-page-btn ${activeCls}" onclick="renderCartPagination(${p}, true)">${p}</button>`;
+                }).join('');
+
+                paginationContainer.innerHTML = `
+                    <div class="cart-pagination-bar">
+                        <span class="cart-pagination-info">Menampilkan ${startIdx + 1}–${endIdx} dari ${totalItems} aset</span>
+                        <div class="cart-pagination-controls" aria-label="Navigasi Halaman Keranjang">
+                            <button type="button" class="cart-page-btn" ${currentCartPage === 1 ? 'disabled' : ''} onclick="renderCartPagination(${currentCartPage - 1}, true)" title="Sebelumnya">
+                                <i class="bi bi-chevron-left"></i>
+                            </button>
+                            ${pageButtonsHtml}
+                            <button type="button" class="cart-page-btn" ${currentCartPage === totalPages ? 'disabled' : ''} onclick="renderCartPagination(${currentCartPage + 1}, true)" title="Berikutnya">
+                                <i class="bi bi-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (shouldScroll) {
+                const anchor = document.getElementById('cartTopAnchor');
+                if (anchor) {
+                    const topPos = anchor.getBoundingClientRect().top + window.scrollY - 90;
+                    window.scrollTo({ top: Math.max(0, topPos), behavior: 'smooth' });
+                }
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
+            renderCartPagination(1, false);
+
             const cartForm = document.getElementById('cartForm');
             if (cartForm) {
                 cartForm.addEventListener('submit', function(e) {

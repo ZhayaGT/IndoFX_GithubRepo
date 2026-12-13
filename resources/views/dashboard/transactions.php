@@ -257,7 +257,7 @@ $stats        = $stats ?? [
         const storeName       = <?= json_encode($storeName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const allTransactions = <?= json_encode($transactions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
 
-        const itemsPerPage = 6;
+        const itemsPerPage = 5;
         let currentPage    = 1;
         let filteredList   = [];
 

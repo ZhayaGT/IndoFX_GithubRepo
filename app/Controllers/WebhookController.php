@@ -57,7 +57,7 @@ class WebhookController extends Controller {
         $isPaid = ($transactionStatus === 'settlement') ||
                   ($transactionStatus === 'capture' && ($fraudStatus === '' || $fraudStatus === 'accept'));
 
-        $finalStatus = ($transactionStatus === 'capture' && $fraudStatus === 'challenge') ? 'challenge' : $transactionStatus;
+        $finalStatus = ($transactionStatus === 'capture' && $fraudStatus === 'challenge') ? 'pending' : $transactionStatus;
         $txModel->updateStatusByInvoice($orderId, $finalStatus, $paymentType, $midtransTxId);
 
         if ($isPaid) {
