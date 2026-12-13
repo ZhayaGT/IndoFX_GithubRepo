@@ -133,6 +133,7 @@ $router->add('GET', '/admin/assets/download', 'AdminController', 'downloadAssetP
 $router->add('POST', '/admin/assets/approve', 'AdminController', 'approveAsset');
 $router->add('POST', '/admin/assets/reject', 'AdminController', 'rejectAsset');
 $router->add('POST', '/admin/assets/delete', 'AdminController', 'deleteAsset');
+$router->add('POST', '/admin/assets/restore', 'AdminController', 'restoreAsset');
 
 $router->add('GET', '/admin/categories', 'AdminController', 'categories');
 $router->add('POST', '/admin/categories/store', 'AdminController', 'storeCategory');

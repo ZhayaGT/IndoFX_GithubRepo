@@ -135,6 +135,7 @@ class AdminController extends Controller
             'date_text'     => date('d M Y', strtotime((string) ($row['created_at'] ?? 'now'))),
             'relative_date' => $this->formatRelativeIndoDate((string) ($row['created_at'] ?? 'now')),
             'status'        => $statusLabel,
+            'is_deleted'    => !empty($row['deleted_at']),
         ];
     }
 
@@ -143,7 +144,7 @@ class AdminController extends Controller
     {
         $common = $this->requireAdmin();
         $stats  = $this->model->getDashboardStats();
-        $queue  = $this->model->getModerationQueue([], 5, 0);
+        $queue  = $this->model->getModerationQueue([], 50, 0);
 
         $recentQueue = array_map(fn ($r) => $this->mapModerationRow($r), $queue['items']);
 
@@ -246,12 +247,13 @@ class AdminController extends Controller
         $this->verifyCsrf('/admin/assets');
 
         $assetId    = (int) ($_POST['asset_id'] ?? 0);
+        $adminId    = (int) ($_SESSION['user_id'] ?? 0);
         $redirectTo = (string) ($_POST['redirect_to'] ?? '/admin/assets');
         if (!str_starts_with($redirectTo, '/admin/')) {
             $redirectTo = '/admin/assets';
         }
 
-        if ($assetId <= 0 || !$this->model->approveAsset($assetId)) {
+        if ($assetId <= 0 || !$this->model->approveAsset($assetId, $adminId)) {
             $_SESSION['error_msg'] = 'Gagal menyetujui aset. Pastikan aset masih tersedia.';
             $this->redirect($redirectTo);
         }
@@ -267,6 +269,7 @@ class AdminController extends Controller
         $this->verifyCsrf('/admin/assets');
 
         $assetId    = (int) ($_POST['asset_id'] ?? 0);
+        $adminId    = (int) ($_SESSION['user_id'] ?? 0);
         $reason     = trim((string) ($_POST['reject_reason'] ?? ''));
         $redirectTo = (string) ($_POST['redirect_to'] ?? '/admin/assets');
         if (!str_starts_with($redirectTo, '/admin/')) {
@@ -278,7 +281,7 @@ class AdminController extends Controller
             $this->redirect($redirectTo);
         }
 
-        if (!$this->model->rejectAsset($assetId, $reason)) {
+        if (!$this->model->rejectAsset($assetId, $reason, $adminId)) {
             $_SESSION['error_msg'] = 'Gagal menolak aset. Pastikan aset masih tersedia.';
             $this->redirect($redirectTo);
         }
@@ -287,19 +290,40 @@ class AdminController extends Controller
         $this->redirect($redirectTo);
     }
 
-    // POST /admin/assets/delete
+    // 5b. POST /admin/assets/delete (Soft Delete Aset oleh Admin)
     public function deleteAsset(): void
     {
         $this->requireAdmin();
         $this->verifyCsrf('/admin/assets');
 
-        $assetId = filter_input(INPUT_POST, 'asset_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if (!$assetId || !$this->model->softDeleteAsset($assetId)) {
+        $assetId    = (int) ($_POST['asset_id'] ?? 0);
+        $redirectTo = (string) ($_POST['redirect_to'] ?? '/admin/assets');
+        if (!str_starts_with($redirectTo, '/admin/')) {
+            $redirectTo = '/admin/assets';
+        }
+
+        if ($assetId <= 0 || !$this->model->softDeleteAsset($assetId)) {
             $_SESSION['error_msg'] = 'Gagal menghapus aset. Aset mungkin sudah dihapus sebelumnya.';
-            $this->redirect('/admin/assets');
+            $this->redirect($redirectTo);
         }
 
         $_SESSION['success_msg'] = 'Aset berhasil dihapus dari katalog dan antrean moderasi.';
+        $this->redirect($redirectTo);
+    }
+
+    // 5c. POST /admin/assets/restore (Pulihkan Aset dari Soft Delete)
+    public function restoreAsset(): void
+    {
+        $this->requireAdmin();
+        $this->verifyCsrf('/admin/assets');
+
+        $assetId = (int) ($_POST['asset_id'] ?? 0);
+        if ($assetId <= 0 || !$this->model->restoreAsset($assetId)) {
+            $_SESSION['error_msg'] = 'Gagal memulihkan aset.';
+            $this->redirect('/admin/assets?status=Dihapus');
+        }
+
+        $_SESSION['success_msg'] = 'Aset berhasil dipulihkan kembali ke katalog/antrean moderasi.';
         $this->redirect('/admin/assets');
     }
 
@@ -903,7 +927,7 @@ class AdminController extends Controller
     public function payouts(): void
     {
         $common  = $this->requireAdmin();
-        $perPage = 10;
+        $perPage = 5;
         $page    = max(1, (int) ($_GET['page'] ?? 1));
         $offset  = ($page - 1) * $perPage;
 
@@ -932,23 +956,37 @@ class AdminController extends Controller
                 $stLabel = 'Gagal';
             }
 
-            $createdTs  = strtotime((string) ($row['created_at'] ?? 'now'));
-            $reviewedTs = !empty($row['reviewed_at']) ? strtotime((string) $row['reviewed_at']) : $createdTs;
-            $nominal    = (float) ($row['amount'] ?? 0);
+            $createdTs   = strtotime((string) ($row['created_at'] ?? 'now'));
+            $reviewedRaw = $row['reviewed_at'] ?? $row['processed_at'] ?? null;
+            $reviewedTs  = !empty($reviewedRaw) ? strtotime((string) $reviewedRaw) : $createdTs;
+            $nominal     = (float) ($row['amount'] ?? 0);
+
+            $payoutCode = trim((string) ($row['withdrawal_code'] ?? $row['payout_code'] ?? ''));
+            if ($payoutCode === '') {
+                $payoutCode = 'WD-' . $row['id'];
+            }
+
+            $method = trim((string) ($row['bank_name'] ?? $row['destination_method'] ?? ''));
+            if ($method === '') {
+                $method = '-';
+            }
+
+            $refNumber = trim((string) ($row['reference_number'] ?? $row['ref_number'] ?? ''));
+            $hasProof  = !empty($row['proof_file_path']) || !empty($row['proof_image_url']);
 
             $payouts[] = [
                 'id'              => (int) $row['id'],
-                'payout_code'     => (string) ($row['withdrawal_code'] ?? ('WD-' . $row['id'])),
+                'payout_code'     => $payoutCode,
                 'seller_name'     => (string) ($row['seller_name'] ?? 'Penjual'),
                 'created_short'   => date('d M Y, H:i', $createdTs),
                 'created_full'    => date('d M Y, H:i', $createdTs) . ' WIB',
-                'method'          => (string) ($row['bank_name'] ?? '-'),
+                'method'          => $method,
                 'account_display' => trim((string) ($row['account_number'] ?? '')) . ' (' . trim((string) ($row['account_holder'] ?? '')) . ')',
                 'nominal'         => $nominal,
                 'nominal_text'    => 'Rp ' . number_format($nominal, 0, ',', '.'),
                 'status'          => $stLabel,
-                'ref_number'      => (string) ($row['ref_number'] ?? ''),
-                'has_proof'       => !empty($row['proof_file_path']),
+                'ref_number'      => $refNumber,
+                'has_proof'       => $hasProof,
                 'proof_name'      => (string) ($row['proof_file_name'] ?? 'Bukti_Transfer.png'),
                 'reject_reason'   => (string) ($row['reject_reason'] ?? ''),
                 'verified_at'     => date('d M Y', $reviewedTs),
@@ -969,9 +1007,7 @@ class AdminController extends Controller
     // 20. POST /admin/payouts/approve
     public function approvePayout()
     {
-        if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
-            $this->redirect('/login');
-        }
+        $this->requireAdmin();
 
         $csrfToken = (string) ($_POST['csrf_token'] ?? '');
         if ($csrfToken === '' || !hash_equals((string) ($_SESSION['csrf_token'] ?? ''), $csrfToken)) {
@@ -1150,7 +1186,7 @@ class AdminController extends Controller
     public function serviceFees(): void
     {
         $common            = $this->requireAdmin();
-        $commissionPercent = $this->model->getPlatformFeeLogs() ? $this->model->getCommissionPercent() : $this->model->getCommissionPercent();
+        $commissionPercent = $this->model->getCommissionPercent();
         $logs              = $this->model->getPlatformFeeLogs(15);
 
         $this->view('admin/service_fees', array_merge($common, [
@@ -1165,6 +1201,11 @@ class AdminController extends Controller
         $this->requireAdmin();
         $this->verifyCsrf('/admin/service-fees');
 
+        $adminId = (int) ($_SESSION['user_id'] ?? 0);
+        if ($adminId <= 0) {
+            $this->redirect('/login');
+        }
+
         $rawComm = $_POST['commission_percent'] ?? '';
         if (!is_numeric($rawComm) || (float) $rawComm < 0 || (float) $rawComm > 100) {
             $_SESSION['error_msg'] = 'Persentase komisi harus berada di antara 0% hingga 100%.';
@@ -1173,7 +1214,6 @@ class AdminController extends Controller
 
         $commPercent = (float) $rawComm;
         $note        = trim((string) ($_POST['note'] ?? ''));
-        $adminId     = (int) ($_SESSION['user_id'] ?? 0);
 
         try {
             $this->model->updatePlatformCommission($commPercent, $note, $adminId);

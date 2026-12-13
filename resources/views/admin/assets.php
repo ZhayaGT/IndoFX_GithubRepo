@@ -116,6 +116,7 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                         <option value="Pending Review" <?= $statusVal === 'Pending Review' ? 'selected' : '' ?>>Pending Review</option>
                         <option value="Published" <?= $statusVal === 'Published' ? 'selected' : '' ?>>Published</option>
                         <option value="Ditolak" <?= $statusVal === 'Ditolak' ? 'selected' : '' ?>>Ditolak</option>
+                        <option value="Dihapus" <?= $statusVal === 'Dihapus' ? 'selected' : '' ?>>Dihapus (Arsip)</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-3">
@@ -181,7 +182,9 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                                             <div class="text-muted small" style="font-size: 0.72rem;"><?= htmlspecialchars($item['relative_date'], ENT_QUOTES, 'UTF-8') ?></div>
                                         </td>
                                         <td class="cell-nowrap">
-                                            <?php if ($isPublished): ?>
+                                            <?php if (!empty($item['is_deleted'])): ?>
+                                                <span class="badge bg-secondary">Dihapus</span>
+                                            <?php elseif ($isPublished): ?>
                                                 <span class="badge-status-published">Published</span>
                                             <?php elseif ($isRejected): ?>
                                                 <span class="badge-status-blocked">Ditolak</span>
@@ -189,21 +192,46 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                                                 <span class="badge-status-review">Pending Review</span>
                                             <?php endif; ?>
                                         </td>
+
+                                        <!-- INI KOLOM AKSI PENINJAUAN (Baris 198-215) -->
                                         <td class="text-end pe-3 cell-nowrap">
-                                            <?php if ($isPublished): ?>
-                                                <a href="<?= htmlspecialchars($publicUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn-admin-public">
-                                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
-                                                        <rect x="2" y="2" width="12" height="12" rx="2.5" />
-                                                        <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
-                                                        <line x1="5.5" y1="8" x2="10.5" y2="8" />
-                                                        <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
-                                                    </svg>
-                                                    <span>Halaman Publik</span>
-                                                </a>
+                                            <?php if (!empty($item['is_deleted'])): ?>
+                                                <form method="POST" action="/admin/assets/restore" class="d-inline">
+                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="hidden" name="asset_id" value="<?= (int) $item['id'] ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline-success fw-bold" style="border-radius: 7px; font-size: 0.78rem;">
+                                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Pulihkan
+                                                    </button>
+                                                </form>
                                             <?php else: ?>
-                                                <a href="/admin/assets/review?id=<?= (int) $item['id'] ?>" class="btn-admin-detail">
-                                                    <i class="bi bi-file-earmark-text"></i> Detail
-                                                </a>
+                                                <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                                    <?php if ($isPublished): ?>
+                                                        <a href="<?= htmlspecialchars($publicUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn-admin-public">
+                                                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
+                                                                <rect x="2" y="2" width="12" height="12" rx="2.5" />
+                                                                <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
+                                                                <line x1="5.5" y1="8" x2="10.5" y2="8" />
+                                                                <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
+                                                            </svg>
+                                                            <span>Halaman Publik</span>
+                                                        </a>
+                                                    <?php else: ?>
+                                                        <a href="/admin/assets/review?id=<?= (int) $item['id'] ?>" class="btn-admin-detail">
+                                                            <i class="bi bi-file-earmark-text"></i> Detail
+                                                        </a>
+                                                    <?php endif; ?>
+
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
+                                                            style="border-radius: 7px; font-weight: 700; font-size: 0.78rem; padding: 0.36rem 0.65rem;"
+                                                            onclick="openDeleteAssetModal(<?= (int) $item['id'] ?>, <?= htmlspecialchars(json_encode((string) $item['title']), ENT_QUOTES, 'UTF-8') ?>)"
+                                                            title="Nonaktifkan / Hapus Aset (Soft Delete)">
+                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                                                            <circle cx="12" cy="12" r="9.5" />
+                                                            <line x1="5.3" y1="5.3" x2="18.7" y2="18.7" />
+                                                        </svg>
+                                                    </button>
+                                                </div>
                                             <?php endif; ?>
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-danger ms-1"
@@ -255,6 +283,7 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
         </main>
     </div>
 
+    <!-- Footer IndoFX -->
     <footer class="footer-main">
         <div class="container-figma">
             <div class="footer-center-content">
@@ -262,10 +291,10 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">
@@ -282,6 +311,7 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                 <form method="POST" action="/admin/assets/delete">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="asset_id" id="deleteAssetIdInput" value="">
+                    <input type="hidden" name="redirect_to" value="/admin/assets">
 
                     <div class="modal-header border-bottom-0 pb-0">
                         <h5 class="modal-title fw-bold text-dark fs-6">

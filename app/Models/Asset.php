@@ -7,22 +7,12 @@ use PDO;
 
 class Asset extends Model
 {
-    // Halaman beranda
-    // Mengambil 4 aset terbaru untuk section "Aset CG & VFX Terbaru"
+    // Halaman beranda - Menggunakan Database View v_catalog_assets
     public function getLatestAssets($limit = 4)
     {
-        $sql = "SELECT a.*,
-                       (SELECT ai.image_path FROM asset_images ai WHERE ai.asset_id = a.id ORDER BY ai.sort_order ASC, ai.id ASC LIMIT 1) AS thumbnail,
-                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
-                       u.public_id AS seller_public_id
-                FROM assets a
-                LEFT JOIN user_profiles p ON a.seller_id = p.user_id
-                LEFT JOIN users u ON a.seller_id = u.id
-                LEFT JOIN seller_profiles s ON a.seller_id = s.user_id
-                WHERE LOWER(a.status) IN ('published', 'approved')
-                  AND a.deleted_at IS NULL
-                  AND (u.is_active IS NULL OR u.is_active = TRUE)
-                ORDER BY a.created_at DESC
+        $sql = "SELECT *
+                FROM v_catalog_assets
+                ORDER BY created_at DESC
                 LIMIT :limit";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
@@ -30,26 +20,13 @@ class Asset extends Model
         return $stmt->fetchAll();
     }
 
-    // Mengambil 4 aset gratis untuk section "Aset Gratis Unggulan"
+    // Mengambil 4 aset gratis dari View v_catalog_assets
     public function getFreeAssets($limit = 4)
     {
-        $sql = "SELECT a.*,
-                       (SELECT ai.image_path
-                        FROM asset_images ai
-                        WHERE ai.asset_id = a.id
-                        ORDER BY ai.sort_order ASC, ai.id ASC
-                        LIMIT 1) AS thumbnail,
-                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
-                       u.public_id AS seller_public_id
-                FROM assets a
-                LEFT JOIN user_profiles p ON a.seller_id = p.user_id
-                LEFT JOIN users u ON a.seller_id = u.id
-                LEFT JOIN seller_profiles s ON a.seller_id = s.user_id
-                WHERE a.price = 0
-                  AND LOWER(a.status) IN ('published', 'approved')
-                  AND a.deleted_at IS NULL
-                  AND (u.is_active IS NULL OR u.is_active = TRUE)
-                ORDER BY a.created_at DESC
+        $sql = "SELECT *
+                FROM v_catalog_assets
+                WHERE price = 0
+                ORDER BY created_at DESC
                 LIMIT :limit";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
@@ -58,7 +35,6 @@ class Asset extends Model
     }
 
     // Halaman Explore
-    // Mengambil daftar seluruh kategori langsung dari tabel categories
     public function getAvailableCategories(): array
     {
         $sql = "SELECT id, name, slug
@@ -69,36 +45,34 @@ class Asset extends Model
         return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
     }
 
-    // Mengambil daftar versi Unity unik dari aset yang terpublikasi
     public function getAvailableUnityVersions(): array
     {
-        $sql = "SELECT DISTINCT TRIM(a.unity_version) AS unity_version
-                FROM assets a
-                LEFT JOIN users u ON a.seller_id = u.id
-                WHERE LOWER(a.status) IN ('published', 'approved')
-                  AND a.deleted_at IS NULL
-                  AND (u.is_active IS NULL OR u.is_active = TRUE)
-                  AND a.unity_version IS NOT NULL
-                  AND TRIM(a.unity_version) <> ''
+        $sql = "SELECT DISTINCT TRIM(unity_version) AS unity_version
+                FROM v_catalog_assets
+                WHERE unity_version IS NOT NULL
+                  AND TRIM(unity_version) <> ''
                 ORDER BY unity_version DESC";
         $stmt = $this->db->query($sql);
         return $stmt ? $stmt->fetchAll(PDO::FETCH_COLUMN) : [];
     }
 
-    // Helper pembangun klausa WHERE agar getFilteredAssets & getTotalFilteredAssetsCount selalu sinkron
+    // Helper pembangun klausa WHERE pada View v_catalog_assets + Full-Text Search (FTS)
     private function buildFilterWhere(array $filters, array &$params): string
     {
-        $where = " WHERE LOWER(a.status) IN ('published', 'approved')
-                     AND a.deleted_at IS NULL
-                     AND (u.is_active IS NULL OR u.is_active = TRUE)";
+        $where = " WHERE 1=1";
 
-        // 1. Pencarian Kata Kunci (Berdasarkan title)
+        // 1. Pencarian Kata Kunci menggunakan PostgreSQL Full-Text Search (FTS) + ILIKE parsial
         if (!empty($filters['q'])) {
-            $where .= " AND a.title ILIKE :q";
-            $params[':q'] = '%' . $filters['q'] . '%';
+            $q = trim((string) $filters['q']);
+            $where .= " AND (
+                to_tsvector('simple', COALESCE(title, '') || ' ' || COALESCE(description, '')) @@ plainto_tsquery('simple', :q_fts)
+                OR title ILIKE :q_like
+            )";
+            $params[':q_fts']  = $q;
+            $params[':q_like'] = '%' . $q . '%';
         }
 
-        // 2. Filter Kategori (Case-insensitive mencocokkan slug kategori, mis. VFX, Materials, shader, dll.)
+        // 2. Filter Kategori
         if (!empty($filters['category']) && is_array($filters['category'])) {
             $placeholders = [];
             foreach ($filters['category'] as $i => $cat) {
@@ -111,20 +85,20 @@ class Asset extends Model
                 $params[$key] = $cleanCat;
             }
             if (!empty($placeholders)) {
-                $where .= " AND LOWER(TRIM(c.slug)) IN (" . implode(',', $placeholders) . ")";
+                $where .= " AND LOWER(TRIM(category_slug)) IN (" . implode(',', $placeholders) . ")";
             }
         }
 
         // 3. Filter Harga
         if (isset($filters['is_free']) && $filters['is_free'] === '1') {
-            $where .= " AND a.price = 0";
+            $where .= " AND price = 0";
         } else {
             if (isset($filters['min_price']) && $filters['min_price'] !== '') {
-                $where .= " AND a.price >= :min_price";
+                $where .= " AND price >= :min_price";
                 $params[':min_price'] = (int) $filters['min_price'];
             }
             if (isset($filters['max_price']) && $filters['max_price'] !== '') {
-                $where .= " AND a.price <= :max_price";
+                $where .= " AND price <= :max_price";
                 $params[':max_price'] = (int) $filters['max_price'];
             }
         }
@@ -138,43 +112,27 @@ class Asset extends Model
                     continue;
                 }
                 $key = ":pipe_$i";
-                $pipelineConditions[] = "a.render_pipeline ILIKE " . $key;
+                $pipelineConditions[] = "render_pipeline ILIKE " . $key;
                 $params[$key] = '%' . $cleanPipe . '%';
             }
             if (!empty($pipelineConditions)) {
-                $pipelineConditions[] = "a.render_pipeline ILIKE '%Any%'";
+                $pipelineConditions[] = "render_pipeline ILIKE '%Any%'";
                 $where .= " AND (" . implode(' OR ', $pipelineConditions) . ")";
             }
         }
 
-        // 5. Filter Unity Version (Mendukung nilai penuh dari DB seperti 'Unity 6', '2023.2', '2022.3 LTS')
+        // 5. Filter Unity Version
         if (!empty($filters['unity_version']) && $filters['unity_version'] !== 'Semua Versi') {
-            $where .= " AND TRIM(a.unity_version) ILIKE :unity_version";
+            $where .= " AND TRIM(unity_version) ILIKE :unity_version";
             $params[':unity_version'] = '%' . trim((string) $filters['unity_version']) . '%';
         }
 
         return $where;
     }
 
-    // Mengambil semua data aset, diurutkan dari yang terbaru untuk ditampilkan pada halaman explore
     public function getAllAssets()
     {
-        $sql = "SELECT a.*,
-                       (SELECT ai.image_path
-                        FROM asset_images ai
-                        WHERE ai.asset_id = a.id
-                        ORDER BY ai.sort_order ASC, ai.id ASC
-                        LIMIT 1) AS thumbnail,
-                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
-                       u.public_id AS seller_public_id
-                FROM assets a
-                LEFT JOIN user_profiles p ON a.seller_id = p.user_id
-                LEFT JOIN users u ON a.seller_id = u.id
-                LEFT JOIN seller_profiles s ON a.seller_id = s.user_id
-                WHERE LOWER(a.status) IN ('published', 'approved')
-                  AND a.deleted_at IS NULL
-                  AND (u.is_active IS NULL OR u.is_active = TRUE)
-                ORDER BY a.created_at DESC";
+        $sql = "SELECT * FROM v_catalog_assets ORDER BY created_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute();
         return $stmt->fetchAll();
@@ -182,35 +140,26 @@ class Asset extends Model
 
     public function getFilteredAssets($filters = [])
     {
-        $sql = "SELECT a.*,
-                       c.name AS category_name,
-                       c.slug AS category_slug,
-                       (SELECT ai.image_path
-                        FROM asset_images ai
-                        WHERE ai.asset_id = a.id
-                        ORDER BY ai.sort_order ASC, ai.id ASC
-                        LIMIT 1) AS thumbnail,
-                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name,
-                       u.public_id AS seller_public_id
-                FROM assets a
-                LEFT JOIN categories c ON a.category_id = c.id
-                LEFT JOIN user_profiles p ON a.seller_id = p.user_id
-                LEFT JOIN users u ON a.seller_id = u.id
-                LEFT JOIN seller_profiles s ON a.seller_id = s.user_id";
+        $params   = [];
+        $whereSql = $this->buildFilterWhere($filters, $params);
 
-        $params = [];
-        $sql   .= $this->buildFilterWhere($filters, $params);
+        $rankSelect = !empty($filters['q'])
+            ? ", ts_rank(to_tsvector('simple', COALESCE(title, '') || ' ' || COALESCE(description, '')), plainto_tsquery('simple', :q_fts)) AS search_rank"
+            : ", 0 AS search_rank";
 
-        // Urutkan (Sorting)
+        $sql = "SELECT * {$rankSelect} FROM v_catalog_assets" . $whereSql;
+
         $sort = $filters['sort'] ?? 'terbaru';
-        if ($sort === 'harga_rendah') {
-            $sql .= " ORDER BY a.price ASC, a.created_at DESC";
+        if (!empty($filters['q']) && $sort === 'terbaru') {
+            $sql .= " ORDER BY search_rank DESC, created_at DESC";
+        } elseif ($sort === 'harga_rendah') {
+            $sql .= " ORDER BY price ASC, created_at DESC";
         } elseif ($sort === 'harga_tinggi') {
-            $sql .= " ORDER BY a.price DESC, a.created_at DESC";
+            $sql .= " ORDER BY price DESC, created_at DESC";
         } elseif ($sort === 'populer') {
-            $sql .= " ORDER BY a.download_count DESC, a.created_at DESC";
+            $sql .= " ORDER BY download_count DESC, created_at DESC";
         } else {
-            $sql .= " ORDER BY a.created_at DESC";
+            $sql .= " ORDER BY created_at DESC";
         }
 
         if (isset($filters['limit']) && isset($filters['offset'])) {
@@ -229,16 +178,10 @@ class Asset extends Model
         return $stmt->fetchAll();
     }
 
-    // Menghitung total keseluruhan aset yang lolos filter
     public function getTotalFilteredAssetsCount($filters = [])
     {
-        $sql = "SELECT COUNT(a.id) as total
-                FROM assets a
-                LEFT JOIN categories c ON a.category_id = c.id
-                LEFT JOIN users u ON a.seller_id = u.id";
-
         $params = [];
-        $sql   .= $this->buildFilterWhere($filters, $params);
+        $sql    = "SELECT COUNT(id) as total FROM v_catalog_assets" . $this->buildFilterWhere($filters, $params);
 
         $stmt = $this->db->prepare($sql);
         foreach ($params as $key => $value) {
@@ -251,8 +194,6 @@ class Asset extends Model
         return $result ? (int) $result['total'] : 0;
     }
 
-    // Halaman Detail Aset
-    // Mengambil satu aset beserta nama toko penjual dan kategori berdasarkan public_id (UUID)
     public function getAssetById($publicId, ?int $viewerUserId = null, string $viewerRole = '')
     {
         if (!is_string($publicId) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $publicId)) {
@@ -293,7 +234,6 @@ class Asset extends Model
         return $asset;
     }
 
-    // Mengambil semua path gambar untuk galeri berdasarkan ID aset
     public function getAssetGallery($assetId)
     {
         $sql = "SELECT image_path
@@ -307,7 +247,6 @@ class Asset extends Model
         return $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
     }
 
-    // Mengambil semua format/ekstensi file unik dari tabel asset_files
     public function getAssetFileFormats($assetId)
     {
         $sql = "SELECT DISTINCT extension
@@ -333,30 +272,13 @@ class Asset extends Model
         return $formats;
     }
 
-    // Mengambil semua aset milik penjual tertentu untuk halaman Profil Publik
+    // Mengambil semua aset milik penjual dari View v_catalog_assets
     public function getAssetsBySellerId($sellerId)
     {
-        $sql = "SELECT
-                    a.id,
-                    a.public_id,
-                    a.title,
-                    a.price,
-                    a.render_pipeline,
-                    COALESCE(sp.store_name, up.name, 'Kreator IndoFX') AS seller_name,
-                    (
-                        SELECT ai.image_path
-                        FROM asset_images ai
-                        WHERE ai.asset_id = a.id
-                        ORDER BY ai.sort_order ASC, ai.id ASC
-                        LIMIT 1
-                    ) AS thumbnail
-                FROM assets a
-                LEFT JOIN seller_profiles sp ON a.seller_id = sp.user_id
-                LEFT JOIN user_profiles up ON a.seller_id = up.user_id
-                WHERE a.seller_id = :seller_id
-                  AND LOWER(a.status) IN ('published', 'approved')
-                  AND a.deleted_at IS NULL
-                ORDER BY a.created_at DESC";
+        $sql = "SELECT id, public_id, title, price, render_pipeline, seller_name, thumbnail
+                FROM v_catalog_assets
+                WHERE seller_id = :seller_id
+                ORDER BY created_at DESC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':seller_id', $sellerId, PDO::PARAM_INT);
@@ -364,7 +286,6 @@ class Asset extends Model
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // Mengambil data aset berdasarkan ID internal (angka / INT8)
     public function getAssetByInternalId($id)
     {
         $sql = "SELECT a.*,

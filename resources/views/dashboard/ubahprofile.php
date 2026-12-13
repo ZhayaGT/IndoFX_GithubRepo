@@ -149,8 +149,14 @@ $userData = $user ?? $_SESSION;
                     </div>
                     <div>
                         <label class="profile-form-label" for="buyer_bio">Bio</label>
+                        <?php
+                        $rawCurrentBio = trim((string) ($userData['bio'] ?? ''));
+                        $currentBio    = $rawCurrentBio !== ''
+                            ? $rawCurrentBio
+                            : (trim((string) ($_SESSION['bio'] ?? '')) !== '' ? (string) $_SESSION['bio'] : 'Halo saya adalah pengguna baru');
+                        ?>
                         <textarea class="profile-form-input" id="buyer_bio" name="bio" rows="5" maxlength="1000"
-                                  placeholder="Ceritakan sedikit tentang diri Anda..."><?= htmlspecialchars((string) ($userData['bio'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
+                                  placeholder="Ceritakan sedikit tentang diri Anda..."><?= htmlspecialchars($currentBio, ENT_QUOTES, 'UTF-8') ?></textarea>
                     </div>
                 </div>
 
@@ -172,8 +178,8 @@ $userData = $user ?? $_SESSION;
                 </p>
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">

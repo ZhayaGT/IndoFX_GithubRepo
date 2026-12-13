@@ -13,7 +13,7 @@ $storeName         = (string) ($storeName ?? $_SESSION['store_name'] ?? $_SESSIO
 $availableBalance  = (float) ($availableBalance ?? 0);
 $processingBalance = (float) ($processingBalance ?? 0);
 $successBalance    = (float) ($successBalance ?? 0);
-$adminFee          = (float) ($adminFee ?? 5000);
+$adminFee          = (float) ($adminFee ?? 0);
 $withdrawals       = $withdrawals ?? [];
 $defaultAccount    = $defaultAccount ?? [];
 ?>
@@ -146,6 +146,52 @@ $defaultAccount    = $defaultAccount ?? [];
             cursor: pointer;
         }
         .wd-btn-detail:hover { color: #ED6B1D; }
+        .wd-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background-color: #FAF6F3;
+            border-top: 1px solid #E5E7EB;
+            font-size: 0.82rem;
+            color: #7A685D;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .wd-pagination-btns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-page-wd {
+            min-width: 32px;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #D8C8BD;
+            background-color: #FFFFFF;
+            color: #3C2A21;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn-page-wd:hover:not(:disabled):not(.active) {
+            background-color: #F5EBE4;
+            border-color: #BFA89A;
+        }
+        .btn-page-wd.active {
+            background-color: #ED6B1D;
+            border-color: #ED6B1D;
+            color: #FFFFFF;
+        }
+        .btn-page-wd:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
         .wd-modal-content {
             border-radius: 16px;
             border: none;
@@ -161,6 +207,12 @@ $defaultAccount    = $defaultAccount ?? [];
             border-radius: 12px;
             padding: 1.15rem 1.35rem;
         }
+        .wd-total-box {
+            background-color: #F4F4F4;
+            border: 1px solid #E5E7EB;
+            border-radius: 10px;
+            padding: 0.85rem 1.25rem;
+        }
         .wd-detail-row {
             display: flex;
             justify-content: space-between;
@@ -169,9 +221,9 @@ $defaultAccount    = $defaultAccount ?? [];
             padding: 0.42rem 0;
             font-size: 0.875rem;
         }
-        .wd-detail-label { color: #785A4E; font-weight: 500; }
+        .wd-detail-label { color: #785A4E; font-weight: 500; font-size: 0.875rem; }
         .wd-detail-val   { color: #4A2E22; font-weight: 600; text-align: right; }
-        .wd-detail-val.is-total { font-size: 0.95rem; font-weight: 800; }
+        .wd-detail-val.is-total { font-size: 0.95rem; font-weight: 800; color: #3C2A21; }
         .wd-modal-status-banner {
             border-radius: 10px;
             padding: 0.9rem 1.15rem;
@@ -434,6 +486,11 @@ $defaultAccount    = $defaultAccount ?? [];
                         <tbody id="sellerWithdrawalsTableBody"></tbody>
                     </table>
                 </div>
+
+                <div class="wd-pagination-bar" id="wdPaginationBar" style="display: none;">
+                    <span id="wdPaginationInfo">Menampilkan 0 dari 0 penarikan</span>
+                    <div class="wd-pagination-btns" id="wdPaginationBtns"></div>
+                </div>
             </div>
 
         </main>
@@ -489,7 +546,7 @@ $defaultAccount    = $defaultAccount ?? [];
                                     Nominal Penarikan <span class="text-danger">*</span>
                                 </label>
                                 <span class="text-muted" style="font-size: 0.78rem;">
-                                    Minimal Rp100.000 (Saldo: Rp<?= number_format($availableBalance, 0, ',', '.') ?>)
+                                    Minimal Rp100.000
                                 </span>
                             </div>
                             <div class="input-group wd-nominal-group">
@@ -500,19 +557,9 @@ $defaultAccount    = $defaultAccount ?? [];
                             <div class="text-danger small mt-1 d-none" id="wdNominalError"></div>
                         </div>
 
-                        <div class="wd-detail-box mt-3">
-                            <div class="wd-detail-row">
-                                <span class="wd-detail-label">Nominal Pengajuan</span>
-                                <span class="wd-detail-val" id="summaryNominal">Rp0</span>
-                            </div>
-                            <div class="wd-detail-row">
-                                <span class="wd-detail-label">Biaya Transfer / Admin</span>
-                                <span class="wd-detail-val">Rp<?= number_format($adminFee, 0, ',', '.') ?></span>
-                            </div>
-                            <div class="wd-detail-row">
-                                <span class="wd-detail-label">Total Saldo Terpotong</span>
-                                <span class="wd-detail-val is-total" id="summaryTotal">Rp0</span>
-                            </div>
+                        <div class="wd-total-box mt-3 d-flex justify-content-between align-items-center">
+                            <span class="wd-detail-label">Total</span>
+                            <span class="wd-detail-val is-total" id="summaryTotal">Rp0</span>
                         </div>
                     </div>
 
@@ -624,8 +671,8 @@ $defaultAccount    = $defaultAccount ?? [];
                 </p>
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">
@@ -639,8 +686,11 @@ $defaultAccount    = $defaultAccount ?? [];
     <script>
         const storeName        = <?= json_encode($storeName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const availableBalance = <?= json_encode($availableBalance) ?>;
-        const ADMIN_FEE        = <?= json_encode($adminFee) ?>;
+        const ADMIN_FEE        = 0;
         const allWithdrawals   = <?= json_encode($withdrawals, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+
+        const WD_PER_PAGE = 5;
+        let currentWdPage = 1;
 
         function escapeHtml(text) {
             return String(text === null || text === undefined ? '' : text)
@@ -659,12 +709,51 @@ $defaultAccount    = $defaultAccount ?? [];
             return 'Rp ' + Math.max(0, Number(amount) || 0).toLocaleString('id-ID');
         }
 
-        function renderWithdrawalsTable() {
-            const filterVal = document.getElementById('wdStatusFilter').value;
-            const list      = filterVal === 'all' ? allWithdrawals : allWithdrawals.filter(r => r.status === filterVal);
-            const tbody     = document.getElementById('sellerWithdrawalsTableBody');
+        function renderWdPaginationControls(totalPages) {
+            const container = document.getElementById('wdPaginationBtns');
+            if (!container) return;
 
-            if (list.length === 0) {
+            let html = `
+                <button type="button" class="btn-page-wd" ${currentWdPage === 1 ? 'disabled' : ''} onclick="goToWdPage(${currentWdPage - 1})" title="Sebelumnya">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            `;
+
+            const startPage = Math.max(1, Math.min(currentWdPage - 2, totalPages - 4));
+            const endPage   = Math.min(totalPages, startPage + 4);
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `
+                    <button type="button" class="btn-page-wd ${i === currentWdPage ? 'active' : ''}" onclick="goToWdPage(${i})">
+                        ${i}
+                    </button>
+                `;
+            }
+
+            html += `
+                <button type="button" class="btn-page-wd" ${currentWdPage === totalPages ? 'disabled' : ''} onclick="goToWdPage(${currentWdPage + 1})" title="Berikutnya">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function goToWdPage(page) {
+            currentWdPage = page;
+            renderWithdrawalsTable();
+        }
+
+        function renderWithdrawalsTable() {
+            const filterVal      = document.getElementById('wdStatusFilter').value;
+            const list           = filterVal === 'all' ? allWithdrawals : allWithdrawals.filter(r => r.status === filterVal);
+            const tbody          = document.getElementById('sellerWithdrawalsTableBody');
+            const paginationBar  = document.getElementById('wdPaginationBar');
+            const paginationInfo = document.getElementById('wdPaginationInfo');
+
+            const totalItems = list.length;
+
+            if (totalItems === 0) {
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="6" class="text-center py-4 text-muted small">
@@ -672,10 +761,18 @@ $defaultAccount    = $defaultAccount ?? [];
                         </td>
                     </tr>
                 `;
+                if (paginationBar) paginationBar.style.display = 'none';
                 return;
             }
 
-            tbody.innerHTML = list.map(item => {
+            const totalPages = Math.max(1, Math.ceil(totalItems / WD_PER_PAGE));
+            currentWdPage    = Math.min(Math.max(1, currentWdPage), totalPages);
+
+            const startIndex = (currentWdPage - 1) * WD_PER_PAGE;
+            const endIndex   = Math.min(startIndex + WD_PER_PAGE, totalItems);
+            const pageData   = list.slice(startIndex, endIndex);
+
+            tbody.innerHTML = pageData.map(item => {
                 let badgeHtml = `<span class="wd-badge wd-badge-pending">Menunggu</span>`;
                 if (item.status === 'Berhasil') {
                     badgeHtml = `<span class="wd-badge wd-badge-success">Berhasil</span>`;
@@ -702,6 +799,12 @@ $defaultAccount    = $defaultAccount ?? [];
                     </tr>
                 `;
             }).join('');
+
+            if (paginationBar) paginationBar.style.display = 'flex';
+            if (paginationInfo) {
+                paginationInfo.textContent = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} penarikan`;
+            }
+            renderWdPaginationControls(totalPages);
         }
 
         document.addEventListener('DOMContentLoaded', function() {
@@ -711,15 +814,13 @@ $defaultAccount    = $defaultAccount ?? [];
             const detailModal  = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetailPenarikan'));
             const nominalInput = document.getElementById('wdNominalInput');
             const nominalError = document.getElementById('wdNominalError');
-            const sumNominal   = document.getElementById('summaryNominal');
             const sumTotal     = document.getElementById('summaryTotal');
             const formTarik    = document.getElementById('formTarikSaldo');
 
             function validateNominal() {
                 const rawVal    = parseInt(nominalInput.value, 10) || 0;
                 const totalNeed = rawVal > 0 ? rawVal + ADMIN_FEE : 0;
-                sumNominal.textContent = formatRpCompact(rawVal);
-                sumTotal.textContent   = formatRpCompact(totalNeed);
+                sumTotal.textContent = formatRpCompact(totalNeed);
 
                 if (rawVal > 0 && rawVal < 100000) {
                     nominalError.textContent = 'Nominal penarikan minimal adalah Rp100.000.';
@@ -727,7 +828,7 @@ $defaultAccount    = $defaultAccount ?? [];
                     return false;
                 }
                 if (totalNeed > availableBalance) {
-                    nominalError.textContent = `Saldo tidak mencukupi (termasuk biaya admin ${formatRpCompact(ADMIN_FEE)}, saldo Anda ${formatRpCompact(availableBalance)}).`;
+                    nominalError.textContent = `Saldo tidak mencukupi (saldo Anda ${formatRpCompact(availableBalance)}).`;
                     nominalError.classList.remove('d-none');
                     return false;
                 }
@@ -738,8 +839,7 @@ $defaultAccount    = $defaultAccount ?? [];
             document.getElementById('btnOpenWithdrawModal').addEventListener('click', function() {
                 nominalInput.value = '';
                 nominalError.classList.add('d-none');
-                sumNominal.textContent = 'Rp0';
-                sumTotal.textContent   = 'Rp0';
+                sumTotal.textContent = 'Rp0';
                 tarikModal.show();
             });
 
@@ -805,12 +905,27 @@ $defaultAccount    = $defaultAccount ?? [];
                     document.getElementById('proofAmount').textContent       = ': Rp ' + Number(data.nominal || 0).toLocaleString('id-ID') + ',00';
                     document.getElementById('proofNote').textContent         = ': PAYOUT INDOFX ' + data.id;
                     document.getElementById('proofVerifiedNote').textContent = `Diverifikasi oleh Admin Keuangan IndoFX • ${data.verified_at || data.created_short}`;
+                } else if (data.status === 'Gagal') {
+                    document.getElementById('detWdStatus').textContent = 'Gagal';
+                    bannerEl.className = 'wd-modal-status-banner is-failed';
+                    iconEl.className   = 'bi bi-x-circle-fill fs-5 text-danger flex-shrink-0';
+                    document.getElementById('detStatusText').innerHTML = `Pengajuan penarikan ditolak${data.reject_reason ? ': <strong>' + escapeHtml(data.reject_reason) + '</strong>' : '.'}`;
+                    proofSection.classList.add('d-none');
+                } else {
+                    document.getElementById('detWdStatus').textContent = 'Menunggu';
+                    bannerEl.className = 'wd-modal-status-banner is-pending';
+                    iconEl.className   = 'bi bi-hourglass-split fs-5 text-dark flex-shrink-0';
+                    document.getElementById('detStatusText').textContent = 'Pengajuan penarikan saldo sedang menunggu proses verifikasi & transfer oleh Admin.';
+                    proofSection.classList.add('d-none');
                 }
 
                 detailModal.show();
             });
 
-            document.getElementById('wdStatusFilter').addEventListener('change', renderWithdrawalsTable);
+            document.getElementById('wdStatusFilter').addEventListener('change', function() {
+                currentWdPage = 1;
+                renderWithdrawalsTable();
+            });
 
             document.getElementById('btnDownloadProofSeller').addEventListener('click', function() {
                 if (!activeProofRecord) return;

@@ -15,7 +15,10 @@ $userName = (string) ($_SESSION['name'] ?? $_SESSION['user_name'] ?? 'Pengguna')
 // Ambil data murni dari database (dikirim oleh ProfileController::dashboardProfile)
 $storeName         = (string) ($sellerProfile['store_name'] ?? $user['store_name'] ?? '');
 $contactEmail      = (string) ($sellerProfile['contact_email'] ?? $user['contact_email'] ?? '');
-$bio               = (string) ($sellerProfile['bio'] ?? $user['bio'] ?? '');
+$rawBio            = trim((string) ($sellerProfile['bio'] ?? $user['bio'] ?? ''));
+$bio               = $rawBio !== ''
+    ? $rawBio
+    : (trim((string) ($_SESSION['bio'] ?? '')) !== '' ? (string) $_SESSION['bio'] : 'Halo saya adalah pengguna baru');
 $portfolioUrl      = (string) ($sellerProfile['portfolio_url'] ?? $user['portfolio_url'] ?? '');
 $websiteUrl        = (string) ($sellerProfile['website_url'] ?? $user['website_url'] ?? '');
 $payoutNumber      = (string) ($sellerProfile['payout_number'] ?? $sellerProfile['dana_number'] ?? $user['payout_number'] ?? '');
@@ -228,6 +231,11 @@ if ($initials === '') {
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
+                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
+                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
+                </div>
             </div>
             <div class="footer-bottom-bar">
                 <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>

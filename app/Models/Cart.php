@@ -7,30 +7,18 @@ use PDO;
 
 class Cart extends Model
 {
-    // 1. Mengambil isi keranjang yang valid & belum dimiliki user
+    // 1. Mengambil isi keranjang yang valid dari View v_catalog_assets
     public function getUserCart(int $userId): array
     {
-        $sql = "SELECT a.id, a.public_id, a.title, a.price, a.render_pipeline,
-                       ci.added_at,
-                       (SELECT ai.image_path
-                        FROM asset_images ai
-                        WHERE ai.asset_id = a.id
-                        ORDER BY ai.sort_order ASC, ai.id ASC
-                        LIMIT 1) AS thumbnail,
-                       COALESCE(s.store_name, p.name, 'Kreator IndoFX') AS seller_name
+        $sql = "SELECT vca.id, vca.public_id, vca.title, vca.price, vca.render_pipeline,
+                       ci.added_at, vca.thumbnail, vca.seller_name
                 FROM cart_items ci
-                JOIN assets a ON ci.asset_id = a.id
-                LEFT JOIN users u ON a.seller_id = u.id
-                LEFT JOIN user_profiles p ON u.id = p.user_id
-                LEFT JOIN seller_profiles s ON u.id = s.user_id
+                INNER JOIN v_catalog_assets vca ON ci.asset_id = vca.id
                 WHERE ci.user_id = :user_id
-                  AND LOWER(a.status) IN ('published', 'approved')
-                  AND a.deleted_at IS NULL
-                  AND a.price > 0
-                  AND (u.is_active IS NULL OR u.is_active = TRUE)
+                  AND vca.price > 0
                   AND NOT EXISTS (
                       SELECT 1 FROM entitlements e
-                      WHERE e.user_id = ci.user_id AND e.asset_id = a.id
+                      WHERE e.user_id = ci.user_id AND e.asset_id = vca.id
                   )
                 ORDER BY ci.added_at DESC";
         $stmt = $this->db->prepare($sql);
@@ -40,21 +28,17 @@ class Cart extends Model
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // 2. Hitung jumlah item aktif di keranjang untuk badge ikon navbar
+    // 2. Hitung jumlah item aktif di keranjang menggunakan View v_catalog_assets
     public function getCartCount(int $userId): int
     {
         $sql = "SELECT COUNT(ci.id)
                 FROM cart_items ci
-                JOIN assets a ON ci.asset_id = a.id
-                LEFT JOIN users u ON a.seller_id = u.id
+                INNER JOIN v_catalog_assets vca ON ci.asset_id = vca.id
                 WHERE ci.user_id = :user_id
-                  AND LOWER(a.status) IN ('published', 'approved')
-                  AND a.deleted_at IS NULL
-                  AND a.price > 0
-                  AND (u.is_active IS NULL OR u.is_active = TRUE)
+                  AND vca.price > 0
                   AND NOT EXISTS (
                       SELECT 1 FROM entitlements e
-                      WHERE e.user_id = ci.user_id AND e.asset_id = a.id
+                      WHERE e.user_id = ci.user_id AND e.asset_id = vca.id
                   )";
         $stmt = $this->db->prepare($sql);
         $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
@@ -63,24 +47,20 @@ class Cart extends Model
         return (int) $stmt->fetchColumn();
     }
 
-    // 3. Menghapus 1 item dari keranjang
+    // 3. Menghapus 1 item dari keranjang menggunakan Stored Procedure sp_toggle_cart_item
     public function removeCartItem(int $userId, int $assetId): bool
     {
-        $sql = "DELETE FROM cart_items WHERE user_id = :user_id AND asset_id = :asset_id";
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->db->prepare("CALL sp_toggle_cart_item(:user_id, :asset_id, 'remove')");
         return $stmt->execute([
             ':user_id'  => $userId,
             ':asset_id' => $assetId
         ]);
     }
 
-    // 4. Menambahkan item ke keranjang
+    // 4. Menambahkan item ke keranjang menggunakan Stored Procedure sp_toggle_cart_item
     public function addToCart(int $userId, int $assetId): bool
     {
-        $sql = "INSERT INTO cart_items (user_id, asset_id)
-                VALUES (:user_id, :asset_id)
-                ON CONFLICT (user_id, asset_id) DO NOTHING";
-        $stmt = $this->db->prepare($sql);
+        $stmt = $this->db->prepare("CALL sp_toggle_cart_item(:user_id, :asset_id, 'add')");
         return $stmt->execute([
             ':user_id'  => $userId,
             ':asset_id' => $assetId

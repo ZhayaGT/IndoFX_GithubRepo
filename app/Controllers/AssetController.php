@@ -3,8 +3,10 @@
 namespace IndoFX\Controllers;
 
 use IndoFX\Core\Controller;
+use IndoFX\Core\Database;
 use IndoFX\Models\Asset;
 use IndoFX\Models\Library;
+use PDO;
 
 class AssetController extends Controller
 {
@@ -66,8 +68,25 @@ class AssetController extends Controller
             ];
         }
 
-        // 6. Ulasan & Ringkasan Rating dinamis dari tabel reviews
-        $rawReviews = $libModel->getAssetReviews($internalId);
+        // 6. Ulasan & Ringkasan Rating dinamis (mendukung profil buyer maupun seller)
+        $db = Database::getInstance()->getConnection();
+        $stmtReviews = $db->prepare("
+            SELECT
+                r.rating,
+                r.title,
+                r.comment,
+                r.created_at,
+                COALESCE(NULLIF(sp.store_name, ''), NULLIF(up.name, ''), 'Pengguna IndoFX') AS user_name
+            FROM reviews r
+            LEFT JOIN users u ON r.user_id = u.id
+            LEFT JOIN seller_profiles sp ON u.id = sp.user_id
+            LEFT JOIN user_profiles up ON u.id = up.user_id
+            WHERE r.asset_id = :asset_id
+            ORDER BY r.created_at DESC
+        ");
+        $stmtReviews->execute([':asset_id' => $internalId]);
+        $rawReviews = $stmtReviews->fetchAll(PDO::FETCH_ASSOC);
+
         $reviews = [];
         $counts = [5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0];
         $sumRating = 0;

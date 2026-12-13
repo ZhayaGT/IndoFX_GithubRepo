@@ -381,20 +381,33 @@ $licenseOptions = [
                         </select>
                     </div>
 
-                    <div class="<?= $isEdit ? 'mb-3' : 'mb-0' ?>">
+                    <div class="mb-3">
                         <label for="description" class="form-label form-field-label">Deskripsi Aset</label>
                         <textarea class="form-control form-field-input" id="description" name="description" rows="4"
                             placeholder="Tulis deskripsi lengkap aset Anda..." required><?= htmlspecialchars($valDesc, ENT_QUOTES, 'UTF-8') ?></textarea>
                     </div>
 
-                    <?php if ($isEdit): ?>
-                        <!-- Field Changelog Khusus Mode Edit Sesuai Figma -->
-                        <div class="mb-0">
-                            <label for="changelog" class="form-label form-field-label">Changelog</label>
-                            <textarea class="form-control form-field-input" id="changelog" name="changelog" rows="3"
-                                placeholder="Tuliskan catatan perubahan (satu poin per baris)..."><?= htmlspecialchars($valChangelog, ENT_QUOTES, 'UTF-8') ?></textarea>
+                    <!-- Field Changelog (Tampil untuk Tambah Aset Baru maupun Mode Edit) -->
+                    <div class="mb-0">
+                        <label for="changelog" class="form-label form-field-label">
+                            <?= $isEdit ? 'Changelog Pembaruan' : 'Changelog Rilis Awal (v1.0.0)' ?>
+                        </label>
+                        <?php if ($isEdit && $valChangelog !== ''): ?>
+                            <div class="px-3 py-2 mb-2 rounded-2 small" style="background-color: #F8F4F0; border: 1px solid #E2D5CB; color: #5C4D44;">
+                                <strong>Catatan versi sebelumnya (v<?= htmlspecialchars((string) ($assetFile['version'] ?? '1.0.0'), ENT_QUOTES, 'UTF-8') ?>):</strong>
+                                <div class="mt-1"><?= nl2br(htmlspecialchars($valChangelog, ENT_QUOTES, 'UTF-8')) ?></div>
+                            </div>
+                        <?php endif; ?>
+                        <textarea class="form-control form-field-input" id="changelog" name="changelog" rows="3"
+                            placeholder="<?= $isEdit
+                                ? 'Tuliskan catatan perubahan untuk versi terbaru (satu poin per baris)...'
+                                : 'Tuliskan catatan rilis awal aset versi 1.0.0 (satu poin per baris, opsional)...' ?>"></textarea>
+                        <div class="text-muted mt-1" style="font-size: 0.76rem;">
+                            <?= $isEdit
+                                ? 'Kosongkan jika ingin menggunakan catatan pembaruan otomatis saat mengunggah berkas versi baru.'
+                                : 'Kosongkan jika ingin menggunakan catatan bawaan: "Rilis awal paket aset versi 1.0.0."' ?>
                         </div>
-                    <?php endif; ?>
+                    </div>
                 </div>
 
                 <!-- CARD 2: KOMPATIBILITAS & LISENSI -->
@@ -654,8 +667,8 @@ $licenseOptions = [
                 </p>
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">

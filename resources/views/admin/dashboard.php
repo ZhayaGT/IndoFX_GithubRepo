@@ -29,6 +29,55 @@ $revenueFormatted  = $totalRevenue >= 1000000
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
+
+    <style>
+        .admin-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background-color: #FAF6F3;
+            border-top: 1px solid #E5D9D0;
+            font-size: 0.82rem;
+            color: #7A685D;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .admin-pagination-btns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-page-admin {
+            min-width: 32px;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #D8C8BD;
+            background-color: #FFFFFF;
+            color: #3C2A21;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn-page-admin:hover:not(:disabled):not(.active) {
+            background-color: #F5EBE4;
+            border-color: #BFA89A;
+        }
+        .btn-page-admin.active {
+            background-color: #ED6B1D;
+            border-color: #ED6B1D;
+            color: #FFFFFF;
+        }
+        .btn-page-admin:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    </style>
 </head>
 
 <body class="admin-body">
@@ -170,7 +219,7 @@ $revenueFormatted  = $totalRevenue >= 1000000
                                 <th scope="col" class="text-end pe-3 cell-nowrap">Aksi Peninjauan</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="adminRecentQueueBody">
                             <?php if (empty($recentQueue)): ?>
                                 <tr>
                                     <td colspan="7" class="text-center py-4 text-muted small">
@@ -186,7 +235,7 @@ $revenueFormatted  = $totalRevenue >= 1000000
                                     $isRejected  = ($item['status'] === 'Ditolak');
                                     $publicUrl   = '/asset/detail?id=' . urlencode((string) ($item['public_id'] ?: $item['id']));
                                     ?>
-                                    <tr data-sort-date="<?= (int) strtotime($item['date_text']) ?>">
+                                    <tr class="admin-queue-row" data-sort-date="<?= (int) strtotime($item['date_text']) ?>">
                                         <td>
                                             <div class="d-inline-flex align-items-center gap-2 flex-nowrap">
                                                 <span class="fw-bold text-dark text-nowrap"><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></span>
@@ -211,21 +260,34 @@ $revenueFormatted  = $totalRevenue >= 1000000
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-end pe-3 cell-nowrap">
-                                            <?php if ($isPublished): ?>
-                                                <a href="<?= htmlspecialchars($publicUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn-admin-public">
-                                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
-                                                        <rect x="2" y="2" width="12" height="12" rx="2.5" />
-                                                        <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
-                                                        <line x1="5.5" y1="8" x2="10.5" y2="8" />
-                                                        <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
+                                            <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                                <?php if ($isPublished): ?>
+                                                    <a href="<?= htmlspecialchars($publicUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn-admin-public">
+                                                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="flex-shrink-0">
+                                                            <rect x="2" y="2" width="12" height="12" rx="2.5" />
+                                                            <line x1="5.5" y1="5.5" x2="10.5" y2="5.5" />
+                                                            <line x1="5.5" y1="8" x2="10.5" y2="8" />
+                                                            <line x1="5.5" y1="10.5" x2="8.5" y2="10.5" />
+                                                        </svg>
+                                                        <span>Halaman Publik</span>
+                                                    </a>
+                                                <?php else: ?>
+                                                    <a href="/admin/assets/review?id=<?= (int) $item['id'] ?>" class="btn-admin-detail">
+                                                        <i class="bi bi-file-earmark-text"></i> Detail
+                                                    </a>
+                                                <?php endif; ?>
+
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
+                                                        style="border-radius: 7px; font-weight: 700; font-size: 0.78rem; padding: 0.36rem 0.65rem;"
+                                                        onclick="openDeleteAssetModal(<?= (int) $item['id'] ?>, <?= htmlspecialchars(json_encode((string) $item['title']), ENT_QUOTES, 'UTF-8') ?>)"
+                                                        title="Nonaktifkan / Hapus Aset (Soft Delete)">
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                                                        <circle cx="12" cy="12" r="9.5" />
+                                                        <line x1="5.3" y1="5.3" x2="18.7" y2="18.7" />
                                                     </svg>
-                                                    <span>Halaman Publik</span>
-                                                </a>
-                                            <?php else: ?>
-                                                <a href="/admin/assets/review?id=<?= (int) $item['id'] ?>" class="btn-admin-detail">
-                                                    <i class="bi bi-file-earmark-text"></i> Detail
-                                                </a>
-                                            <?php endif; ?>
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -233,10 +295,16 @@ $revenueFormatted  = $totalRevenue >= 1000000
                         </tbody>
                     </table>
                 </div>
+
+                <div class="admin-pagination-bar" id="adminQueuePaginationBar" style="display: none;">
+                    <span id="adminQueuePaginationInfo">Menampilkan 0 dari 0 antrean</span>
+                    <div class="admin-pagination-btns" id="adminQueuePaginationBtns"></div>
+                </div>
             </div>
         </main>
     </div>
 
+    <!-- Footer IndoFX -->
     <footer class="footer-main">
         <div class="container-figma">
             <div class="footer-center-content">
@@ -244,10 +312,10 @@ $revenueFormatted  = $totalRevenue >= 1000000
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">
@@ -257,10 +325,114 @@ $revenueFormatted  = $totalRevenue >= 1000000
         </div>
     </footer>
 
+    <!-- Modal Konfirmasi Soft Delete Aset -->
+    <div class="modal fade" id="deleteAssetModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                <form method="POST" action="/admin/assets/delete">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="asset_id" id="deleteAssetIdInput" value="">
+                    <input type="hidden" name="redirect_to" value="/admin/dashboard">
+
+                    <div class="modal-header border-bottom-0 pb-0">
+                        <h5 class="modal-title fw-bold text-dark fs-6">
+                            <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Konfirmasi Hapus Aset
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body py-3">
+                        <p class="small text-secondary mb-2">
+                            Apakah Anda yakin ingin menghapus aset <strong class="text-dark" id="deleteAssetTitleText">-</strong>?
+                        </p>
+                        <div class="alert alert-warning py-2 px-3 mb-0 small rounded-3">
+                            Aset akan disembunyikan dari katalog publik dan antrean moderasi, namun riwayat transaksi pembeli tetap aman tersimpan.
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0 pt-0">
+                        <button type="button" class="btn btn-sm btn-light fw-semibold px-3" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-sm btn-danger fw-bold px-3">Ya, Hapus Aset</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openDeleteAssetModal(assetId, assetTitle) {
+            document.getElementById('deleteAssetIdInput').value = assetId;
+            document.getElementById('deleteAssetTitleText').textContent = assetTitle;
+            const modal = new bootstrap.Modal(document.getElementById('deleteAssetModal'));
+            modal.show();
+        }
+    </script>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        const ADMIN_QUEUE_PER_PAGE = 5;
+        let currentAdminQueuePage  = 1;
+
+        function renderAdminQueuePaginationControls(totalPages) {
+            const container = document.getElementById('adminQueuePaginationBtns');
+            if (!container) return;
+
+            let html = `
+                <button type="button" class="btn-page-admin" ${currentAdminQueuePage === 1 ? 'disabled' : ''} onclick="renderAdminQueuePagination(${currentAdminQueuePage - 1})" title="Sebelumnya">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            `;
+
+            const startPage = Math.max(1, Math.min(currentAdminQueuePage - 2, totalPages - 4));
+            const endPage   = Math.min(totalPages, startPage + 4);
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `
+                    <button type="button" class="btn-page-admin ${i === currentAdminQueuePage ? 'active' : ''}" onclick="renderAdminQueuePagination(${i})">
+                        ${i}
+                    </button>
+                `;
+            }
+
+            html += `
+                <button type="button" class="btn-page-admin" ${currentAdminQueuePage === totalPages ? 'disabled' : ''} onclick="renderAdminQueuePagination(${currentAdminQueuePage + 1})" title="Berikutnya">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function renderAdminQueuePagination(page = 1) {
+            const rows           = Array.from(document.querySelectorAll('#adminRecentQueueBody tr.admin-queue-row'));
+            const paginationBar  = document.getElementById('adminQueuePaginationBar');
+            const paginationInfo = document.getElementById('adminQueuePaginationInfo');
+            const totalItems     = rows.length;
+
+            if (totalItems === 0 || !paginationBar) {
+                if (paginationBar) paginationBar.style.display = 'none';
+                return;
+            }
+
+            const totalPages      = Math.max(1, Math.ceil(totalItems / ADMIN_QUEUE_PER_PAGE));
+            currentAdminQueuePage = Math.min(Math.max(1, page), totalPages);
+
+            const startIndex = (currentAdminQueuePage - 1) * ADMIN_QUEUE_PER_PAGE;
+            const endIndex   = Math.min(startIndex + ADMIN_QUEUE_PER_PAGE, totalItems);
+
+            rows.forEach((row, idx) => {
+                row.style.display = (idx >= startIndex && idx < endIndex) ? '' : 'none';
+            });
+
+            paginationBar.style.display = 'flex';
+            if (paginationInfo) {
+                paginationInfo.textContent = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} antrean`;
+            }
+            renderAdminQueuePaginationControls(totalPages);
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
-            const btn = document.getElementById('adminDropdownBtn');
+            renderAdminQueuePagination(1);
+
+            const btn  = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');
             if (btn && menu) {
                 btn.addEventListener('click', function(e) {

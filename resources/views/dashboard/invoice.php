@@ -600,8 +600,8 @@ $formattedTransactions = array_map('formatInvoiceDateToWib', is_array($transacti
                 </p>
                 <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                     <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">
@@ -618,7 +618,7 @@ $formattedTransactions = array_map('formatInvoiceDateToWib', is_array($transacti
         const defaultBuyerName = <?= json_encode($userName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const defaultBuyerEmail = <?= json_encode($userEmail, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
 
-        const INVOICE_PER_PAGE = 8;
+        const INVOICE_PER_PAGE = 5;
         let currentInvoicePage = 1;
         let selectedInvoiceIndex = 0;
 

@@ -153,6 +153,27 @@ $existingSampleName = $existingSamplePath !== '' ? basename($existingSamplePath)
         </div>
     </main>
 
+    <!-- Footer IndoFX -->
+    <footer class="footer-main">
+        <div class="container-figma">
+            <div class="footer-center-content">
+                <h5 class="footer-brand-title-center">IndoFX</h5>
+                <p class="footer-brand-desc-center">
+                    Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
+                </p>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
+                </div>
+            </div>
+            <div class="footer-bottom-bar">
+                <span>&copy; 2026 IndoFX. Hak Cipta Dilindungi Undang-Undang.</span>
+                <span>Dibuat dengan bangga untuk Game Developer Indonesia</span>
+            </div>
+        </div>
+    </footer>
+
     <!-- MODAL POPUP: SYARAT DAN KETENTUAN -->
     <div class="modal fade" id="modalTerms" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-terms-dialog">

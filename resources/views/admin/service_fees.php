@@ -123,7 +123,7 @@ $commVal = (float) ($commissionPercent ?? 15);
                 <!-- Kolom Kiri: Form Pengaturan Komisi -->
                 <div class="col-12 col-lg-7">
                     <div class="sf-card">
-                        <form method="POST" action="/admin/service-fees/update">
+                        <form method="POST" action="/admin/service-fees/update" id="sfCommissionForm">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
                             <div class="mb-3">
@@ -142,7 +142,7 @@ $commVal = (float) ($commissionPercent ?? 15);
                             </div>
 
                             <div class="d-flex justify-content-end align-items-center gap-2">
-                                <button type="button" class="btn btn-sf-reset" onclick="document.getElementById('sfCommissionInput').value='15'; document.getElementById('sfLogNoteInput').value='';">Reset Default</button>
+                                <button type="button" class="btn btn-sf-reset" onclick="resetServiceFeeDefault()">Reset Default</button>
                                 <button type="submit" class="btn btn-sf-save">Simpan Perubahan</button>
                             </div>
                         </form>
@@ -175,6 +175,7 @@ $commVal = (float) ($commissionPercent ?? 15);
         </main>
     </div>
 
+    <!-- Footer IndoFX -->
     <footer class="footer-main">
         <div class="container-figma">
             <div class="footer-center-content">
@@ -182,10 +183,10 @@ $commVal = (float) ($commissionPercent ?? 15);
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">
@@ -197,6 +198,20 @@ $commVal = (float) ($commissionPercent ?? 15);
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        function resetServiceFeeDefault() {
+            const commInput = document.getElementById('sfCommissionInput');
+            const noteInput = document.getElementById('sfLogNoteInput');
+            const form = document.getElementById('sfCommissionForm');
+
+            if (!commInput || !noteInput || !form) return;
+
+            commInput.value = '15';
+            if (noteInput.value.trim() === '') {
+                noteInput.value = 'Reset komisi platform kembali ke nilai default 15%.';
+            }
+            form.submit();
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             const btn = document.getElementById('adminDropdownBtn');
             const menu = document.getElementById('adminDropdownMenu');

@@ -231,10 +231,10 @@ $stats        = $stats ?? [
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <div class="footer-contact-row">
-                    <strong>Kontak dan Email:</strong>
-                    <span class="mx-3">08123456xxxx</span>
-                    <span>helpdesk@indofx.com</span>
+                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
+                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
+                    <span style="margin: 0 16px;">081234567890</span>
+                    <span>indofxmarketplace@gmail.com</span>
                 </div>
             </div>
             <div class="footer-bottom-bar">
@@ -249,7 +249,7 @@ $stats        = $stats ?? [
         const storeName       = <?= json_encode($storeName, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const allTransactions = <?= json_encode($transactions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
 
-        const itemsPerPage = 6;
+        const itemsPerPage = 5;
         let currentPage    = 1;
         let filteredList   = [];
 

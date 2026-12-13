@@ -4,9 +4,9 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-$canReview = isset($canReview)
-    ? (bool) $canReview
-    : (strtolower((string) ($_SESSION['role'] ?? '')) === 'buyer');
+$currentUserId = (int) ($_SESSION['user_id'] ?? 0);
+// Izinkan semua pengguna yang login (buyer maupun seller) memberi ulasan pada aset yang dimiliki
+$canReview = true;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -489,8 +489,8 @@ $canReview = isset($canReview)
                     </p>
                     <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
                         <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                        <span style="margin: 0 16px;">08123456xxxx</span>
-                        <span>helpdesk@indofx.com</span>
+                        <span style="margin: 0 16px;">081234567890</span>
+                        <span>indofxmarketplace@gmail.com</span>
                     </div>
                 </div>
                 <div class="footer-bottom-bar">
@@ -560,8 +560,9 @@ $canReview = isset($canReview)
     <script>
         const libraryItemsFromDB = <?= json_encode($libraryItems ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         const canUserReview = <?= $canReview ? 'true' : 'false' ?>;
+        const currentUserId = <?= $currentUserId ?>;
 
-        const LIBRARY_PER_PAGE = 6;
+        const LIBRARY_PER_PAGE = 5;
         let currentLibraryPage = 1;
         let currentFilter = 'semua';
         let currentSelectedRating = 5;
@@ -669,8 +670,9 @@ $canReview = isset($canReview)
                     ? `<img src="${safeThumb}" alt="${safeTitle}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><svg style="display:none;" viewBox="0 0 175 98"><use href="#lib-art-castle" /></svg>`
                     : `<svg viewBox="0 0 175 98"><use href="#lib-art-castle" /></svg>`;
 
+                const isOwnAsset = Boolean(item.is_own_asset) || (item.seller_id !== undefined && Number(item.seller_id) === currentUserId);
                 let actionButtonHtml = '';
-                if (canUserReview) {
+                if (canUserReview && !isOwnAsset) {
                     actionButtonHtml = item.is_reviewed
                         ? `<button type="button" class="btn-already-reviewed" disabled onclick="event.stopPropagation()">Sudah Diulas</button>`
                         : `<button type="button" class="btn-action-review" onclick="event.stopPropagation(); openReviewModal(${assetId})">Beri Ulasan</button>`;
@@ -762,7 +764,14 @@ $canReview = isset($canReview)
             if (!canUserReview) return;
 
             const target = libraryItemsFromDB.find(i => Number(i.id) === Number(assetId));
-            if (target && target.is_reviewed) {
+            if (!target) return;
+
+            if (Boolean(target.is_own_asset) || (target.seller_id !== undefined && Number(target.seller_id) === currentUserId)) {
+                alert('Anda tidak dapat memberikan ulasan pada aset buatan Anda sendiri.');
+                return;
+            }
+
+            if (target.is_reviewed) {
                 alert('Anda sudah pernah memberikan ulasan untuk aset ini.');
                 return;
             }

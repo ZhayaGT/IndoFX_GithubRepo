@@ -39,6 +39,12 @@ class AuthFlowTest extends TestCase
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         ]);
         self::$pdo->exec((string) file_get_contents(BASE_PATH . '/tests/fixtures/supabase.sql'));
+        $schema = (string) file_get_contents(BASE_PATH . '/database/Schema Supabase IndoFx Final.sql');
+        $sqlOffset = strpos($schema, 'CREATE TABLE public.payout_requests (');
+        if ($sqlOffset === false) {
+            throw new \RuntimeException('Bagian view dan prosedur IndoFX tidak ditemukan.');
+        }
+        self::$pdo->exec(substr($schema, $sqlOffset));
 
         $appPort = self::freePort();
         self::$baseUrl = "http://127.0.0.1:{$appPort}";
@@ -298,6 +304,41 @@ class AuthFlowTest extends TestCase
         $blockedCookie = $this->request('GET', '/library', $blockedCookieJar);
         self::assertSame(302, $blockedCookie['status']);
         self::assertSame('/login', $blockedCookie['headers']['location']);
+    }
+
+    public function testAdminCanArchiveAndRestoreAnAsset(): void
+    {
+        $this->insertUser('moderator@example.com', 'rahasia123');
+        $this->insertUser('creator@example.com', 'rahasia123');
+        self::$pdo->exec("UPDATE users SET role='admin' WHERE email='moderator@example.com'");
+        self::$pdo->exec("UPDATE users SET role='seller' WHERE email='creator@example.com'");
+        $sellerId = (int) self::$pdo->query("SELECT id FROM users WHERE email='creator@example.com'")->fetchColumn();
+        $assetId = $this->insertAsset($sellerId, 'Arsip Aset Uji');
+        $jar = [];
+
+        $login = $this->request('POST', '/login', $jar, [
+            'email' => 'moderator@example.com', 'password' => 'rahasia123',
+        ]);
+        self::assertSame('/admin/dashboard', $login['headers']['location']);
+        $active = $this->request('GET', '/admin/assets', $jar);
+        self::assertSame(200, $active['status']);
+        self::assertStringContainsString('Arsip Aset Uji', $active['body']);
+        self::assertStringContainsString('action="/admin/assets/delete"', $active['body']);
+        self::assertSame(1, preg_match('/name="csrf_token" value="([^"]+)"/', $active['body'], $token));
+        $data = ['asset_id' => (string) $assetId, 'csrf_token' => $token[1]];
+
+        self::assertSame(302, $this->request('POST', '/admin/assets/delete', $jar, $data)['status']);
+        $active = $this->request('GET', '/admin/assets', $jar);
+        self::assertStringNotContainsString('Arsip Aset Uji', $active['body']);
+        $archive = $this->request('GET', '/admin/assets?status=Dihapus', $jar);
+        self::assertSame(200, $archive['status']);
+        self::assertStringContainsString('Arsip Aset Uji', $archive['body']);
+        self::assertStringContainsString('action="/admin/assets/restore"', $archive['body']);
+
+        self::assertSame(302, $this->request('POST', '/admin/assets/restore', $jar, $data)['status']);
+        self::assertStringContainsString('Arsip Aset Uji', $this->request('GET', '/admin/assets', $jar)['body']);
+        $restored = self::$pdo->query('SELECT status, deleted_at FROM assets WHERE id=' . $assetId)->fetch(PDO::FETCH_ASSOC);
+        self::assertSame(['status' => 'published', 'deleted_at' => null], $restored);
     }
 
     public function testCatalogCountMatchesFiltersAndHidesUnavailableAssets(): void

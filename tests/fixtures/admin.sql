@@ -1,5 +1,6 @@
+CREATE TYPE user_role AS ENUM ('buyer', 'seller', 'admin');
 CREATE TABLE users (id BIGSERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL,
-    role TEXT NOT NULL, is_active BOOLEAN NOT NULL DEFAULT TRUE, remember_token TEXT,
+    role user_role NOT NULL, is_active BOOLEAN NOT NULL DEFAULT TRUE, remember_token TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
 CREATE TABLE user_profiles (user_id BIGINT PRIMARY KEY REFERENCES users(id), name TEXT);
 CREATE TABLE seller_profiles (user_id BIGINT PRIMARY KEY REFERENCES users(id), store_name TEXT,

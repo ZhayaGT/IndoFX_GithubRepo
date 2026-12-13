@@ -34,6 +34,11 @@ final class AdminBackendTest extends TestCase
         $this->db->exec('CREATE SCHEMA ' . $this->schema);
         $this->db->exec('SET search_path TO ' . $this->schema);
         $this->db->exec(file_get_contents(BASE_PATH . '/tests/fixtures/admin.sql'));
+        $schema = (string) file_get_contents(BASE_PATH . '/database/Schema Supabase IndoFx Final.sql');
+        if (!preg_match('/CREATE OR REPLACE PROCEDURE public\.sp_approve_seller_request\(.*?\$\$;/s', $schema, $procedure)) {
+            throw new RuntimeException('Prosedur persetujuan penjual tidak ditemukan.');
+        }
+        $this->db->exec(str_replace('public.', $this->schema . '.', $procedure[0]));
         $this->db->exec("INSERT INTO users (email,role) VALUES ('admin@test.invalid','admin'),
             ('buyer@test.invalid','buyer'), ('seller@test.invalid','seller')");
         $this->db->exec("INSERT INTO seller_profiles (user_id,store_name) VALUES (2,'Applicant')");
@@ -66,14 +71,14 @@ final class AdminBackendTest extends TestCase
 
     public function testAssetApprovalPublishesAndCannotBeReviewedTwice(): void
     {
-        self::assertTrue($this->admin->approveAsset(1));
+        self::assertTrue($this->admin->approveAsset(1, 1));
         self::assertSame('published', $this->db->query('SELECT status FROM assets WHERE id=1')->fetchColumn());
-        self::assertFalse($this->admin->rejectAsset(1, 'stale request'));
+        self::assertFalse($this->admin->rejectAsset(1, 'stale request', 1));
     }
 
     public function testAssetRejectionPersistsReason(): void
     {
-        self::assertTrue($this->admin->rejectAsset(1, 'Perbaiki lisensi'));
+        self::assertTrue($this->admin->rejectAsset(1, 'Perbaiki lisensi', 1));
         $asset = $this->db->query('SELECT status, reject_reason FROM assets WHERE id=1')->fetch();
         self::assertSame('rejected', $asset['status']);
         self::assertSame('Perbaiki lisensi', $asset['reject_reason']);
@@ -88,7 +93,7 @@ final class AdminBackendTest extends TestCase
         self::assertNotNull($asset['deleted_at']);
         self::assertFalse($this->admin->softDeleteAsset(1));
         self::assertFalse($this->admin->softDeleteAsset(999));
-        self::assertFalse($this->admin->approveAsset(1));
+        self::assertFalse($this->admin->approveAsset(1, 1));
     }
 
     public function testCategoryInUseCannotBeDeleted(): void
