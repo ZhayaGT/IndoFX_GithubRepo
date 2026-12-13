@@ -261,6 +261,18 @@ class Admin
         return $stmt->rowCount() > 0;
     }
 
+    public function softDeleteAsset(int $assetId): bool
+    {
+        $stmt = $this->db->prepare("
+            UPDATE assets
+            SET deleted_at = NOW(),
+                updated_at = NOW()
+            WHERE id = :id AND deleted_at IS NULL
+        ");
+        $stmt->execute([':id' => $assetId]);
+        return $stmt->rowCount() > 0;
+    }
+
     public function getAllCategoriesWithCounts(): array
     {
         $sql = "

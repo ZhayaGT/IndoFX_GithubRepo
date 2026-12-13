@@ -79,6 +79,18 @@ final class AdminBackendTest extends TestCase
         self::assertSame('Perbaiki lisensi', $asset['reject_reason']);
     }
 
+    public function testSoftDeletePreservesAssetAndPreventsFurtherModeration(): void
+    {
+        self::assertTrue($this->admin->softDeleteAsset(1));
+
+        $asset = $this->db->query('SELECT status, deleted_at FROM assets WHERE id=1')->fetch();
+        self::assertSame('pending', $asset['status']);
+        self::assertNotNull($asset['deleted_at']);
+        self::assertFalse($this->admin->softDeleteAsset(1));
+        self::assertFalse($this->admin->softDeleteAsset(999));
+        self::assertFalse($this->admin->approveAsset(1));
+    }
+
     public function testCategoryInUseCannotBeDeleted(): void
     {
         $this->expectException(RuntimeException::class);

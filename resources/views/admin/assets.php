@@ -205,6 +205,13 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                                                     <i class="bi bi-file-earmark-text"></i> Detail
                                                 </a>
                                             <?php endif; ?>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger ms-1"
+                                                    aria-label="Hapus aset"
+                                                    title="Hapus aset"
+                                                    onclick="openDeleteAssetModal(<?= (int) $item['id'] ?>, <?= htmlspecialchars(json_encode((string) $item['title'], JSON_INVALID_UTF8_SUBSTITUTE), ENT_QUOTES, 'UTF-8') ?>)">
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                            </button>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -267,6 +274,46 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
             </div>
         </div>
     </footer>
+
+    <!-- Modal Konfirmasi Soft Delete Aset -->
+    <div class="modal fade" id="deleteAssetModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                <form method="POST" action="/admin/assets/delete">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="asset_id" id="deleteAssetIdInput" value="">
+
+                    <div class="modal-header border-bottom-0 pb-0">
+                        <h5 class="modal-title fw-bold text-dark fs-6">
+                            <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Konfirmasi Hapus Aset
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body py-3">
+                        <p class="small text-secondary mb-2">
+                            Apakah Anda yakin ingin menghapus aset <strong class="text-dark" id="deleteAssetTitleText">-</strong>?
+                        </p>
+                        <div class="alert alert-warning py-2 px-3 mb-0 small rounded-3">
+                            Aset akan disembunyikan dari katalog publik dan antrean moderasi, namun riwayat transaksi pembeli tetap aman tersimpan.
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0 pt-0">
+                        <button type="button" class="btn btn-sm btn-light fw-semibold px-3" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-sm btn-danger fw-bold px-3">Ya, Hapus Aset</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openDeleteAssetModal(assetId, assetTitle) {
+            document.getElementById('deleteAssetIdInput').value = assetId;
+            document.getElementById('deleteAssetTitleText').textContent = assetTitle;
+            const modal = new bootstrap.Modal(document.getElementById('deleteAssetModal'));
+            modal.show();
+        }
+    </script>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>

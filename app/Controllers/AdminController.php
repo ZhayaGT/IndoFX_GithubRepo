@@ -287,6 +287,22 @@ class AdminController extends Controller
         $this->redirect($redirectTo);
     }
 
+    // POST /admin/assets/delete
+    public function deleteAsset(): void
+    {
+        $this->requireAdmin();
+        $this->verifyCsrf('/admin/assets');
+
+        $assetId = filter_input(INPUT_POST, 'asset_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$assetId || !$this->model->softDeleteAsset($assetId)) {
+            $_SESSION['error_msg'] = 'Gagal menghapus aset. Aset mungkin sudah dihapus sebelumnya.';
+            $this->redirect('/admin/assets');
+        }
+
+        $_SESSION['success_msg'] = 'Aset berhasil dihapus dari katalog dan antrean moderasi.';
+        $this->redirect('/admin/assets');
+    }
+
     // 6. GET /admin/assets/download?id=... (Unduh Berkas Paket untuk Verifikasi Admin)
     public function downloadAssetPackage(): void
     {
