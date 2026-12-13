@@ -19,7 +19,6 @@ class LibraryController extends Controller {
         $libModel = new Library();
         $rawItems = $libModel->getUserLibrary($userId);
 
-        $supabaseUrl     = $_ENV['SUPABASE_URL'] ?? $_SERVER['SUPABASE_URL'] ?? getenv('SUPABASE_URL') ?? '';
         if (!function_exists('asset_image_url') && defined('BASE_PATH')) {
             require_once BASE_PATH . '/app/Helpers/format.php';
         }
@@ -30,25 +29,27 @@ class LibraryController extends Controller {
             $thumb     = (string) ($item['thumbnail'] ?? '');
             $thumbUrl  = $thumb === '' ? '' : asset_image_url($thumb)['src'];
 
-            $isFree = ((int) $item['price'] === 0) || strtolower((string) $item['source']) === 'free';
+            $isFree     = ((int) $item['price'] === 0) || strtolower((string) $item['source']) === 'free';
+            $isOwnAsset = isset($item['seller_id']) && ((int) $item['seller_id'] === $userId);
 
             $libraryItems[] = [
-                'id'          => (int) $item['asset_id'],
-                'title'       => (string) $item['title'],
-                'creator'     => (string) $item['creator_name'],
-                'category'    => strtoupper((string) ($item['category_name'] ?? 'ASET')),
-                'pipelines'   => $pipelines,
-                'type'        => $isFree ? 'Gratis' : 'Berbayar',
-                'source_text' => $isFree ? 'GRATIS' : 'DIBELI',
-                'date'        => date('d M Y', strtotime((string) $item['granted_at'])),
-                'thumbnail'   => $thumbUrl,
-                'is_reviewed' => filter_var($item['is_reviewed'], FILTER_VALIDATE_BOOLEAN),
+                'id'           => (int) $item['asset_id'],
+                'title'        => (string) $item['title'],
+                'creator'      => (string) $item['creator_name'],
+                'category'     => strtoupper((string) ($item['category_name'] ?? 'ASET')),
+                'pipelines'    => $pipelines,
+                'type'         => $isFree ? 'Gratis' : 'Berbayar',
+                'source_text'  => $isFree ? 'GRATIS' : 'DIBELI',
+                'date'         => date('d M Y', strtotime((string) $item['granted_at'])),
+                'thumbnail'    => $thumbUrl,
+                'is_reviewed'  => filter_var($item['is_reviewed'], FILTER_VALIDATE_BOOLEAN),
+                'is_own_asset' => $isOwnAsset,
             ];
         }
 
         $this->view('dashboard/library', [
             'libraryItems' => $libraryItems,
-            'canReview'    => strtolower((string) ($_SESSION['role'] ?? '')) === 'buyer',
+            'canReview'    => true,
         ]);
     }
 
@@ -138,18 +139,12 @@ class LibraryController extends Controller {
         echo json_encode(['success' => true, 'message' => 'Aset berhasil ditambahkan ke Library']);
     }
 
-    // API POST: Simpan ulasan pembeli ke tabel reviews (/api/reviews/add)
+    // API POST: Simpan ulasan pembeli/seller ke tabel reviews (/api/reviews/add)
     public function submitReview() {
         header('Content-Type: application/json');
         if (!isset($_SESSION['user_id'])) {
             http_response_code(401);
             echo json_encode(['success' => false, 'message' => 'Silakan login terlebih dahulu']);
-            return;
-        }
-
-        if (strtolower((string) ($_SESSION['role'] ?? '')) !== 'buyer') {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'Hanya akun Pembeli yang dapat memberikan ulasan']);
             return;
         }
 
@@ -175,6 +170,20 @@ class LibraryController extends Controller {
         if (mb_strlen($title) > 150 || mb_strlen($comment) > 2000) {
             http_response_code(400);
             echo json_encode(['success' => false, 'message' => 'Judul maksimal 150 karakter dan feedback maksimal 2000 karakter']);
+            return;
+        }
+
+        $assetModel = new Asset();
+        $assetData  = $assetModel->getAssetByInternalId($assetId);
+        if (!$assetData) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Aset tidak ditemukan']);
+            return;
+        }
+
+        if ((int) ($assetData['seller_id'] ?? 0) === $userId) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Anda tidak dapat mengulas aset buatan toko Anda sendiri']);
             return;
         }
 

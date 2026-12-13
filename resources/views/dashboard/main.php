@@ -51,12 +51,58 @@ $recentSales  = $recentSales ?? [];
         .action-link-revisi:hover {
             color: #991b1b;
         }
+        .seller-pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background-color: #faf6f3;
+            border-top: 1px solid #e5d9d0;
+            font-size: 0.82rem;
+            color: #7a685d;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .seller-pagination-btns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-page-seller {
+            min-width: 32px;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid #d8c8bd;
+            background-color: #ffffff;
+            color: #3c2a21;
+            font-size: 0.82rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn-page-seller:hover:not(:disabled):not(.active) {
+            background-color: #f5ebe4;
+            border-color: #bfa89a;
+        }
+        .btn-page-seller.active {
+            background-color: #ed6b1d;
+            border-color: #ed6b1d;
+            color: #ffffff;
+        }
+        .btn-page-seller:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 
 <body class="dashboard-body">
 
-    <!-- 1. Header Navbar Oranye Dashboard Sesuai Figma -->
+    <!-- 1. Header Navbar Oranye Dashboard -->
     <nav class="navbar navbar-orange sticky-top">
         <div class="container-fluid px-4 d-flex justify-content-between align-items-center">
             <a class="navbar-brand m-0 d-flex align-items-center gap-2 text-decoration-none" href="/">
@@ -131,7 +177,7 @@ $recentSales  = $recentSales ?? [];
                 </h2>
             </div>
 
-            <!-- 4 Summary Stat Cards Sesuai Figma -->
+            <!-- 4 Summary Stat Cards -->
             <div class="row g-3 mb-4">
                 <div class="col-12 col-sm-6 col-xl-3">
                     <div class="stat-card p-3 h-100">
@@ -166,7 +212,7 @@ $recentSales  = $recentSales ?? [];
                 </div>
             </div>
 
-            <!-- Bagian 1: Tabel Aset Baru Sesuai Figma -->
+            <!-- Bagian 1: Tabel Aset Baru -->
             <section class="mb-5">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="fw-bold text-dark mb-0 fs-6">Aset Baru</h5>
@@ -185,67 +231,18 @@ $recentSales  = $recentSales ?? [];
                                     <th scope="col" class="text-end pe-4">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <?php if (empty($recentAssets)): ?>
-                                    <tr>
-                                        <td colspan="6" class="text-center py-4 text-muted small">
-                                            Belum ada aset yang diunggah. <a href="/dashboard/add-asset" class="fw-bold">Tambah Aset Baru</a>
-                                        </td>
-                                    </tr>
-                                <?php else: ?>
-                                    <?php foreach ($recentAssets as $item): ?>
-                                        <?php
-                                        $assetId      = (int) ($item['id'] ?? 0);
-                                        $publicId     = (string) ($item['public_id'] ?? '');
-                                        $rawStatus    = strtolower(trim((string) ($item['status'] ?? 'pending')));
-                                        $isApproved   = in_array($rawStatus, ['approved', 'disetujui', 'published'], true);
-                                        $isRejected   = in_array($rawStatus, ['rejected', 'ditolak'], true);
-                                        $rejectReason = (string) ($item['reject_reason'] ?? $item['rejection_reason'] ?? '');
-                                        $detailUrl    = '/asset/detail?id=' . urlencode($publicId);
-                                        $editUrl      = '/dashboard/add-asset?edit_id=' . $assetId;
-                                        $priceNum     = (float) ($item['price'] ?? 0);
-                                        $priceText    = (string) ($item['price_text'] ?? ($priceNum <= 0 ? 'Gratis' : 'Rp' . number_format($priceNum, 0, ',', '.')));
-                                        ?>
-                                        <tr>
-                                            <td class="fw-bold text-dark item-asset-title"><?= htmlspecialchars((string) $item['title'], ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td class="text-muted small"><?= htmlspecialchars((string) ($item['category'] ?? $item['category_name'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td class="fw-bold text-dark"><?= htmlspecialchars($priceText, ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td class="text-nowrap">
-                                                <?php if ($isApproved): ?>
-                                                    <span class="badge-status-approved">Disetujui</span>
-                                                <?php elseif ($isRejected): ?>
-                                                    <span class="badge-status-rejected">Ditolak</span>
-                                                    <button type="button" class="btn-reject-info"
-                                                        data-title="<?= htmlspecialchars((string) $item['title'], ENT_QUOTES, 'UTF-8') ?>"
-                                                        data-reason="<?= htmlspecialchars($rejectReason !== '' ? $rejectReason : 'Tidak ada catatan spesifik dari admin.', ENT_QUOTES, 'UTF-8') ?>"
-                                                        onclick="showRejectionReason(this)"
-                                                        title="Lihat alasan penolakan">
-                                                        <i class="bi bi-info-circle"></i>
-                                                    </button>
-                                                <?php else: ?>
-                                                    <span class="badge-status-pending">Pending</span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td class="text-muted small text-nowrap"><?= htmlspecialchars((string) ($item['created_at'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td class="text-end pe-4 text-nowrap">
-                                                <?php if ($isRejected): ?>
-                                                    <a href="<?= htmlspecialchars($editUrl, ENT_QUOTES, 'UTF-8') ?>" class="action-link-revisi">Revisi</a>
-                                                <?php else: ?>
-                                                    <a href="<?= htmlspecialchars($editUrl, ENT_QUOTES, 'UTF-8') ?>" class="action-link-edit">Edit</a>
-                                                    <span class="action-divider mx-1">|</span>
-                                                    <a href="<?= htmlspecialchars($detailUrl, ENT_QUOTES, 'UTF-8') ?>" class="action-link-view">Lihat</a>
-                                                <?php endif; ?>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
+                            <tbody id="recentAssetsTableBody"></tbody>
                         </table>
+                    </div>
+
+                    <div class="seller-pagination-bar" id="recentAssetsPaginationBar">
+                        <span id="recentAssetsPaginationInfo">Menampilkan 0 dari 0 aset</span>
+                        <div class="seller-pagination-btns" id="recentAssetsPaginationBtns"></div>
                     </div>
                 </div>
             </section>
 
-            <!-- Bagian 2: Tabel Transaksi Penjualan Terbaru Sesuai Figma -->
+            <!-- Bagian 2: Tabel Transaksi Penjualan Terbaru -->
             <section class="mb-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="fw-bold text-dark mb-0 fs-6">Transaksi Penjualan Terbaru</h5>
@@ -263,36 +260,13 @@ $recentSales  = $recentSales ?? [];
                                     <th scope="col" class="text-end pe-4">Pendapatan</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <?php if (empty($recentSales)): ?>
-                                    <tr>
-                                        <td colspan="4" class="text-center py-4 text-muted small">
-                                            Belum ada transaksi penjualan yang berhasil.
-                                        </td>
-                                    </tr>
-                                <?php else: ?>
-                                    <?php foreach ($recentSales as $sale): ?>
-                                        <?php
-                                        $invoiceNo = (string) ($sale['invoice_no'] ?? $sale['invoice_number'] ?? '-');
-                                        $orderRef  = (string) ($sale['public_id'] ?? $invoiceNo);
-                                        $saleHref  = $orderRef !== '' && $orderRef !== '-'
-                                            ? '/invoice?order_id=' . urlencode($orderRef)
-                                            : '/dashboard/transactions';
-                                        ?>
-                                        <tr>
-                                            <td class="fw-semibold text-nowrap">
-                                                <a href="<?= htmlspecialchars($saleHref, ENT_QUOTES, 'UTF-8') ?>" class="action-link"><?= htmlspecialchars($invoiceNo, ENT_QUOTES, 'UTF-8') ?></a>
-                                            </td>
-                                            <td class="fw-bold text-dark item-asset-title"><?= htmlspecialchars((string) ($sale['asset_title'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td class="text-muted small text-nowrap"><?= htmlspecialchars((string) ($sale['date'] ?? $sale['paid_at'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
-                                            <td class="text-end pe-4 fw-bold text-success text-nowrap">
-                                                Rp<?= number_format((float) ($sale['net_price'] ?? $sale['price'] ?? 0), 0, ',', '.') ?>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
+                            <tbody id="recentSalesTableBody"></tbody>
                         </table>
+                    </div>
+
+                    <div class="seller-pagination-bar" id="recentSalesPaginationBar">
+                        <span id="recentSalesPaginationInfo">Menampilkan 0 dari 0 transaksi</span>
+                        <div class="seller-pagination-btns" id="recentSalesPaginationBtns"></div>
                     </div>
                 </div>
             </section>
@@ -344,11 +318,198 @@ $recentSales  = $recentSales ?? [];
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        const allRecentAssets = <?= json_encode($recentAssets, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+        const allRecentSales  = <?= json_encode($recentSales, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+
+        const DASH_PER_PAGE = 5;
+        let currentRecentAssetsPage = 1;
+        let currentRecentSalesPage  = 1;
+
+        function escapeHtml(text) {
+            return String(text === null || text === undefined ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function showRejectionReason(btn) {
             document.getElementById('rejectModalAssetTitle').textContent = btn.getAttribute('data-title') || '';
             document.getElementById('rejectModalReasonText').textContent = btn.getAttribute('data-reason') || '';
             bootstrap.Modal.getOrCreateInstance(document.getElementById('rejectionReasonModal')).show();
         }
+
+        function renderDashPaginationControls(currentPage, totalPages, container, callbackName) {
+            if (!container) return;
+            let html = `
+                <button type="button" class="btn-page-seller" ${currentPage === 1 ? 'disabled' : ''} onclick="${callbackName}(${currentPage - 1})">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+            `;
+
+            const startPage = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+            const endPage   = Math.min(totalPages, startPage + 4);
+
+            for (let i = startPage; i <= endPage; i++) {
+                html += `
+                    <button type="button" class="btn-page-seller ${i === currentPage ? 'active' : ''}" onclick="${callbackName}(${i})">
+                        ${i}
+                    </button>
+                `;
+            }
+
+            html += `
+                <button type="button" class="btn-page-seller" ${currentPage === totalPages ? 'disabled' : ''} onclick="${callbackName}(${currentPage + 1})">
+                    <i class="bi bi-chevron-right"></i>
+                </button>
+            `;
+            container.innerHTML = html;
+        }
+
+        function renderRecentAssetsTable(page = 1) {
+            const tbody          = document.getElementById('recentAssetsTableBody');
+            const paginationBar  = document.getElementById('recentAssetsPaginationBar');
+            const paginationInfo = document.getElementById('recentAssetsPaginationInfo');
+            const paginationBtns = document.getElementById('recentAssetsPaginationBtns');
+
+            const list       = Array.isArray(allRecentAssets) ? allRecentAssets : [];
+            const totalItems = list.length;
+
+            if (totalItems === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted small">
+                            Belum ada aset yang diunggah. <a href="/dashboard/add-asset" class="fw-bold">Tambah Aset Baru</a>
+                        </td>
+                    </tr>
+                `;
+                if (paginationBar) paginationBar.style.display = 'none';
+                return;
+            }
+
+            if (paginationBar) paginationBar.style.display = 'flex';
+            const totalPages = Math.max(1, Math.ceil(totalItems / DASH_PER_PAGE));
+            currentRecentAssetsPage = Math.min(Math.max(1, page), totalPages);
+
+            const startIndex = (currentRecentAssetsPage - 1) * DASH_PER_PAGE;
+            const endIndex   = Math.min(startIndex + DASH_PER_PAGE, totalItems);
+            const slice      = list.slice(startIndex, endIndex);
+
+            tbody.innerHTML = slice.map(item => {
+                const assetId      = parseInt(item.id, 10) || 0;
+                const publicId     = String(item.public_id || '');
+                const rawStatus    = String(item.status || 'pending').trim().toLowerCase();
+                const isApproved   = ['approved', 'disetujui', 'published'].includes(rawStatus);
+                const isRejected   = ['rejected', 'ditolak'].includes(rawStatus);
+                const rejectReason = String(item.reject_reason || item.rejection_reason || '').trim() || 'Tidak ada catatan spesifik dari admin.';
+                const detailUrl    = '/asset/detail?id=' + encodeURIComponent(publicId);
+                const editUrl      = '/dashboard/add-asset?edit_id=' + assetId;
+                const priceNum     = Number(item.price || 0);
+                const priceText    = item.price_text || (priceNum <= 0 ? 'Gratis' : 'Rp' + priceNum.toLocaleString('id-ID'));
+
+                let statusHtml = `<span class="badge-status-pending">Pending</span>`;
+                let actionHtml = `
+                    <a href="${editUrl}" class="action-link-edit">Edit</a>
+                    <span class="action-divider mx-1">|</span>
+                    <a href="${detailUrl}" class="action-link-view">Lihat</a>
+                `;
+
+                if (isApproved) {
+                    statusHtml = `<span class="badge-status-approved">Disetujui</span>`;
+                } else if (isRejected) {
+                    statusHtml = `
+                        <span class="badge-status-rejected">Ditolak</span>
+                        <button type="button" class="btn-reject-info"
+                            data-title="${escapeHtml(item.title || '')}"
+                            data-reason="${escapeHtml(rejectReason)}"
+                            onclick="showRejectionReason(this)"
+                            title="Lihat alasan penolakan">
+                            <i class="bi bi-info-circle"></i>
+                        </button>
+                    `;
+                    actionHtml = `<a href="${editUrl}" class="action-link-revisi">Revisi</a>`;
+                }
+
+                return `
+                    <tr>
+                        <td class="fw-bold text-dark item-asset-title">${escapeHtml(item.title || '')}</td>
+                        <td class="text-muted small">${escapeHtml(item.category || item.category_name || '-')}</td>
+                        <td class="fw-bold text-dark">${escapeHtml(priceText)}</td>
+                        <td class="text-nowrap">${statusHtml}</td>
+                        <td class="text-muted small text-nowrap">${escapeHtml(item.created_at || '-')}</td>
+                        <td class="text-end pe-4 text-nowrap">${actionHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (paginationInfo) {
+                paginationInfo.textContent = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} aset`;
+            }
+            renderDashPaginationControls(currentRecentAssetsPage, totalPages, paginationBtns, 'renderRecentAssetsTable');
+        }
+
+        function renderRecentSalesTable(page = 1) {
+            const tbody          = document.getElementById('recentSalesTableBody');
+            const paginationBar  = document.getElementById('recentSalesPaginationBar');
+            const paginationInfo = document.getElementById('recentSalesPaginationInfo');
+            const paginationBtns = document.getElementById('recentSalesPaginationBtns');
+
+            const list       = Array.isArray(allRecentSales) ? allRecentSales : [];
+            const totalItems = list.length;
+
+            if (totalItems === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="text-center py-4 text-muted small">
+                            Belum ada transaksi penjualan yang berhasil.
+                        </td>
+                    </tr>
+                `;
+                if (paginationBar) paginationBar.style.display = 'none';
+                return;
+            }
+
+            if (paginationBar) paginationBar.style.display = 'flex';
+            const totalPages = Math.max(1, Math.ceil(totalItems / DASH_PER_PAGE));
+            currentRecentSalesPage = Math.min(Math.max(1, page), totalPages);
+
+            const startIndex = (currentRecentSalesPage - 1) * DASH_PER_PAGE;
+            const endIndex   = Math.min(startIndex + DASH_PER_PAGE, totalItems);
+            const slice      = list.slice(startIndex, endIndex);
+
+            tbody.innerHTML = slice.map(sale => {
+                const invoiceNo = String(sale.invoice_no || sale.invoice_number || '-');
+                const orderRef  = String(sale.public_id || invoiceNo);
+                const saleHref  = (orderRef !== '' && orderRef !== '-')
+                    ? '/invoice?order_id=' + encodeURIComponent(orderRef)
+                    : '/dashboard/transactions';
+                const netIncome = Number(sale.net_price ?? sale.price ?? 0);
+
+                return `
+                    <tr>
+                        <td class="fw-semibold text-nowrap">
+                            <a href="${saleHref}" class="action-link">${escapeHtml(invoiceNo)}</a>
+                        </td>
+                        <td class="fw-bold text-dark item-asset-title">${escapeHtml(sale.asset_title || '-')}</td>
+                        <td class="text-muted small text-nowrap">${escapeHtml(sale.date || sale.paid_at || '-')}</td>
+                        <td class="text-end pe-4 fw-bold text-success text-nowrap">
+                            Rp${netIncome.toLocaleString('id-ID')}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (paginationInfo) {
+                paginationInfo.textContent = `Menampilkan ${startIndex + 1}-${endIndex} dari ${totalItems} transaksi`;
+            }
+            renderDashPaginationControls(currentRecentSalesPage, totalPages, paginationBtns, 'renderRecentSalesTable');
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            renderRecentAssetsTable(1);
+            renderRecentSalesTable(1);
+        });
     </script>
 </body>
 

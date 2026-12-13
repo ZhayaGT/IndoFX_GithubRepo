@@ -298,7 +298,7 @@ $categories = $categories ?? [];
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         const allAssets = <?= json_encode($assets, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-        const itemsPerPage = 6;
+        const itemsPerPage = 5;
         let currentPage = 1;
 
         function escapeHtml(text) {

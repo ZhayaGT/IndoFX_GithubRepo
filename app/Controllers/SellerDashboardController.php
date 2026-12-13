@@ -360,6 +360,7 @@ class SellerDashboardController extends Controller {
         $categoryId   = (int) ($_POST['category_id'] ?? 0);
         $description  = trim((string) ($_POST['description'] ?? ''));
         $howToUse     = trim((string) ($_POST['how_to_use'] ?? ''));
+        $changelog    = trim((string) ($_POST['changelog'] ?? ''));
         $unityVersion = trim((string) ($_POST['unity_version'] ?? '2022.3 LTS'));
         $lisensi      = trim((string) ($_POST['lisensi'] ?? 'Standard Unity Asset Store EULA'));
         $pricingType  = (string) ($_POST['pricing_type'] ?? 'paid');
@@ -527,9 +528,10 @@ class SellerDashboardController extends Controller {
             }
 
             // 4. Upload berkas .zip utama ke bucket privat 'game-assets' -> products/{seller_id}/{asset_id}/v1.0.0_{hex}.zip
-            $version   = '1.0.0';
-            $pkgObject = "products/{$sellerId}/{$assetId}/v{$version}_" . bin2hex(random_bytes(4)) . '.zip';
-            $pkgMime   = 'application/zip';
+            $version        = '1.0.0';
+            $pkgObject      = "products/{$sellerId}/{$assetId}/v{$version}_" . bin2hex(random_bytes(4)) . '.zip';
+            $pkgMime        = 'application/zip';
+            $initialLogText = $changelog !== '' ? $changelog : 'Rilis awal paket aset versi 1.0.0.';
 
             $storage->upload('game-assets', $pkgObject, (string) $_FILES['package_file']['tmp_name'], $pkgMime);
             $uploadedObjects[] = ['bucket' => 'game-assets', 'path' => $pkgObject];
@@ -548,7 +550,7 @@ class SellerDashboardController extends Controller {
                 ':extension'     => 'zip',
                 ':file_size'     => (int) $_FILES['package_file']['size'],
                 ':version'       => $version,
-                ':changelog'     => 'Rilis awal paket aset versi 1.0.0.',
+                ':changelog'     => $initialLogText,
             ]);
 
             $db->commit();
@@ -826,7 +828,7 @@ class SellerDashboardController extends Controller {
                 }
             }
 
-            $stmtLastFile = $db->prepare("SELECT id, version FROM asset_files WHERE asset_id = :id ORDER BY created_at DESC, id DESC LIMIT 1");
+            $stmtLastFile = $db->prepare("SELECT id, version, changelog FROM asset_files WHERE asset_id = :id ORDER BY created_at DESC, id DESC LIMIT 1");
             $stmtLastFile->execute([':id' => $assetId]);
             $lastFile = $stmtLastFile->fetch(PDO::FETCH_ASSOC);
 
@@ -835,7 +837,9 @@ class SellerDashboardController extends Controller {
                 $nextVer    = $lastFile ? $this->bumpMinorVersion((string) ($lastFile['version'] ?? '1.0.0')) : '1.0.0';
                 $pkgObject  = "products/{$sellerId}/{$assetId}/v{$nextVer}_" . bin2hex(random_bytes(4)) . '.zip';
                 $pkgMime    = 'application/zip';
-                $logMessage = $changelog !== '' ? $changelog : ('Pembaruan paket aset versi ' . $nextVer . '.');
+                $prevLog    = trim((string) ($lastFile['changelog'] ?? ''));
+                $isDistinct = ($changelog !== '' && $changelog !== $prevLog);
+                $logMessage = $isDistinct ? $changelog : ('Pembaruan paket aset versi ' . $nextVer . '.');
 
                 $storage->upload('game-assets', $pkgObject, (string) $_FILES['package_file']['tmp_name'], $pkgMime);
                 $uploadedObjects[] = ['bucket' => 'game-assets', 'path' => $pkgObject];
@@ -1047,7 +1051,7 @@ class SellerDashboardController extends Controller {
         $sellerId          = (int) $_SESSION['user_id'];
         $storeName         = $this->getStoreName($db, $sellerId);
         $commissionPercent = $this->getCommissionPercent($db);
-        $adminFee          = 5000.0;
+        $adminFee          = 0.0;
 
         $stmtSales = $db->prepare("
             SELECT td.price
@@ -1086,11 +1090,11 @@ class SellerDashboardController extends Controller {
         foreach ($rawWds as $w) {
             $statusRaw = strtolower(trim((string) ($w['status'] ?? 'pending')));
             $nominal   = (float) ($w['amount'] ?? 0);
-            $fee       = (float) ($w['admin_fee'] ?? $adminFee);
+            $fee       = (float) ($w['admin_fee'] ?? 0);
 
             if (in_array($statusRaw, ['approved', 'completed', 'success', 'berhasil'], true)) {
-                $statusLabel     = 'Berhasil';
-                $successBalance += $nominal;
+                $statusLabel      = 'Berhasil';
+                $successBalance  += $nominal;
                 $reservedBalance += ($nominal + $fee);
             } elseif (in_array($statusRaw, ['rejected', 'failed', 'gagal'], true)) {
                 $statusLabel = 'Gagal';
@@ -1159,7 +1163,7 @@ class SellerDashboardController extends Controller {
         $db                = Database::getInstance()->getConnection();
         $sellerId          = (int) $_SESSION['user_id'];
         $commissionPercent = $this->getCommissionPercent($db);
-        $adminFee          = 5000.0;
+        $adminFee          = 0.0;
 
         $allowedDestinations = [
             'Transfer Bank - BCA'     => 'Bank BCA',
@@ -1210,7 +1214,7 @@ class SellerDashboardController extends Controller {
             }
 
             $stmtUsed = $db->prepare("
-                SELECT COALESCE(SUM(amount + COALESCE(admin_fee, 5000)), 0)
+                SELECT COALESCE(SUM(amount + COALESCE(admin_fee, 0)), 0)
                 FROM payout_requests
                 WHERE seller_id = :seller_id
                 AND LOWER(status) IN ('pending', 'menunggu', 'approved', 'completed', 'success', 'berhasil')
@@ -1221,7 +1225,7 @@ class SellerDashboardController extends Controller {
 
             if (($nominal + $adminFee) > $availableBalance) {
                 $db->rollBack();
-                $_SESSION['error_msg'] = 'Saldo tidak mencukupi untuk penarikan beserta biaya admin Rp5.000.';
+                $_SESSION['error_msg'] = 'Saldo tidak mencukupi untuk melakukan penarikan sebesar Rp' . number_format($nominal, 0, ',', '.') . '.';
                 $this->redirect('/dashboard/withdrawals');
             }
 
