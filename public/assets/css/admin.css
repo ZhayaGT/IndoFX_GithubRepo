@@ -389,6 +389,38 @@ body.admin-body {
   border-bottom: none;
 }
 
+.asset-moderation-table {
+  border-color: #eae4df;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.asset-moderation-table .table-admin thead th {
+  color: #ffffff;
+  font-size: 0.83rem;
+  vertical-align: middle;
+}
+
+.asset-moderation-table .table-admin tbody td {
+  border-bottom-color: #f1ece8;
+  font-size: 0.85rem;
+  vertical-align: middle;
+}
+
+.asset-moderation-table .table-admin tbody tr:hover td {
+  background-color: #fff9f5;
+}
+
+@media (min-width: 992px) {
+  .asset-moderation-table .table-admin thead th {
+    padding: 14px 18px;
+  }
+
+  .asset-moderation-table .table-admin tbody td {
+    padding: 15px 18px;
+  }
+}
+
 .cell-nowrap {
   white-space: nowrap !important;
 }

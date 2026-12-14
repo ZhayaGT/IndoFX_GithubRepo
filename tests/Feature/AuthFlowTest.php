@@ -324,6 +324,8 @@ class AuthFlowTest extends TestCase
         self::assertSame(200, $active['status']);
         self::assertStringContainsString('Arsip Aset Uji', $active['body']);
         self::assertStringContainsString('action="/admin/assets/delete"', $active['body']);
+        self::assertSame(1, substr_count($active['body'], 'onclick="openDeleteAssetModal('));
+        self::assertStringNotContainsString('bi-trash', $active['body']);
         self::assertSame(1, preg_match('/name="csrf_token" value="([^"]+)"/', $active['body'], $token));
         $data = ['asset_id' => (string) $assetId, 'csrf_token' => $token[1]];
 
@@ -334,6 +336,7 @@ class AuthFlowTest extends TestCase
         self::assertSame(200, $archive['status']);
         self::assertStringContainsString('Arsip Aset Uji', $archive['body']);
         self::assertStringContainsString('action="/admin/assets/restore"', $archive['body']);
+        self::assertStringNotContainsString('onclick="openDeleteAssetModal(', $archive['body']);
 
         self::assertSame(302, $this->request('POST', '/admin/assets/restore', $jar, $data)['status']);
         self::assertStringContainsString('Arsip Aset Uji', $this->request('GET', '/admin/assets', $jar)['body']);

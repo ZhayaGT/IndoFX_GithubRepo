@@ -132,7 +132,7 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
             </form>
 
             <!-- Tabel Antrean Moderasi -->
-            <div class="admin-table-card">
+            <div class="admin-table-card asset-moderation-table">
                 <div class="table-responsive">
                     <table class="table table-admin align-middle">
                         <thead>
@@ -193,7 +193,6 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                                             <?php endif; ?>
                                         </td>
 
-                                        <!-- INI KOLOM AKSI PENINJAUAN (Baris 198-215) -->
                                         <td class="text-end pe-3 cell-nowrap">
                                             <?php if (!empty($item['is_deleted'])): ?>
                                                 <form method="POST" action="/admin/assets/restore" class="d-inline">
@@ -224,22 +223,15 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                                                     <button type="button"
                                                             class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
                                                             style="border-radius: 7px; font-weight: 700; font-size: 0.78rem; padding: 0.36rem 0.65rem;"
-                                                            onclick="openDeleteAssetModal(<?= (int) $item['id'] ?>, <?= htmlspecialchars(json_encode((string) $item['title']), ENT_QUOTES, 'UTF-8') ?>)"
-                                                            title="Nonaktifkan / Hapus Aset (Soft Delete)">
-                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                                                            onclick="openDeleteAssetModal(<?= (int) $item['id'] ?>, <?= htmlspecialchars(json_encode((string) $item['title'], JSON_INVALID_UTF8_SUBSTITUTE), ENT_QUOTES, 'UTF-8') ?>)"
+                                                            aria-label="Arsipkan aset" title="Arsipkan aset">
+                                                        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
                                                             <circle cx="12" cy="12" r="9.5" />
                                                             <line x1="5.3" y1="5.3" x2="18.7" y2="18.7" />
                                                         </svg>
                                                     </button>
                                                 </div>
                                             <?php endif; ?>
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-danger ms-1"
-                                                    aria-label="Hapus aset"
-                                                    title="Hapus aset"
-                                                    onclick="openDeleteAssetModal(<?= (int) $item['id'] ?>, <?= htmlspecialchars(json_encode((string) $item['title'], JSON_INVALID_UTF8_SUBSTITUTE), ENT_QUOTES, 'UTF-8') ?>)">
-                                                <i class="bi bi-trash" aria-hidden="true"></i>
-                                            </button>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -305,7 +297,7 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
     </footer>
 
     <!-- Modal Konfirmasi Soft Delete Aset -->
-    <div class="modal fade" id="deleteAssetModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="deleteAssetModal" tabindex="-1" aria-labelledby="deleteAssetModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow" style="border-radius: 14px;">
                 <form method="POST" action="/admin/assets/delete">
@@ -314,14 +306,14 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                     <input type="hidden" name="redirect_to" value="/admin/assets">
 
                     <div class="modal-header border-bottom-0 pb-0">
-                        <h5 class="modal-title fw-bold text-dark fs-6">
-                            <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Konfirmasi Hapus Aset
+                        <h5 class="modal-title fw-bold text-dark fs-6" id="deleteAssetModalTitle">
+                            <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Konfirmasi Arsipkan Aset
                         </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
                     <div class="modal-body py-3">
                         <p class="small text-secondary mb-2">
-                            Apakah Anda yakin ingin menghapus aset <strong class="text-dark" id="deleteAssetTitleText">-</strong>?
+                            Apakah Anda yakin ingin mengarsipkan aset <strong class="text-dark" id="deleteAssetTitleText">-</strong>?
                         </p>
                         <div class="alert alert-warning py-2 px-3 mb-0 small rounded-3">
                             Aset akan disembunyikan dari katalog publik dan antrean moderasi, namun riwayat transaksi pembeli tetap aman tersimpan.
@@ -329,7 +321,7 @@ $baseParams = ['q' => $q, 'status' => $statusVal, 'category_id' => $catIdVal];
                     </div>
                     <div class="modal-footer border-top-0 pt-0">
                         <button type="button" class="btn btn-sm btn-light fw-semibold px-3" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-sm btn-danger fw-bold px-3">Ya, Hapus Aset</button>
+                        <button type="submit" class="btn btn-sm btn-danger fw-bold px-3">Arsipkan</button>
                     </div>
                 </form>
             </div>
