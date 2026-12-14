@@ -99,50 +99,6 @@ try {
     <!-- CSS Khusus Admin Murni Terpisah -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
-
-    <style>
-        /* Desain Tabel Header Oranye Sesuai Referensi */
-        .admin-table-card {
-            background: #ffffff !important;
-            border: 1px solid #EAE4DF !important;
-            border-radius: 12px !important;
-            overflow: hidden !important;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03) !important;
-        }
-
-        .table-admin {
-            margin-bottom: 0 !important;
-            border-collapse: collapse !important;
-        }
-
-        .table-admin thead th {
-            background-color: #ED6B1D !important;
-            color: #ffffff !important;
-            font-weight: 700 !important;
-            font-size: 0.83rem !important;
-            text-transform: none !important;
-            letter-spacing: 0 !important;
-            padding: 14px 18px !important;
-            border: none !important;
-            vertical-align: middle !important;
-        }
-
-        .table-admin tbody td {
-            padding: 15px 18px !important;
-            font-size: 0.85rem !important;
-            border-bottom: 1px solid #F1ECE8 !important;
-            background-color: #ffffff !important;
-            vertical-align: middle !important;
-        }
-
-        .table-admin tbody tr:last-child td {
-            border-bottom: none !important;
-        }
-
-        .table-admin tbody tr:hover td {
-            background-color: #FFF9F5 !important;
-        }
-    </style>
 </head>
 
 <body class="admin-body">
@@ -797,5 +753,6 @@ try {
         });
     </script>
 </body>
+<!--  -->
 
 </html>

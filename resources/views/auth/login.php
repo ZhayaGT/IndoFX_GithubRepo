@@ -15,70 +15,9 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    <!-- Stylesheets -->
+    <!-- Stylesheets Eksternal -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/login.css">
-
-    <style>
-        /* Memastikan navbar rata kiri penuh seperti navbar halaman utama */
-        .navbar-orange {
-            background-color: #ED6B1D !important;
-            padding: 12px 0 !important;
-        }
-
-        .navbar-orange .navbar-figma-container {
-            display: flex !important;
-            justify-content: flex-start !important;
-            align-items: center !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            padding: 0 100px !important;
-            margin: 0 !important;
-        }
-
-        .navbar-orange .navbar-brand {
-            margin: 0 !important;
-            padding: 0 !important;
-            display: flex !important;
-            align-items: center !important;
-        }
-
-        .password-field-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-
-        .password-field-wrapper .auth-input-password {
-            padding-right: 40px !important;
-        }
-
-        .btn-toggle-password {
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: transparent;
-            border: none;
-            padding: 0;
-            color: #6c757d;
-            font-size: 1.05rem;
-            line-height: 1;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            transition: color 0.15s ease;
-        }
-
-        .btn-toggle-password:hover {
-            color: #1A1A1A;
-        }
-
-        .btn-toggle-password:focus {
-            outline: none;
-        }
-    </style>
 </head>
 
 <body>
@@ -137,6 +76,7 @@
         </div>
     </main>
 
+    <!-- Footer IndoFX -->
     <footer class="footer-main">
         <div class="container-figma">
             <div class="footer-center-content">
@@ -144,10 +84,9 @@
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <!-- Baris Kontak dan Email sesuai desain baru -->
-                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
+                <div class="footer-contact-row">
+                    <strong>Kontak dan Email:</strong>
+                    <span class="mx-3">08123456xxxx</span>
                     <span>helpdesk@indofx.com</span>
                 </div>
             </div>

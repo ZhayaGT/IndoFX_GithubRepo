@@ -25,23 +25,6 @@ $adminInitials = 'AP';
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/admin.css">
 
-    <style>
-        .section-text-dynamic {
-            white-space: pre-line;
-            line-height: 1.7;
-            color: #2b2623;
-            font-size: 0.88rem;
-        }
-
-        .review-thumb-item {
-            cursor: pointer;
-            transition: border-color 0.15s ease, transform 0.12s ease;
-        }
-
-        .review-thumb-item.active {
-            border: 2.5px solid #ED6B1D !important;
-        }
-    </style>
 </head>
 
 <body class="admin-body">

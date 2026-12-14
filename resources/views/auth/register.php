@@ -18,100 +18,6 @@
     <!-- Stylesheets Eksternal -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/login.css">
-
-    <style>
-        .navbar-orange {
-            background-color: #ED6B1D !important;
-            padding: 12px 0 !important;
-        }
-
-        .navbar-orange .navbar-figma-container {
-            display: flex !important;
-            justify-content: flex-start !important;
-            align-items: center !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            padding: 0 100px !important;
-            margin: 0 !important;
-        }
-
-        .navbar-orange .navbar-brand {
-            margin: 0 !important;
-            padding: 0 !important;
-            display: flex !important;
-            align-items: center !important;
-        }
-
-        .auth-card-register {
-            max-width: 500px;
-            width: 100%;
-            border-radius: 14px;
-            padding: 36px 34px 30px;
-        }
-
-        .auth-input-rounded {
-            border-radius: 10px !important;
-            padding: 10px 14px !important;
-            font-size: 0.88rem !important;
-        }
-
-        .password-field-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-
-        .password-field-wrapper .auth-input-password {
-            padding-right: 40px !important;
-        }
-
-        .btn-toggle-password {
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: transparent;
-            border: none;
-            padding: 0;
-            color: #6c757d;
-            font-size: 1.05rem;
-            line-height: 1;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            transition: color 0.15s ease;
-        }
-
-        .btn-toggle-password:hover {
-            color: #1A1A1A;
-        }
-
-        .btn-toggle-password:focus {
-            outline: none;
-        }
-
-        .btn-auth-register {
-            background-color: #ED6B1D;
-            color: #ffffff !important;
-            font-weight: 700;
-            font-size: 0.94rem;
-            border: none;
-            border-radius: 10px;
-            padding: 11px;
-            box-shadow: 0 4px 12px rgba(237, 107, 29, 0.25);
-            transition: background-color 0.15s ease;
-        }
-
-        .btn-auth-register:hover {
-            background-color: #D85A0E;
-        }
-
-        .password-match-feedback {
-            font-size: 0.76rem;
-            margin-top: 6px;
-        }
-    </style>
 </head>
 
 <body>
@@ -151,7 +57,7 @@
                     <label for="email" class="form-label auth-label">Alamat Email</label>
                     <input type="email" class="form-control auth-input auth-input-rounded" id="email" name="email"
                         value="<?= htmlspecialchars((string) ($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
-                        placeholder="   " required>
+                        placeholder="" required>
                 </div>
 
                 <!-- Buat Kata Sandi & Ulangi Kata Sandi -->
@@ -195,7 +101,7 @@
                 </div>
 
                 <!-- Tautan Login -->
-                <p class="auth-footer-text text-start mb-0" style="font-size: 0.8rem;">
+                <p class="auth-footer-text text-start mb-0">
                     Sudah punya akun? <a href="/login" class="text-primary text-decoration-underline fw-semibold">Login</a>
                 </p>
             </form>
