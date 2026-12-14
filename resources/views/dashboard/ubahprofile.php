@@ -20,120 +20,6 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/dashboard.css">
-
-    <style>
-        body {
-            background-color: var(--ifx-cream-bg, #fdece2);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            font-family: 'Inter', sans-serif;
-        }
-
-        /* Desain Sidebar Penjual Menyerupai Admin */
-        .dashboard-sidebar {
-            background-color: #ffffff !important;
-            border-right: 1px solid #EAE4DF !important;
-            padding: 20px 14px !important;
-        }
-
-        .sidebar-nav-list {
-            gap: 6px !important;
-        }
-
-        .sidebar-link {
-            display: flex !important;
-            align-items: center !important;
-            gap: 12px !important;
-            padding: 11px 16px !important;
-            border-radius: 10px !important;
-            color: #2B2623 !important;
-            font-weight: 600 !important;
-            font-size: 0.88rem !important;
-            background-color: transparent !important;
-            transition: all 0.18s ease !important;
-        }
-
-        .sidebar-link i {
-            font-size: 1.05rem !important;
-            color: #4A433E !important;
-        }
-
-        .sidebar-link:hover {
-            background-color: #FFF4ED !important;
-            color: #ED6B1D !important;
-        }
-
-        .sidebar-link:hover i {
-            color: #ED6B1D !important;
-        }
-
-        .sidebar-link.active {
-            background-color: #FCE8DC !important;
-            color: #1A1A1A !important;
-            font-weight: 700 !important;
-        }
-
-        .sidebar-link.active i {
-            color: #1A1A1A !important;
-        }
-
-        .profile-edit-card {
-            background-color: #ffffff;
-            border: 1.5px solid var(--ifx-border-dark, #3b2314);
-            border-radius: 8px;
-            padding: 32px 36px;
-            box-shadow: 0 4px 14px rgba(59, 35, 20, 0.04);
-            margin-bottom: 24px;
-        }
-
-        .profile-page-title {
-            font-size: 1.75rem;
-            font-weight: 800;
-            color: var(--ifx-brown-dark, #3b2314);
-            letter-spacing: -0.5px;
-        }
-
-        .profile-form-label {
-            font-size: 0.95rem;
-            font-weight: 800;
-            color: var(--ifx-brown-dark, #3b2314);
-            margin-bottom: 8px;
-            display: block;
-        }
-
-        .profile-form-input {
-            border: 1.5px solid #6e5a4f;
-            border-radius: 4px;
-            padding: 10px 14px;
-            font-size: 0.88rem;
-            color: var(--ifx-brown-dark, #3b2314);
-            width: 100%;
-        }
-
-        .profile-form-input:focus {
-            outline: none;
-            border-color: var(--ifx-orange, #ed6b1d);
-            box-shadow: 0 0 0 3px rgba(237, 107, 29, 0.15);
-        }
-
-        .btn-profile-save {
-            background-color: var(--ifx-orange, #ed6b1d);
-            color: #ffffff;
-            border: none;
-            border-radius: 6px;
-            font-weight: 700;
-            font-size: 0.9rem;
-            padding: 10px 38px;
-            transition: all 0.2s ease;
-        }
-
-        .btn-profile-save:hover {
-            background-color: var(--ifx-orange-hover, #d95d12);
-            color: #ffffff;
-            transform: translateY(-1px);
-        }
-    </style>
 </head>
 
 <body class="dashboard-body">
@@ -197,7 +83,7 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
 
         <!-- KONTEN KANAN -->
         <main class="dashboard-main-content py-4">
-            <div class="container-figma" style="max-width: 900px;">
+            <div class="container-figma">
                 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
                     <h1 class="profile-page-title mb-0" id="pageTitleText">Kelola Profil</h1>
                     <a href="/creator/profile?me=1" class="btn btn-outline-secondary btn-sm fw-bold px-3">

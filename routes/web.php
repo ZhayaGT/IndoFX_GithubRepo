@@ -54,10 +54,13 @@ $router->add('GET', '/creator/profile', function () {
 // 3. DASHBOARD PENJUAL & PROFIL
 // ==========================================
 $router->add('GET', '/dashboard', function () {
-    require __DIR__ . '/../resources/views/dashboard/main.php';
+    require __DIR__ . '/../resources/views/dashboard/dashboard.php';
+});
+$router->add('GET', '/dashboard/main', function () {
+    require __DIR__ . '/../resources/views/dashboard/dashboard.php';
 });
 $router->add('GET', '/dashboard/assets', function () {
-    require __DIR__ . '/../resources/views/dashboard/dashboard.php';
+    require __DIR__ . '/../resources/views/dashboard/main.php';
 });
 $router->add('GET', '/dashboard/transactions', function () {
     require __DIR__ . '/../resources/views/dashboard/transactions.php';

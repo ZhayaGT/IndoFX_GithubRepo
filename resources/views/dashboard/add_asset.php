@@ -27,171 +27,6 @@ $userName = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'naufalhaida
     <!-- Stylesheets -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/dashboard.css">
-
-    <style>
-        /* Badge jumlah gambar dipilih */
-        .media-count-badge {
-            background-color: #FCEEE6;
-            color: #9A4A1C;
-            font-size: 0.78rem;
-            font-weight: 700;
-            padding: 4px 12px;
-            border-radius: 999px;
-        }
-
-        /* Wadah utama multi-upload gambar pratinjau */
-        .multi-media-dropzone {
-            background-color: #F4F4F4;
-            border: 1.5px solid #9E9E9E;
-            border-radius: 10px;
-            padding: 16px;
-            transition: border-color 0.15s ease, background-color 0.15s ease;
-        }
-
-        .multi-media-dropzone.drag-over {
-            border-color: #ED6B1D;
-            background-color: #FFF7F2;
-        }
-
-        .media-dropzone-hint {
-            font-size: 0.82rem;
-            color: #5C5552;
-            margin-bottom: 12px;
-        }
-
-        /* Kartu kapasitas terpakai (0 MB / 10 MB terpakai) */
-        .capacity-status-card {
-            background-color: #FFFFFF;
-            border: 1px solid #D6D6D6;
-            border-radius: 8px;
-            padding: 10px 14px;
-            margin-bottom: 16px;
-        }
-
-        .capacity-progress-track {
-            width: 100%;
-            height: 6px;
-            background-color: #E5E5E5;
-            border-radius: 999px;
-            overflow: hidden;
-            margin-top: 8px;
-        }
-
-        .capacity-progress-fill {
-            height: 100%;
-            width: 0%;
-            background-color: #ED6B1D;
-            border-radius: 999px;
-            transition: width 0.25s ease, background-color 0.2s ease;
-        }
-
-        /* Grid thumbnail gambar + tombol tambah gambar */
-        .media-preview-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            align-items: stretch;
-        }
-
-        .btn-add-more-image {
-            width: 155px;
-            height: 115px;
-            background-color: #FFFFFF;
-            border: 1.5px dashed #B8B8B8;
-            border-radius: 10px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            color: #4A4A4A;
-            font-size: 0.82rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            flex-shrink: 0;
-        }
-
-        .btn-add-more-image:hover {
-            border-color: #ED6B1D;
-            color: #ED6B1D;
-            background-color: #FFF9F5;
-        }
-
-        .media-thumb-card {
-            position: relative;
-            width: 155px;
-            height: 115px;
-            border-radius: 10px;
-            overflow: hidden;
-            border: 1.5px solid #D0C7C0;
-            background-color: #1E1E1E;
-            flex-shrink: 0;
-        }
-
-        .media-thumb-card img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-        }
-
-        .media-thumb-badge {
-            position: absolute;
-            left: 6px;
-            bottom: 6px;
-            background-color: rgba(26, 26, 26, 0.82);
-            color: #FFFFFF;
-            font-size: 0.65rem;
-            font-weight: 700;
-            padding: 2px 7px;
-            border-radius: 4px;
-        }
-
-        .media-thumb-badge.primary {
-            background-color: #ED6B1D;
-        }
-
-        .btn-remove-media-thumb {
-            position: absolute;
-            top: 6px;
-            right: 6px;
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            border: none;
-            background-color: rgba(220, 38, 38, 0.92);
-            color: #FFFFFF;
-            font-size: 0.78rem;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: transform 0.12s ease;
-        }
-
-        .btn-remove-media-thumb:hover {
-            transform: scale(1.08);
-            background-color: #B91C1C;
-        }
-
-        .btn-cancel-upload {
-            background-color: #FFFFFF;
-            color: #1A1A1A;
-            border: 1.5px solid #D0C7C0;
-            border-radius: 6px;
-            font-weight: 700;
-            font-size: 0.9rem;
-            padding: 10px 24px;
-            text-decoration: none;
-            transition: background-color 0.15s ease;
-        }
-
-        .btn-cancel-upload:hover {
-            background-color: #F7F1EC;
-            color: #1A1A1A;
-        }
-    </style>
 </head>
 
 <body class="dashboard-body">
@@ -314,7 +149,7 @@ $userName = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'naufalhaida
                             <input type="number" class="form-control form-field-input" id="price" value="150000" placeholder="150000" min="5000" step="1000">
                         </div>
                         <small class="text-muted mt-1 d-block" id="priceMinHint">Minimal harga jual untuk aset berbayar adalah Rp5.000.</small>
-                        <div id="priceWarningAlert" class="d-none mt-2 px-3 py-2 rounded-2 small fw-semibold" style="background-color: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;">
+                        <div id="priceWarningAlert" class="alert alert-danger py-2 px-3 mt-2 mb-0 rounded-2 small fw-semibold d-none">
                             <i class="bi bi-exclamation-triangle-fill me-1"></i> Peringatan: Harga jual aset berbayar tidak boleh kurang dari Rp5.000.
                         </div>
                     </div>
@@ -375,7 +210,7 @@ $userName = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'naufalhaida
 
                     <div class="mb-0">
                         <label class="form-label form-field-label">Berkas Aset (.unitypackage / .zip) *</label>
-                        <div class="dropzone-box text-center p-4" onclick="document.getElementById('packageFileInput').click()" style="cursor: pointer;">
+                        <div class="dropzone-box text-center p-4" role="button" onclick="document.getElementById('packageFileInput').click()">
                             <input type="file" id="packageFileInput" class="d-none" accept=".unitypackage, .zip, .rar">
                             <div class="dropzone-icon mb-2">
                                 <i class="bi bi-box-seam fs-3 text-secondary"></i>
@@ -389,7 +224,7 @@ $userName = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'naufalhaida
                 <!-- TOMBOL BATAL & SUBMIT KANAN -->
                 <div class="d-flex justify-content-end align-items-center gap-2 mb-5">
                     <a href="/dashboard/assets" class="btn-cancel-upload">Batal</a>
-                    <button type="submit" class="btn btn-submit-upload" id="btnSubmitAsset" style="background-color: #18181B; border-color: #18181B;">
+                    <button type="submit" class="btn btn-submit-upload" id="btnSubmitAsset">
                         Ajukan Pengunggahan
                     </button>
                 </div>
@@ -406,9 +241,9 @@ $userName = (string) ($_SESSION['username'] ?? $_SESSION['name'] ?? 'naufalhaida
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
+                <div class="footer-contact-row mt-2">
+                    <strong class="fw-bold">Kontak dan Email:</strong>
+                    <span class="mx-3">08123456xxxx</span>
                     <span>helpdesk@indofx.com</span>
                 </div>
             </div>

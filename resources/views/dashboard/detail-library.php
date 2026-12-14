@@ -32,322 +32,6 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="/assets/css/style.css">
-
-    <style>
-        :root {
-            --indofx-cream-bg: #FAF0E6;
-            --indofx-text-main: #3C2A21;
-            --indofx-text-muted: #7A685D;
-            --indofx-border: #4A3B32;
-            --indofx-orange: #ED6B1D;
-        }
-
-        body {
-            background-color: var(--indofx-cream-bg, #FAF0E6);
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            color: var(--indofx-text-main);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .content-detail-wrapper {
-            background-color: var(--indofx-cream-bg, #FAF0E6);
-        }
-
-        .main-preview-card {
-            border-radius: 8px;
-            overflow: hidden;
-            border: 1.5px solid var(--indofx-border);
-            background-color: #181418;
-            height: 420px;
-            width: 100%;
-        }
-
-        .thumb-gallery-row {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 28px;
-            flex-wrap: wrap;
-        }
-
-        .thumb-card-item {
-            position: relative;
-            width: 84px;
-            height: 54px;
-            border-radius: 6px;
-            overflow: hidden;
-            border: 1.5px solid var(--indofx-border);
-            cursor: pointer;
-            background-color: #2b2129;
-            flex-shrink: 0;
-            transition: all 0.15s ease;
-        }
-
-        .thumb-card-item.active {
-            border: 2.5px solid var(--indofx-orange);
-            box-shadow: 0 0 0 2px rgba(237, 107, 29, 0.25);
-        }
-
-        .thumb-video-play-badge {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(0, 0, 0, 0.35);
-            pointer-events: none;
-        }
-
-        .thumb-video-play-badge i {
-            font-size: 1.35rem;
-            color: #FF0000;
-            background: #ffffff;
-            border-radius: 50%;
-            width: 24px;
-            height: 24px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-        }
-
-        .detail-nav-tabs {
-            display: flex;
-            align-items: center;
-            gap: 28px;
-            margin-bottom: 16px;
-        }
-
-        .detail-nav-tabs .tab-link {
-            font-size: 0.95rem;
-            font-weight: 600;
-            color: var(--indofx-text-muted);
-            text-decoration: none;
-            padding-bottom: 6px;
-            border-bottom: 2px solid transparent;
-            transition: all 0.15s ease;
-        }
-
-        .detail-nav-tabs .tab-link.active {
-            color: var(--indofx-text-main);
-            font-weight: 800;
-            border-bottom: 2.5px solid var(--indofx-orange);
-        }
-
-        .detail-content-box {
-            background-color: #ffffff;
-            border-radius: 8px;
-            border: 1.5px solid var(--indofx-border);
-            font-size: 0.88rem;
-            line-height: 1.65;
-            color: var(--indofx-text-main);
-            padding: 24px;
-        }
-
-        .section-content-title {
-            font-size: 1rem;
-            font-weight: 800;
-            color: #1a1a1a;
-            margin-bottom: 8px;
-        }
-
-        .section-text-body {
-            white-space: pre-line;
-            line-height: 1.7;
-            color: #2b2623;
-            font-size: 0.88rem;
-        }
-
-        .section-divider {
-            border: none;
-            border-top: 1px solid #ebdcd1;
-            margin: 24px 0;
-        }
-
-        .changelog-entry-block {
-            padding-bottom: 16px;
-            margin-bottom: 16px;
-            border-bottom: 1px solid #efe0d5;
-        }
-
-        .changelog-entry-block:last-child {
-            padding-bottom: 0;
-            margin-bottom: 0;
-            border-bottom: none;
-        }
-
-        .asset-library-card {
-            background-color: #ffffff;
-            border: 1.5px solid var(--indofx-border);
-            border-radius: 8px;
-            padding: 24px;
-            box-shadow: 0 4px 14px rgba(60, 42, 33, 0.05);
-        }
-
-        .asset-category-tag {
-            font-size: 0.76rem;
-            font-weight: 800;
-            color: var(--indofx-text-main);
-            letter-spacing: 0.6px;
-            text-transform: uppercase;
-            margin-bottom: 6px;
-        }
-
-        .asset-detail-title {
-            font-size: 1.5rem;
-            font-weight: 800;
-            color: var(--indofx-text-main) !important;
-            line-height: 1.25;
-            letter-spacing: -0.3px;
-            margin-top: 2px;
-            margin-bottom: 6px;
-        }
-
-        .detail-creator-line {
-            font-size: 0.88rem;
-            color: var(--indofx-text-muted);
-            margin-bottom: 24px;
-        }
-
-        .detail-creator-line a {
-            color: var(--indofx-text-main) !important;
-            font-weight: 800;
-            text-decoration: none;
-        }
-
-        .specs-table-box {
-            border-top: 1px solid #EBDCD1;
-            margin-bottom: 26px;
-        }
-
-        .spec-item-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 11px 0;
-            border-bottom: 1px solid #EBDCD1;
-            font-size: 0.85rem;
-        }
-
-        .spec-item-row .label-col {
-            color: var(--indofx-text-muted);
-        }
-
-        .spec-item-row .val-col {
-            font-weight: 800;
-            color: var(--indofx-text-main);
-        }
-
-        .btn-download-orange {
-            background-color: var(--indofx-orange);
-            color: #ffffff !important;
-            font-weight: 800;
-            font-size: 0.95rem;
-            border: none;
-            border-radius: 6px;
-            padding: 12px 18px;
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            cursor: pointer;
-            text-decoration: none;
-            transition: background-color 0.15s ease, transform 0.1s ease;
-            box-shadow: 0 4px 12px rgba(237, 107, 29, 0.25);
-        }
-
-        .btn-download-orange:hover {
-            background-color: #D85A0E;
-            transform: translateY(-1px);
-        }
-
-        .rating-summary-box {
-            background-color: #fdf5ef;
-            border: 1px solid #ebdcd1;
-            border-radius: 8px;
-        }
-
-        .rating-big-score {
-            font-size: 2.3rem;
-            font-weight: 800;
-            color: var(--indofx-text-main);
-            line-height: 1;
-        }
-
-        .rating-out-of {
-            font-size: 1rem;
-            font-weight: 600;
-            color: var(--indofx-text-muted);
-        }
-
-        .rating-stars-gold {
-            color: var(--indofx-orange);
-            font-size: 0.95rem;
-        }
-
-        .rating-bar-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 0.8rem;
-            margin-bottom: 5px;
-        }
-
-        .rating-bar-label {
-            width: 28px;
-            color: var(--indofx-text-main);
-            font-weight: 700;
-        }
-
-        .rating-bar-track {
-            flex-grow: 1;
-            height: 6px;
-            background-color: #eeddd2;
-            border-radius: 999px;
-            overflow: hidden;
-        }
-
-        .rating-bar-fill {
-            height: 100%;
-            background-color: var(--indofx-orange);
-            border-radius: 999px;
-            transition: width 0.3s ease;
-        }
-
-        .rating-bar-num {
-            width: 22px;
-            text-align: right;
-            color: var(--indofx-text-muted);
-            font-weight: 600;
-        }
-
-        .badge-owner {
-            background-color: #fef3eb;
-            color: var(--indofx-orange);
-            border: 1px solid #fed7aa;
-            font-size: 0.72rem;
-            font-weight: 700;
-            padding: 2px 8px;
-            border-radius: 4px;
-        }
-
-        .review-item-block {
-            padding: 14px 0;
-            border-bottom: 1px solid #efe0d5;
-        }
-
-        .review-item-block:last-child {
-            border-bottom: none;
-        }
-
-        @media (max-width: 767.98px) {
-            .main-preview-card {
-                height: 240px;
-            }
-        }
-    </style>
 </head>
 
 <body>
@@ -478,35 +162,35 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                                         <div class="rating-bar-row">
                                             <span class="rating-bar-label">5 ★</span>
                                             <div class="rating-bar-track">
-                                                <div class="rating-bar-fill" id="ratingBarFill_5" style="width: 0%;"></div>
+                                                <div class="rating-bar-fill" id="ratingBarFill_5"></div>
                                             </div>
                                             <span class="rating-bar-num" id="ratingBarNum_5">0</span>
                                         </div>
                                         <div class="rating-bar-row">
                                             <span class="rating-bar-label">4 ★</span>
                                             <div class="rating-bar-track">
-                                                <div class="rating-bar-fill" id="ratingBarFill_4" style="width: 0%;"></div>
+                                                <div class="rating-bar-fill" id="ratingBarFill_4"></div>
                                             </div>
                                             <span class="rating-bar-num" id="ratingBarNum_4">0</span>
                                         </div>
                                         <div class="rating-bar-row">
                                             <span class="rating-bar-label">3 ★</span>
                                             <div class="rating-bar-track">
-                                                <div class="rating-bar-fill" id="ratingBarFill_3" style="width: 0%;"></div>
+                                                <div class="rating-bar-fill" id="ratingBarFill_3"></div>
                                             </div>
                                             <span class="rating-bar-num" id="ratingBarNum_3">0</span>
                                         </div>
                                         <div class="rating-bar-row">
                                             <span class="rating-bar-label">2 ★</span>
                                             <div class="rating-bar-track">
-                                                <div class="rating-bar-fill" id="ratingBarFill_2" style="width: 0%;"></div>
+                                                <div class="rating-bar-fill" id="ratingBarFill_2"></div>
                                             </div>
                                             <span class="rating-bar-num" id="ratingBarNum_2">0</span>
                                         </div>
                                         <div class="rating-bar-row">
                                             <span class="rating-bar-label">1 ★</span>
                                             <div class="rating-bar-track">
-                                                <div class="rating-bar-fill" id="ratingBarFill_1" style="width: 0%;"></div>
+                                                <div class="rating-bar-fill" id="ratingBarFill_1"></div>
                                             </div>
                                             <span class="rating-bar-num" id="ratingBarNum_1">0</span>
                                         </div>
@@ -571,9 +255,9 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                 <p class="footer-brand-desc-center">
                     Portal distribusi dan marketplace aset CG &amp; VFX berkualitas tinggi buatan lokal, dioptimalkan sepenuhnya untuk industri game Indonesia.
                 </p>
-                <div style="font-size: 0.85rem; color: #1a1a1a; margin-top: 10px;">
-                    <strong style="font-weight: 800;">Kontak dan Email:</strong>
-                    <span style="margin: 0 16px;">08123456xxxx</span>
+                <div class="footer-contact-row mt-2">
+                    <strong class="fw-bold">Kontak dan Email:</strong>
+                    <span class="mx-3">08123456xxxx</span>
                     <span>helpdesk@indofx.com</span>
                 </div>
             </div>
@@ -637,19 +321,16 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
             if (slide.type === 'youtube') {
                 stage.innerHTML = `
                     <iframe
-                        width="100%"
-                        height="100%"
+                        class="w-100 h-100 d-block border-0"
                         src="https://www.youtube.com/embed/${slide.youtubeId}?rel=0"
                         title="${String(activeLibState.title || '').replace(/"/g, '&quot;')}"
-                        frameborder="0"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        allowfullscreen
-                        style="display: block; width: 100%; height: 100%;">
+                        allowfullscreen>
                     </iframe>
                 `;
             } else if (slide.type === 'image') {
                 stage.innerHTML = `
-                    <img src="${slide.src}" alt="${String(activeLibState.title || '').replace(/"/g, '&quot;')}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                    <img src="${slide.src}" alt="${String(activeLibState.title || '').replace(/"/g, '&quot;')}" class="w-100 h-100 object-fit-cover d-block">
                 `;
             } else {
                 stage.innerHTML = `
@@ -701,7 +382,7 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                 if (item.type === 'youtube') {
                     return `
                         <div class="thumb-card-item ${activeCls}" onclick="selectLibGallerySlide(${idx})" title="Putar Video Pratinjau YouTube">
-                            <img src="${item.thumbSrc}" alt="Video YouTube" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                            <img src="${item.thumbSrc}" alt="Video YouTube" class="w-100 h-100 object-fit-cover d-block">
                             <span class="thumb-video-play-badge">
                                 <i class="bi bi-play-fill"></i>
                             </span>
@@ -711,7 +392,7 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                 if (item.type === 'image') {
                     return `
                         <div class="thumb-card-item ${activeCls}" onclick="selectLibGallerySlide(${idx})" title="Gambar ${idx + 1}">
-                            <img src="${item.thumbSrc}" alt="Preview ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                            <img src="${item.thumbSrc}" alt="Preview ${idx + 1}" class="w-100 h-100 object-fit-cover d-block">
                         </div>
                     `;
                 }
@@ -741,7 +422,7 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
 
             container.innerHTML = changelogArr.map(entry => {
                 const notesList = Array.isArray(entry.notes) ?
-                    `<ul class="mb-0 ps-3 text-secondary small" style="line-height: 1.65;">${entry.notes.map(n => `<li>${n}</li>`).join('')}</ul>` :
+                    `<ul class="mb-0 ps-3 text-secondary small">${entry.notes.map(n => `<li>${n}</li>`).join('')}</ul>` :
                     '';
                 return `
                     <div class="changelog-entry-block">
@@ -1018,7 +699,7 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                 for (let s = 1; s <= 5; s++) {
                     starsSummaryHtml += s <= roundedStar ?
                         '<i class="bi bi-star-fill me-1"></i>' :
-                        '<i class="bi bi-star me-1" style="color: #eeddd2;"></i>';
+                        '<i class="bi bi-star text-muted opacity-50 me-1"></i>';
                 }
                 starsSummaryContainer.innerHTML = starsSummaryHtml;
             }
@@ -1047,14 +728,14 @@ $userKey = (string)($_SESSION['user_id'] ?? $_SESSION['name'] ?? 'default_user')
                     <div class="review-item-block">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <div class="d-flex align-items-center gap-2">
-                                <strong style="color: var(--indofx-text-main);">${r.user_name}</strong>
+                                <strong class="text-dark">${r.user_name}</strong>
                                 <span class="badge-owner">Pemilik aset</span>
                             </div>
                             <span class="text-muted small">${r.date}</span>
                         </div>
-                        <div class="mb-1" style="font-size: 0.85rem;">${starIcons}</div>
-                        ${r.title ? `<h6 class="fw-bold mb-1" style="color: var(--indofx-text-main); font-size: 0.95rem;">${r.title}</h6>` : ''}
-                        <p class="mb-0 text-secondary" style="font-size: 0.88rem; line-height: 1.6;">${r.comment}</p>
+                        <div class="mb-1 small">${starIcons}</div>
+                        ${r.title ? `<h6 class="fw-bold mb-1 text-dark">${r.title}</h6>` : ''}
+                        <p class="mb-0 text-secondary small">${r.comment}</p>
                     </div>
                 `;
             }).join('');

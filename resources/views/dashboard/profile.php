@@ -24,55 +24,6 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
     <!-- Stylesheets -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/dashboard.css">
-
-    <style>
-        .dashboard-sidebar {
-            background-color: #ffffff !important;
-            border-right: 1px solid #EAE4DF !important;
-            padding: 20px 14px !important;
-        }
-
-        .sidebar-nav-list {
-            gap: 6px !important;
-        }
-
-        .sidebar-link {
-            display: flex !important;
-            align-items: center !important;
-            gap: 12px !important;
-            padding: 11px 16px !important;
-            border-radius: 10px !important;
-            color: #2B2623 !important;
-            font-weight: 600 !important;
-            font-size: 0.88rem !important;
-            background-color: transparent !important;
-            transition: all 0.18s ease !important;
-        }
-
-        .sidebar-link i {
-            font-size: 1.05rem !important;
-            color: #4A433E !important;
-        }
-
-        .sidebar-link:hover {
-            background-color: #FFF4ED !important;
-            color: #ED6B1D !important;
-        }
-
-        .sidebar-link:hover i {
-            color: #ED6B1D !important;
-        }
-
-        .sidebar-link.active {
-            background-color: #FCE8DC !important;
-            color: #1A1A1A !important;
-            font-weight: 700 !important;
-        }
-
-        .sidebar-link.active i {
-            color: #1A1A1A !important;
-        }
-    </style>
 </head>
 
 <body class="dashboard-body">
@@ -186,7 +137,7 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
                     </div>
                 </div>
 
-                <!-- CARD 2: PENCAIRAN DANA -->
+                <!-- CARD 2: PENCAIRAN DANA
                 <div class="form-section-card p-4 mb-4">
                     <h5 class="form-section-title mb-3">Pencairan Dana (E-Wallet)</h5>
 
@@ -200,7 +151,7 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
                             <input type="text" class="form-control form-field-input" id="dana_account_name" name="dana_account_name" placeholder="Sesuai nama rekening">
                         </div>
                     </div>
-                </div>
+                </div> -->
 
                 <!-- TOMBOL AKSI -->
                 <div class="d-flex justify-content-end align-items-center gap-3 mb-5">
@@ -335,4 +286,3 @@ $userEmail  = (string) ($_SESSION['email'] ?? ($userName . '@gmail.com'));
 </body>
 
 </html>
-```[cite: 29]

@@ -29,150 +29,6 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
     <!-- Stylesheets -->
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/dashboard.css">
-
-    <style>
-        /* Desain Sidebar Penjual Menyerupai Admin */
-        .dashboard-sidebar {
-            background-color: #ffffff !important;
-            border-right: 1px solid #EAE4DF !important;
-            padding: 20px 14px !important;
-        }
-
-        .sidebar-nav-list {
-            gap: 6px !important;
-        }
-
-        .sidebar-link {
-            display: flex !important;
-            align-items: center !important;
-            gap: 12px !important;
-            padding: 11px 16px !important;
-            border-radius: 10px !important;
-            color: #2B2623 !important;
-            font-weight: 600 !important;
-            font-size: 0.88rem !important;
-            background-color: transparent !important;
-            transition: all 0.18s ease !important;
-        }
-
-        .sidebar-link i {
-            font-size: 1.05rem !important;
-            color: #4A433E !important;
-        }
-
-        .sidebar-link:hover {
-            background-color: #FFF4ED !important;
-            color: #ED6B1D !important;
-        }
-
-        .sidebar-link:hover i {
-            color: #ED6B1D !important;
-        }
-
-        .sidebar-link.active {
-            background-color: #FCE8DC !important;
-            color: #1A1A1A !important;
-            font-weight: 700 !important;
-        }
-
-        .sidebar-link.active i {
-            color: #1A1A1A !important;
-        }
-
-        /* Desain Tabel Header Oranye Sesuai Admin */
-        .table-card-wrapper {
-            background: #ffffff !important;
-            border: 1px solid #EAE4DF !important;
-            border-radius: 12px !important;
-            overflow: hidden !important;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03) !important;
-        }
-
-        .table-custom {
-            margin-bottom: 0 !important;
-            border-collapse: collapse !important;
-        }
-
-        .table-custom thead th {
-            background-color: #ED6B1D !important;
-            color: #ffffff !important;
-            font-weight: 700 !important;
-            font-size: 0.83rem !important;
-            text-transform: none !important;
-            letter-spacing: 0 !important;
-            padding: 14px 18px !important;
-            border: none !important;
-            vertical-align: middle !important;
-        }
-
-        .table-custom tbody td {
-            padding: 15px 18px !important;
-            font-size: 0.85rem !important;
-            border-bottom: 1px solid #F1ECE8 !important;
-            background-color: #ffffff !important;
-            vertical-align: middle !important;
-        }
-
-        .table-custom tbody tr:last-child td {
-            border-bottom: none !important;
-        }
-
-        .table-custom tbody tr:hover td {
-            background-color: #FFF9F5 !important;
-        }
-
-        .seller-pagination-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 12px 20px;
-            background-color: #FAF8F6;
-            border-top: 1px solid #F1ECE8;
-            font-size: 0.82rem;
-            color: #7A685D;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .seller-pagination-btns {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .btn-page-seller {
-            min-width: 32px;
-            height: 32px;
-            padding: 0 10px;
-            border-radius: 6px;
-            border: 1px solid #D8C8BD;
-            background-color: #ffffff;
-            color: #3C2A21;
-            font-size: 0.82rem;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .btn-page-seller:hover:not(:disabled):not(.active) {
-            background-color: #F5EBE4;
-            border-color: #BFA89A;
-        }
-
-        .btn-page-seller.active {
-            background-color: #ED6B1D;
-            border-color: #ED6B1D;
-            color: #ffffff;
-        }
-
-        .btn-page-seller:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
-    </style>
 </head>
 
 <body class="dashboard-body">
@@ -297,13 +153,13 @@ $sellerInitials = mb_strtoupper(mb_substr($userName, 0, 1));
                     <table class="table table-custom align-middle mb-0">
                         <thead>
                             <tr>
-                                <th scope="col" class="text-nowrap" style="width: 18%;">No.Invoice</th>
-                                <th scope="col" style="width: 27%;">Aset Terjual</th>
-                                <th scope="col" class="text-nowrap" style="width: 18%;">Metode Pembayaran</th>
-                                <th scope="col" class="text-nowrap" style="width: 18%;">Tanggal</th>
-                                <th scope="col" class="text-nowrap" style="width: 9%;">Status</th>
+                                <th scope="col" class="text-nowrap">No.Invoice</th>
+                                <th scope="col">Aset Terjual</th>
+                                <th scope="col" class="text-nowrap">Metode Pembayaran</th>
+                                <th scope="col" class="text-nowrap">Tanggal</th>
+                                <th scope="col" class="text-nowrap">Status</th>
                                 <th scope="col" class="text-nowrap">Total Pendapatan</th>
-                                <th scope="col" class="text-center text-nowrap" style="width: 6%;">Cetak</th>
+                                <th scope="col" class="text-center text-nowrap">Cetak</th>
                             </tr>
                         </thead>
                         <tbody id="transactionsTableBody"></tbody>

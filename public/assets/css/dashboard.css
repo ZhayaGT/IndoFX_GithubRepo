@@ -1,5 +1,5 @@
 /* ==========================================================================
-   INDOFX DASHBOARD STYLESHEET (PIXEL-ACCURATE FIGMA)
+   INDOFX DASHBOARD STYLESHEET (CONSOLIDATED & DEDUPLICATED)
    ========================================================================== */
 
 .dashboard-body {
@@ -36,49 +36,62 @@
   min-height: calc(100vh - 56px - 220px);
 }
 
-/* SIDEBAR KIRI */
+/* ==========================================================================
+   1. SIDEBAR KIRI & NAVIGASI DASHBOARD
+   ========================================================================== */
 .dashboard-sidebar {
   width: 240px;
   background-color: #ffffff;
-  border-right: 1px solid #e5d5cb;
-  padding: 24px 16px;
+  border-right: 1px solid #eae4df;
+  padding: 20px 14px;
   flex-shrink: 0;
 }
 
 .sidebar-nav-list {
-  gap: 8px;
+  gap: 6px;
 }
 
 .sidebar-link {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
-  font-size: 0.82rem;
+  padding: 11px 16px;
+  border-radius: 10px;
+  color: #2b2623;
   font-weight: 600;
-  color: #555555;
+  font-size: 0.88rem;
   text-decoration: none;
-  border-radius: 6px;
-  transition: all 0.15s ease;
+  background-color: transparent;
+  transition: all 0.18s ease;
 }
 
 .sidebar-link i {
-  font-size: 1rem;
+  font-size: 1.05rem;
+  color: #4a433e;
 }
 
 .sidebar-link:hover {
-  background-color: #f8efe9;
-  color: var(--ifx-brown-dark);
+  background-color: #fff4ed;
+  color: #ed6b1d;
 }
 
-/* Sidebar Menu Aktif (Highlight Abu-Abu Terang Sesuai Figma) */
+.sidebar-link:hover i {
+  color: #ed6b1d;
+}
+
 .sidebar-link.active {
-  background-color: #d6d8dc;
+  background-color: #fce8dc;
   color: #1a1a1a;
   font-weight: 700;
 }
 
-/* KONTEN KANAN */
+.sidebar-link.active i {
+  color: #1a1a1a;
+}
+
+/* ==========================================================================
+   2. KONTEN UTAMA KANAN & UTILITAS UMUM
+   ========================================================================== */
 .dashboard-main-content {
   flex-grow: 1;
   background-color: var(--ifx-cream-bg, #fdece2);
@@ -86,10 +99,51 @@
   overflow-x: auto;
 }
 
+.dash-content-narrow {
+  max-width: 820px;
+}
+
 .dash-page-title {
   font-size: 1.4rem;
   font-weight: 800;
   color: var(--ifx-brown-dark, #3b2314);
+}
+
+/* Utilitas Lebar Input Filter & Minimum Lebar Tabel */
+.dash-input-w-220 {
+  width: 220px;
+}
+
+.dash-input-w-180 {
+  width: 180px;
+}
+
+.dash-input-w-160 {
+  width: 160px;
+}
+
+.dash-input-w-150 {
+  width: 150px;
+}
+
+.dash-input-w-145 {
+  width: 145px;
+}
+
+.dash-table-min-760 {
+  min-width: 760px;
+}
+
+.dash-table-min-720 {
+  min-width: 720px;
+}
+
+.dash-table-min-680 {
+  min-width: 680px;
+}
+
+.dash-table-min-640 {
+  min-width: 640px;
 }
 
 /* Tombol + Aset Baru */
@@ -111,7 +165,9 @@
   color: var(--ifx-brown-dark);
 }
 
-/* FILTER BAR */
+/* ==========================================================================
+   3. FILTER BAR & TABEL DATA PENJUAL (HEADER ORANYE)
+   ========================================================================== */
 .filter-bar-container {
   background-color: #ffffff;
   border: 1px solid #e8ddd4;
@@ -160,48 +216,61 @@
   background-color: #f8efe9;
 }
 
-/* TABEL DAFTAR ASET & TRANSAKSI */
+/* Tabel Daftar Aset & Transaksi */
 .table-card-wrapper {
   background-color: #ffffff;
-  border: 1px solid #e5d5cb;
-  border-radius: 8px;
+  border: 1px solid #eae4df;
+  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(59, 35, 20, 0.05);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.table-custom {
+  margin-bottom: 0;
+  border-collapse: collapse;
 }
 
 .table-custom thead th {
-  background-color: #e2e4e8;
-  color: #4a4a4a;
-  font-size: 0.72rem;
+  background-color: #ed6b1d;
+  color: #ffffff;
   font-weight: 700;
-  padding: 12px 16px;
-  border-bottom: none;
-  letter-spacing: 0.3px;
+  font-size: 0.83rem;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 14px 18px;
+  border: none;
+  vertical-align: middle;
 }
 
 .table-custom tbody td {
-  padding: 14px 16px;
-  border-bottom: 1px solid #f0e6de;
-  font-size: 0.8rem;
+  padding: 15px 18px;
+  font-size: 0.85rem;
+  border-bottom: 1px solid #f1ece8;
+  background-color: #ffffff;
+  vertical-align: middle;
 }
 
 .table-custom tbody tr:last-child td {
   border-bottom: none;
 }
 
+.table-custom tbody tr:hover td {
+  background-color: #fff9f5;
+}
+
 .item-asset-title {
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   margin-bottom: 3px;
 }
 
-/* PAGINASI TABEL PENJUAL */
+/* Paginasi Tabel Penjual */
 .seller-pagination-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 12px 20px;
-  background-color: #faf6f3;
-  border-top: 1px solid #e5d9d0;
+  background-color: #faf8f6;
+  border-top: 1px solid #f1ece8;
   font-size: 0.82rem;
   color: #7a685d;
   flex-wrap: wrap;
@@ -273,35 +342,38 @@
 .badge-status-approved {
   background-color: #d4edda;
   color: #155724;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  display: inline-block;
 }
 
 .badge-status-pending {
   background-color: #fff3cd;
   color: #b45309;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  display: inline-block;
 }
 
 .badge-status-rejected {
   background-color: #f8d7da;
   color: #721c24;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  display: inline-block;
 }
 
 /* Action Links */
 .action-link {
   color: #0d6efd;
   text-decoration: underline;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -353,18 +425,17 @@
 }
 
 /* ==========================================================================
-   SUMMARY STAT CARDS & TRANSAKSI TERBARU (DASHBOARD UTAMA)
+   4. SUMMARY STAT CARDS & TRANSAKSI TERBARU (DASHBOARD UTAMA)
    ========================================================================== */
-
 .stat-card {
   background-color: #ffffff;
   border: 1px solid #e5d5cb;
-  border-radius: 8px;
+  border-radius: 10px;
   box-shadow: 0 2px 6px rgba(59, 35, 20, 0.04);
 }
 
 .stat-card-title {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--ifx-brown-dark, #3b2314);
 }
@@ -381,15 +452,13 @@
   font-size: 0.72rem;
 }
 
-/* Warna Hijau Pendapatan Transaksi Sesuai Figma (#117A43) */
 .text-success-income {
   color: #117a43 !important;
 }
 
 /* ==========================================================================
-   STYLING HALAMAN RIWAYAT TRANSAKSI PENJUALAN (TERKONSOLIDASI FIGMA)
+   5. RIWAYAT TRANSAKSI PENJUALAN (STRIPE CARDS & CETAK)
    ========================================================================== */
-
 .stat-card-stripe {
   border-left-width: 5px !important;
 }
@@ -465,9 +534,8 @@
 }
 
 /* ==========================================================================
-   STYLING HALAMAN TAMBAH ASET BARU (SINGLE COLUMN FORM FIGMA)
+   6. HALAMAN TAMBAH & EDIT ASET BARU (ADD-ASSET)
    ========================================================================== */
-
 .form-page-wrapper {
   background-color: var(--ifx-cream-bg, #fdece2);
   min-height: calc(100vh - 56px - 220px);
@@ -477,6 +545,15 @@
   width: 92%;
   max-width: 860px;
   margin: 0 auto;
+}
+
+.btn-back-dashboard {
+  font-size: 0.78rem;
+  color: #555555;
+}
+
+.btn-back-dashboard:hover {
+  color: var(--ifx-brown-dark, #2b2623);
 }
 
 .form-section-card {
@@ -508,7 +585,7 @@
 }
 
 .form-field-input:focus {
-  border-color: var(--ifx-orange) !important;
+  border-color: var(--ifx-orange, #ed6b1d) !important;
   box-shadow: 0 0 0 3px rgba(237, 107, 29, 0.12) !important;
 }
 
@@ -531,6 +608,154 @@
   color: #2b2129;
 }
 
+/* Multi-Upload Gambar Pratinjau (10 MB) */
+.media-count-badge {
+  background-color: #fceee6;
+  color: #9a4a1c;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.multi-media-dropzone {
+  background-color: #f4f4f4;
+  border: 1.5px solid #9e9e9e;
+  border-radius: 10px;
+  padding: 16px;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.multi-media-dropzone.drag-over {
+  border-color: #ed6b1d;
+  background-color: #fff7f2;
+}
+
+.media-dropzone-hint {
+  font-size: 0.82rem;
+  color: #5c5552;
+  margin-bottom: 12px;
+}
+
+.capacity-status-card {
+  background-color: #ffffff;
+  border: 1px solid #d6d6d6;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+
+.capacity-progress-track {
+  width: 100%;
+  height: 6px;
+  background-color: #e5e5e5;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.capacity-progress-fill {
+  height: 100%;
+  width: 0%;
+  background-color: #ed6b1d;
+  border-radius: 999px;
+  transition:
+    width 0.25s ease,
+    background-color 0.2s ease;
+}
+
+.media-preview-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.btn-add-more-image {
+  width: 155px;
+  height: 115px;
+  background-color: #ffffff;
+  border: 1.5px dashed #b8b8b8;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #4a4a4a;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.btn-add-more-image:hover {
+  border-color: #ed6b1d;
+  color: #ed6b1d;
+  background-color: #fff9f5;
+}
+
+.media-thumb-card {
+  position: relative;
+  width: 155px;
+  height: 115px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid #d0c7c0;
+  background-color: #1e1e1e;
+  flex-shrink: 0;
+}
+
+.media-thumb-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.media-thumb-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  background-color: rgba(26, 26, 26, 0.82);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.media-thumb-badge.primary {
+  background-color: #ed6b1d;
+}
+
+.btn-remove-media-thumb {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background-color: rgba(220, 38, 38, 0.92);
+  color: #ffffff;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.btn-remove-media-thumb:hover {
+  transform: scale(1.08);
+  background-color: #b91c1c;
+}
+
+/* Dropzone Berkas Package */
 .dropzone-box {
   background-color: #f6f7f9;
   border: 1.5px dashed #c8ccd2;
@@ -541,11 +766,16 @@
 
 .dropzone-box:hover {
   background-color: #eef1f5;
-  border-color: var(--ifx-orange);
+  border-color: var(--ifx-orange, #ed6b1d);
 }
 
 .dropzone-icon {
   color: #6c757d;
+}
+
+.dropzone-uploaded-icon {
+  font-size: 2rem;
+  color: #10b981;
 }
 
 .dropzone-title {
@@ -558,26 +788,92 @@
   color: #71757a;
 }
 
+.btn-cancel-upload {
+  background-color: #ffffff;
+  color: #1a1a1a;
+  border: 1.5px solid #d0c7c0;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 10px 24px;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.btn-cancel-upload:hover {
+  background-color: #f7f1ec;
+  color: #1a1a1a;
+}
+
 .btn-submit-upload {
-  background-color: #000000;
+  background-color: #18181b;
   color: #ffffff;
   font-weight: 700;
-  font-size: 0.85rem;
-  padding: 9px 24px;
+  font-size: 0.9rem;
+  padding: 10px 24px;
   border-radius: 6px;
-  border: none;
+  border: 1px solid #18181b;
   transition: all 0.15s ease;
 }
 
 .btn-submit-upload:hover {
-  background-color: #222222;
+  background-color: #27272a;
   color: #ffffff;
   transform: translateY(-1px);
 }
 
 /* ==========================================================================
-   STYLING TOMBOL PROFIL PENJUAL PERSIS FIGMA
+   7. PROFIL PENJUAL & KELOLA PROFIL (PROFILE)
    ========================================================================== */
+.seller-avatar-preview {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background-color: #ed9564;
+  color: #ffffff;
+  font-size: 1.8rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2px solid #e5d5cb;
+  flex-shrink: 0;
+}
+
+.seller-avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.btn-upload-avatar {
+  background-color: #f8efe9;
+  border: 1px solid #d8c8bd;
+  color: #3b2314;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-upload-avatar:hover {
+  background-color: #efe0d5;
+}
+
+.seller-profile-readonly {
+  background-color: #f6f4f2 !important;
+  color: #777777 !important;
+  cursor: not-allowed;
+}
+
+.dash-alert-warning {
+  background-color: #fff3cd;
+  border: 1px solid #ffeeba;
+  color: #856404;
+}
 
 .btn-profile-cancel {
   background-color: #ffffff;
@@ -597,7 +893,7 @@
 }
 
 .btn-profile-save {
-  background-color: #000000;
+  background-color: #18181b;
   color: #ffffff;
   font-weight: 700;
   font-size: 0.85rem;
@@ -608,26 +904,467 @@
 }
 
 .btn-profile-save:hover {
-  background-color: #222222;
+  background-color: #27272a;
   color: #ffffff;
   transform: translateY(-1px);
 }
 
+.btn-profile-edit-orange {
+  background-color: #ed6b1d;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 18px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.btn-profile-edit-orange:hover {
+  background-color: #d85a0e;
+  color: #ffffff;
+}
+
 /* ==========================================================================
-   RESPONSIF MOBILE & TABLET DASHBOARD
+   8. HALAMAN PENARIKAN SALDO & MODAL PENCAIRAN (WITHDRAWALS)
+   ========================================================================== */
+.btn-tarik-saldo {
+  background-color: #ed6b1d;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 20px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(237, 107, 29, 0.25);
+  transition:
+    background-color 0.15s ease,
+    transform 0.12s ease;
+}
+
+.btn-tarik-saldo:hover {
+  background-color: #d85a0e;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.wd-alert-banner {
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 0.85rem;
+}
+
+.wd-alert-icon {
+  color: #10b981;
+  font-size: 1.1rem;
+}
+
+.wd-stat-card {
+  background-color: #ffffff;
+  border: 1px solid #eae4df;
+  border-radius: 12px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.wd-stat-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #6b5e57;
+}
+
+.wd-stat-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #1a1a1a;
+  line-height: 1.2;
+}
+
+.wd-stat-value.is-processing {
+  color: #d97706;
+}
+
+.wd-filter-select {
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid #d8c8bd;
+  border-radius: 8px;
+  color: #2b2623;
+  padding: 7px 32px 7px 14px;
+}
+
+.wd-table-wrapper {
+  background-color: #ffffff;
+  border: 1px solid #eae4df;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.wd-table {
+  margin-bottom: 0;
+  border-collapse: collapse;
+}
+
+.wd-table thead th {
+  background-color: #ed6b1d;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.83rem;
+  padding: 14px 18px;
+  border: none;
+  vertical-align: middle;
+}
+
+.wd-table tbody td {
+  padding: 15px 18px;
+  font-size: 0.85rem;
+  border-bottom: 1px solid #f1ece8;
+  background-color: #ffffff;
+  vertical-align: middle;
+}
+
+.wd-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.wd-table tbody tr:hover td {
+  background-color: #fff9f5;
+}
+
+.wd-id-link {
+  color: #0d6efd;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.wd-id-link:hover {
+  color: #0a58ca;
+}
+
+.wd-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+.wd-badge-pending {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.wd-badge-success {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.wd-badge-failed {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.wd-btn-detail {
+  background-color: #ffffff;
+  border: 1px solid #d8c8bd;
+  border-radius: 6px;
+  width: 32px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #2b2623;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.wd-btn-detail:hover {
+  background-color: #fff4ed;
+  border-color: #ed6b1d;
+  color: #ed6b1d;
+}
+
+/* Modal Penarikan Saldo & Detail */
+#modalTarikSaldo .modal-dialog,
+#modalDetailPenarikan .modal-dialog {
+  max-width: 500px;
+}
+
+.wd-modal-content {
+  border-radius: 14px;
+  border: 1px solid #eae4df;
+  overflow: hidden;
+}
+
+.wd-modal-header {
+  padding: 18px 22px;
+  border-bottom: 1px solid #f1ece8;
+  background-color: #ffffff;
+}
+
+.wd-modal-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #1a1a1a;
+}
+
+.wd-modal-body {
+  padding: 20px 22px;
+  background-color: #ffffff;
+}
+
+.wd-modal-footer {
+  padding: 14px 22px;
+  border-top: 1px solid #f1ece8;
+  background-color: #faf8f6;
+}
+
+.wd-form-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #2b2623;
+  margin-bottom: 6px;
+  display: block;
+}
+
+.wd-form-select,
+.wd-form-control {
+  font-size: 0.85rem;
+  border: 1px solid #d8c8bd;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+
+.wd-nominal-group .input-group-text {
+  background-color: #f8efe9;
+  border: 1px solid #d8c8bd;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #2b2623;
+}
+
+.wd-nominal-group .form-control {
+  border: 1px solid #d8c8bd;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.wd-detail-box {
+  background-color: #faf8f6;
+  border: 1px solid #eae4df;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.wd-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 0.83rem;
+  border-bottom: 1px dashed #e5ddd7;
+  gap: 12px;
+}
+
+.wd-detail-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.wd-detail-row:first-child {
+  padding-top: 0;
+}
+
+.wd-detail-label {
+  color: #6b5e57;
+  font-weight: 500;
+}
+
+.wd-detail-val {
+  color: #1a1a1a;
+  font-weight: 700;
+  text-align: right;
+}
+
+.wd-detail-val.is-total {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #ed6b1d;
+}
+
+.wd-modal-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.wd-modal-status-banner.is-pending {
+  background-color: #fef3c7;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.wd-modal-status-banner.is-success {
+  background-color: #dcfce7;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.wd-modal-status-banner.is-failed {
+  background-color: #fee2e2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+/* Bukti Transfer Receipt Card */
+.wd-proof-wrapper {
+  border-top: 1px solid #eae4df;
+  padding-top: 16px;
+}
+
+.btn-unduh-bukti {
+  background-color: #ffffff;
+  border: 1px solid #d8c8bd;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2b2623;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-unduh-bukti:hover {
+  background-color: #fff4ed;
+  border-color: #ed6b1d;
+  color: #ed6b1d;
+}
+
+.wd-receipt-card {
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #ffffff;
+  font-size: 0.78rem;
+}
+
+.wd-receipt-header {
+  background: linear-gradient(90deg, #004e9a 0%, #00356b 100%);
+  color: #ffffff;
+  font-weight: 800;
+  padding: 10px 14px;
+  letter-spacing: 0.3px;
+}
+
+.wd-receipt-status {
+  background-color: #ecfdf5;
+  color: #15803d;
+  font-weight: 800;
+  padding: 8px 14px;
+  border-bottom: 1px solid #d1fae5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wd-receipt-grid {
+  display: grid;
+  grid-template-columns: 125px 1fr;
+  row-gap: 8px;
+  padding: 12px 14px;
+}
+
+.wd-receipt-key {
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.wd-receipt-val {
+  color: #111827;
+  font-weight: 700;
+}
+
+.wd-receipt-val.is-nominal {
+  color: #15803d;
+  font-weight: 800;
+}
+
+.wd-receipt-footer-note {
+  background-color: #f9fafb;
+  color: #6b7280;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.btn-tutup-modal {
+  background-color: #ffffff;
+  border: 1px solid #d8c8bd;
+  color: #2b2623;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 8px 18px;
+  border-radius: 8px;
+}
+
+.btn-tutup-modal:hover {
+  background-color: #f5ebe4;
+}
+
+.btn-submit-tarik {
+  background-color: #ed6b1d;
+  border: none;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 8px 20px;
+  border-radius: 8px;
+}
+
+.btn-submit-tarik:hover {
+  background-color: #d85a0e;
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   9. RESPONSIF MOBILE & TABLET DASHBOARD
    ========================================================================== */
 @media (max-width: 768px) {
   .dashboard-layout-container {
     flex-direction: column;
   }
+
   .dashboard-sidebar {
     width: 100%;
     border-right: none;
-    border-bottom: 1px solid #e5d5cb;
+    border-bottom: 1px solid #eae4df;
   }
+
   .dashboard-main-content {
     padding: 20px 16px;
   }
-}
 
-/*
+  .dash-input-w-220,
+  .dash-input-w-180,
+  .dash-input-w-160,
+  .dash-input-w-150,
+  .dash-input-w-145 {
+    width: 100%;
+  }
+}

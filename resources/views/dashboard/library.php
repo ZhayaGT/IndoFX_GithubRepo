@@ -33,126 +33,6 @@ if ($initials === '') {
 
     <!-- CSS terpusat -->
     <link rel="stylesheet" href="/assets/css/style.css">
-
-    <style>
-        .library-item-thumb img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-        }
-
-        .library-item-content {
-            min-width: 0;
-        }
-
-        /* Paginasi Bergaya Admin */
-        .library-pagination-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 20px;
-            padding: 12px 18px;
-            background-color: #ffffff;
-            border: 1.5px solid #4A3B32;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(60, 42, 33, 0.04);
-            font-size: 0.84rem;
-            font-weight: 600;
-            color: #6B5B51;
-        }
-
-        .library-pagination-btns {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .btn-page-library {
-            min-width: 34px;
-            height: 34px;
-            padding: 0 10px;
-            border-radius: 6px;
-            border: 1px solid #D6C7BC;
-            background-color: #ffffff;
-            color: #3C2A21;
-            font-size: 0.82rem;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .btn-page-library:hover:not(:disabled):not(.active) {
-            background-color: #FDF5F0;
-            border-color: #ED6B1D;
-            color: #ED6B1D;
-        }
-
-        .btn-page-library.active {
-            background-color: #ED6B1D;
-            border-color: #ED6B1D;
-            color: #ffffff;
-        }
-
-        .btn-page-library:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
-
-        /* Responsif layar HP & tablet kecil (< 768px) tanpa mengubah tampilan desktop */
-        @media (max-width: 767.98px) {
-            .library-title {
-                font-size: 1.5rem;
-            }
-
-            .filter-nav-tabs {
-                width: 100%;
-                border-bottom: 1px solid #e6d5c9;
-                padding-bottom: 6px;
-            }
-
-            .library-item-card {
-                flex-direction: column !important;
-                align-items: stretch !important;
-                padding: 14px !important;
-                gap: 12px !important;
-            }
-
-            .library-item-thumb {
-                width: 100% !important;
-                height: 165px !important;
-            }
-
-            .library-item-content {
-                width: 100% !important;
-            }
-
-            .library-actions-wrap {
-                width: 100% !important;
-                display: flex !important;
-                justify-content: flex-end !important;
-                gap: 8px !important;
-                padding-top: 10px;
-                border-top: 1px solid #f0e6df;
-            }
-
-            .library-actions-wrap button {
-                flex: 1 1 auto;
-                text-align: center;
-                justify-content: center;
-            }
-
-            .library-pagination-bar {
-                justify-content: center;
-                text-align: center;
-            }
-        }
-    </style>
 </head>
 
 <body class="d-flex flex-column min-vh-100">
@@ -258,7 +138,7 @@ if ($initials === '') {
 
     <!-- Modal Ulasan -->
     <div class="modal fade modal-review-figma" id="reviewModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 530px;">
+        <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title">Ceritakan Pengalamanmu!</h5>
@@ -510,7 +390,7 @@ if ($initials === '') {
                 container.innerHTML = `
                     <div class="empty-library-card">
                         <i class="bi bi-box-seam fs-1 text-secondary mb-2"></i>
-                        <h5 class="fw-bold mb-1" style="color: var(--indofx-dark, #2b2623);">Belum ada aset di Library Anda</h5>
+                        <h5 class="fw-bold mb-1 text-dark">Belum ada aset di Library Anda</h5>
                         <p class="text-muted small mb-3">Temukan dan tambahkan aset visual pilihan Anda melalui katalog.</p>
                         <a href="/catalog/explore" class="btn btn-hero-orange">Jelajahi Katalog</a>
                     </div>
